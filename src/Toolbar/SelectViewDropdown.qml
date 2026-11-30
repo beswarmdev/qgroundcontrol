@@ -108,6 +108,19 @@ ToolIndicatorPage {
                 }
             }
 
+            SubMenuButton {
+                objectName: "toolbar_restartAll"
+                implicitHeight: root._toolButtonHeight
+                Layout.fillWidth: true
+                text: qsTr("Restart All")
+                imageResource: "/InstrumentValueIcons/reload.svg"
+                enabled: !FleetRestartController.restarting
+                onClicked: {
+                    mainWindow.closeIndicatorDrawer()
+                    mainWindow.showRestartAllDialog()
+                }
+            }
+
             ColumnLayout {
                 id: versionColumnLayout
                 Layout.fillWidth: true

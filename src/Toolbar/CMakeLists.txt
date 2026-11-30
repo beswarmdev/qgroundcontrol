@@ -28,6 +28,7 @@ qt_add_qml_module(
         RCRSSIIndicator.qml
         RemoteIDIndicator.qml
         RemoteIDIndicatorPage.qml
+        RestartAllDialog.qml
         SelectViewDropdown.qml
         SeverityPill.qml
         SignalStrength.qml

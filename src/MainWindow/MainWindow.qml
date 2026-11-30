@@ -43,6 +43,17 @@ ApplicationWindow {
         hostWindow: mainWindow
     }
 
+    QGCPopupDialogFactory {
+        id: restartAllDialogFactory
+        dialogComponent: restartAllDialogComponent
+    }
+
+    Component {
+        id: restartAllDialogComponent
+
+        RestartAllDialog { }
+    }
+
     QtObject {
         id: firstRunPromptManager
 
@@ -187,6 +198,11 @@ ApplicationWindow {
     /// Shows the messages of the vehicle with this id, or of every vehicle with -1, in a window of their own
     function showFleetMessages(vehicleId) {
         fleetMessagesWindow.showForVehicle(vehicleId)
+    }
+
+    /// Asks before the application forgets every vehicle; the dialog lives here because the menu that opens it closes
+    function showRestartAllDialog() {
+        restartAllDialogFactory.open()
     }
 
     //-------------------------------------------------------------------------
