@@ -20,6 +20,8 @@ target_sources(
         FleetCommandControllerTest.h
         FleetMessageModelTest.cc
         FleetMessageModelTest.h
+        FleetParameterControllerTest.cc
+        FleetParameterControllerTest.h
         FleetTestBase.cc
         FleetTestBase.h
         FTPManagerTest.cc
@@ -98,6 +100,7 @@ add_qgc_test(APMStartMissionTest LABELS Integration Vehicle)
 add_qgc_test(FirmwarePluginTest LABELS Unit Vehicle)
 add_qgc_test(FleetCommandControllerTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetMessageModelTest LABELS Integration Vehicle)
+add_qgc_test(FleetParameterControllerTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FTPControllerTest LABELS Integration Vehicle RESOURCE_LOCK TempFiles)
 add_qgc_test(FTPManagerTest LABELS Integration Vehicle)
 if(NOT QGC_NO_SERIAL_LINK)

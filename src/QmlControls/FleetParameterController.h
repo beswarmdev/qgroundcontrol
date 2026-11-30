@@ -145,8 +145,18 @@ signals:
     void finished(int succeeded, int failed);
 
 private:
+    void _populate(Vehicle* sourceVehicle, Fact* sourceFact, bool includeSource);
+    void _addTarget(Vehicle* vehicle, Fact* fact, const QString& reason, bool selected);
+    void _cancelSending();
+    void _startSending(FleetParameterTarget* target, const QVariant& typedValue);
+    void _finishTarget(FleetParameterTarget* target, FleetParameterTarget::ApplyState state, const QString& reason);
+    void _finishBatchIfDone();
+    void _updateBusy();
+
     QmlObjectListModel* _targets = nullptr;
     QPointer<Vehicle> _sourceVehicle;
     QPointer<Fact> _sourceFact;
     QString _sourceName;
+    QList<QPointer<FleetParameterTarget>> _batch;  ///< Targets of the last apply, until all of them have an outcome
+    bool _busy = false;
 };
