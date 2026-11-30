@@ -96,6 +96,8 @@ private:
     };
 
     void _scheduleRefresh();
+    void _watchParametersReady();
+    Cell _makeCell(Vehicle* source, Fact* sourceFact, Vehicle* target, const QString& rowName) const;
 
     QPointer<Vehicle> _sourceVehicle;
     QString _searchText;
@@ -104,4 +106,5 @@ private:
     QList<Row> _rows;
     QTimer _refreshTimer;
     QList<QMetaObject::Connection> _factConnections;
+    QList<QMetaObject::Connection> _readyConnections;
 };
