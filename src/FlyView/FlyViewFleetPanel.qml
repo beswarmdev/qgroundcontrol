@@ -178,7 +178,7 @@ Item {
             dotColor: _armableColor(status),
             selectable: true,
             now: qsTr("Unknown"),
-            nowColor: qgcPal.text,
+            nowColor: qgcPal.textPrimary,
             outcome: qsTr("Arm WITHOUT checks"),
             outcomeColor: qgcPal.errorText,
             outcomeBold: true
@@ -200,7 +200,7 @@ Item {
         } else if (status === "ready") {
             row.now = qsTr("Ready")
             row.outcome = qsTr("Arm")
-            row.outcomeColor = qgcPal.text
+            row.outcomeColor = qgcPal.textPrimary
         }
         return row
     }
@@ -724,14 +724,14 @@ Item {
                                     Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 0.8 * root.contentScale
                                     Layout.preferredHeight: Layout.preferredWidth
                                     source: muteButton.muted ? "/InstrumentValueIcons/volume-off.svg" : "/InstrumentValueIcons/volume-up.svg"
-                                    color: muteButton.muted ? qgcPal.mapWidgetBorderDark : qgcPal.text
+                                    color: muteButton.muted ? qgcPal.mapWidgetBorderDark : qgcPal.textPrimary
                                     fillMode: Image.PreserveAspectFit
                                     sourceSize.height: height
                                 }
 
                                 QGCLabel {
                                     font.pointSize: root._smallFontPointSize
-                                    color: muteButton.muted ? qgcPal.mapWidgetBorderDark : qgcPal.text
+                                    color: muteButton.muted ? qgcPal.mapWidgetBorderDark : qgcPal.textPrimary
                                     text: muteButton.muted ? qsTr("Muted") : qsTr("Sound")
                                 }
                             }
