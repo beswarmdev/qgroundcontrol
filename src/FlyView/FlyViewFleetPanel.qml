@@ -7,25 +7,35 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FactControls
 
-/// Collapsible list of every connected vehicle with its link state, plus the fleet wide Takeoff, Reboot, RTL and Land buttons
+/// Collapsible list of every connected vehicle with its link state, arming readiness, firmware and speech mute, plus the
+/// mute-all and messages buttons, the arm reason balloon and the fleet wide RTL, Takeoff, Land, Force Arm and Reboot buttons
 Item {
     id: root
     objectName: "flyViewFleetPanel"
 
     property real maximumHeight
-    /// FleetConfirmOverlay which asks for the confirmation of Land and Reboot
+    /// FleetConfirmOverlay which asks for the confirmation of Land, Force Arm and Reboot
     property var confirmOverlay
 
+    /// Fixed enlargement of the whole panel: width, fonts, buttons, fields, dots and icons
+    readonly property real contentScale: 1.5
+    readonly property real baseFontPointSize: ScreenTools.defaultFontPointSize
     readonly property bool expanded: _expanded
     readonly property alias controller: fleetController
 
     readonly property string _expandedSettingsKey: "FlyViewFleetPanelExpanded"
-    readonly property real _margin: ScreenTools.defaultFontPixelWidth / 2
-    readonly property real _dotSize: ScreenTools.defaultFontPixelHeight * 0.6
-    readonly property real _fieldWidth: ScreenTools.defaultFontPixelWidth * 6
+    readonly property real _fontPointSize: baseFontPointSize * contentScale
+    readonly property real _smallFontPointSize: ScreenTools.smallFontPointSize * contentScale
+    readonly property real _margin: ScreenTools.defaultFontPixelWidth / 2 * contentScale
+    readonly property real _dotSize: ScreenTools.defaultFontPixelHeight * 0.6 * contentScale
+    readonly property real _fieldWidth: ScreenTools.defaultFontPixelWidth * 6 * contentScale
+    readonly property real _iconSize: ScreenTools.defaultFontPixelHeight * contentScale
     readonly property var _vehicles: QGroundControl.multiVehicleManager.vehicles
     readonly property var _flyViewSettings: QGroundControl.settingsManager.flyViewSettings
     readonly property int _lostCount: _countLostVehicles()
+    readonly property int _armedCount: _countArmedVehicles()
+    readonly property bool _allMuted: _vehicles.count > 0 && _countMutedVehicles() === _vehicles.count
+    readonly property bool _mixedFirmware: _hasMixedFirmware()
     property bool _expanded: true
 
     function _countLostVehicles() {
@@ -48,6 +58,76 @@ Item {
             }
         }
         return armed
+    }
+
+    function _countMutedVehicles() {
+        let muted = 0
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (vehicle && vehicle.audioMuted) {
+                muted++
+            }
+        }
+        return muted
+    }
+
+    function _hasMixedFirmware() {
+        let firstLabel = undefined
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (!vehicle) {
+                continue
+            }
+            if (firstLabel === undefined) {
+                firstLabel = vehicle.firmwareLabel
+            } else if (vehicle.firmwareLabel !== firstLabel) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function _armableStatus(vehicle) {
+        if (!vehicle) {
+            return "unknown"
+        }
+        if (vehicle.armed) {
+            return "armed"
+        }
+        const readiness = vehicle.readiness
+        if (!readiness) {
+            return "unknown"
+        }
+        if (readiness.canArm) {
+            return "ready"
+        }
+        if (readiness.status === VehicleReadiness.Status.Unknown || readiness.status === VehicleReadiness.Status.Syncing) {
+            return "unknown"
+        }
+        return "notReady"
+    }
+
+    function _armableColor(status) {
+        switch (status) {
+        case "armed":
+        case "ready":
+            return qgcPal.colorGreen
+        case "notReady":
+            return qgcPal.colorRed
+        }
+        return qgcPal.colorGrey
+    }
+
+    function _armableText(status) {
+        switch (status) {
+        case "armed":
+            return qsTr("Armed")
+        case "ready":
+            return qsTr("Ready")
+        case "notReady":
+            return qsTr("Not ready")
+        }
+        return qsTr("Unknown")
     }
 
     function _setExpanded(value) {
@@ -90,6 +170,68 @@ Item {
         }], function() { fleetController.rebootAll() })
     }
 
+    function _forceArmRow(vehicle) {
+        const status = _armableStatus(vehicle)
+        let row = {
+            vehicleId: vehicle.id,
+            name: qsTr("Vehicle %1").arg(vehicle.id),
+            dotColor: _armableColor(status),
+            selectable: true,
+            now: qsTr("Unknown"),
+            nowColor: qgcPal.text,
+            outcome: qsTr("Arm WITHOUT checks"),
+            outcomeColor: qgcPal.errorText,
+            outcomeBold: true
+        }
+        if (vehicle.armed) {
+            row.selectable = false
+            row.now = qsTr("Armed")
+            row.outcome = qsTr("Skipped (already armed)")
+            row.outcomeColor = qgcPal.textSecondary
+            row.outcomeBold = false
+        } else if (vehicle.vehicleLinkManager.communicationLost) {
+            row.now = qsTr("Comm lost")
+            row.outcome = qsTr("Sent once, may not arrive")
+            row.outcomeColor = qgcPal.warningText
+        } else if (status === "notReady") {
+            const reasons = vehicle.prearmReasons
+            row.now = reasons.length > 0 ? qsTr("Not ready: %1").arg(reasons.join(" · ")) : qsTr("Not ready")
+            row.nowColor = qgcPal.errorText
+        } else if (status === "ready") {
+            row.now = qsTr("Ready")
+            row.outcome = qsTr("Arm")
+            row.outcomeColor = qgcPal.text
+        }
+        return row
+    }
+
+    function _confirmForceArm() {
+        if (!confirmOverlay) {
+            return
+        }
+        let rows = []
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (vehicle) {
+                rows.push(_forceArmRow(vehicle))
+            }
+        }
+        confirmOverlay.show([{
+            title: qsTr("FORCE ARM VEHICLES"),
+            message: qsTr("Choose the vehicles to arm WITHOUT their pre-arm safety checks. Their motors may start."),
+            confirmText: qsTr("FORCE ARM %1"),
+            accentColor: qgcPal.colorRed,
+            vehicles: rows,
+            vehicleColumns: [qsTr("Arm"), qsTr("Vehicle"), qsTr("Now"), qsTr("FORCE ARM will")],
+            selectedCountText: qsTr("%1 of %2 disarmed vehicles selected")
+        }, {
+            title: qsTr("CONFIRM FORCE ARM"),
+            message: qsTr("Second confirmation: force arm %1 vehicles now?"),
+            confirmText: qsTr("YES, FORCE ARM NOW"),
+            accentColor: qgcPal.colorRed
+        }], function(vehicleIds) { fleetController.forceArmVehicles(vehicleIds) })
+    }
+
     function _commandName() {
         switch (fleetController.activeCommand) {
         case FleetCommandController.Command.Land:
@@ -98,6 +240,8 @@ Item {
             return qsTr("Takeoff")
         case FleetCommandController.Command.Reboot:
             return qsTr("Reboot")
+        case FleetCommandController.Command.ForceArm:
+            return qsTr("Force arm")
         }
         return qsTr("RTL")
     }
@@ -186,6 +330,22 @@ Item {
         return ""
     }
 
+    function _forceArmStatusText(entry) {
+        switch (entry.state) {
+        case FleetCommandController.VehicleState.Pending:
+            return qsTr("Force arm: sent")
+        case FleetCommandController.VehicleState.Succeeded:
+            return qsTr("Force arm: armed")
+        case FleetCommandController.VehicleState.Failed:
+            return qsTr("Force arm: failed")
+        case FleetCommandController.VehicleState.Skipped:
+            return qsTr("Force arm: skipped (armed)")
+        case FleetCommandController.VehicleState.Cancelled:
+            return qsTr("Force arm: stopped")
+        }
+        return ""
+    }
+
     function _statusText(entry) {
         if (!entry) {
             return ""
@@ -195,6 +355,8 @@ Item {
             return _takeoffStatusText(entry)
         case FleetCommandController.Command.Reboot:
             return _rebootStatusText(entry)
+        case FleetCommandController.Command.ForceArm:
+            return _forceArmStatusText(entry)
         }
         return _resendStatusText(entry)
     }
@@ -230,7 +392,7 @@ Item {
         return qsTr("%1: %2 of %3 confirmed, %4 failed").arg(_commandName()).arg(confirmed).arg(total).arg(failed)
     }
 
-    width: ScreenTools.defaultFontPixelWidth * 36
+    width: ScreenTools.defaultFontPixelWidth * 36 * contentScale
     height: Math.min(maximumHeight, column.implicitHeight + _margin * 2)
     visible: !QGroundControl.videoManager.fullScreen && _vehicles.count > 0
 
@@ -247,6 +409,25 @@ Item {
                 root.confirmOverlay.cancel()
             }
         }
+    }
+
+    Connections {
+        target: FleetRestartController
+
+        function onRestartStarted() {
+            fleetController.cancel()
+            armReasonPopup.close()
+            if (root.confirmOverlay) {
+                root.confirmOverlay.cancel()
+            }
+        }
+    }
+
+    FleetArmReasonPopup {
+        id: armReasonPopup
+        fontPointSize: root._fontPointSize
+        armableStatus: vehicle ? root._armableStatus(vehicle) : "unknown"
+        statusColor: root._armableColor(armableStatus)
     }
 
     Rectangle {
@@ -272,6 +453,12 @@ Item {
             Layout.fillWidth: true
             implicitHeight: headerRow.implicitHeight
 
+            // Below the header buttons, which handle their own clicks
+            QGCMouseArea {
+                fillItem: headerItem
+                onClicked: root._setExpanded(!root._expanded)
+            }
+
             RowLayout {
                 id: headerRow
                 anchors.fill: parent
@@ -280,12 +467,22 @@ Item {
                 QGCLabel {
                     text: qsTr("Fleet (%1)").arg(root._vehicles.count)
                     font.bold: true
+                    font.pointSize: root._fontPointSize
+                }
+
+                QGCLabel {
+                    objectName: "fleetArmedCountLabel"
+                    visible: root._armedCount > 0
+                    text: qsTr("%1 armed").arg(root._armedCount)
+                    color: qgcPal.colorGreen
+                    font.pointSize: root._fontPointSize
                 }
 
                 QGCLabel {
                     visible: root._lostCount > 0
                     text: qsTr("%1 lost").arg(root._lostCount)
                     color: qgcPal.colorRed
+                    font.pointSize: root._fontPointSize
                 }
 
                 Item {
@@ -293,8 +490,42 @@ Item {
                 }
 
                 QGCColoredImage {
+                    id: muteAllButton
+                    objectName: "fleetMuteAllButton"
+
+                    property bool allMuted: root._allMuted
+
+                    width: root._iconSize
+                    height: width
+                    source: muteAllButton.allMuted ? "/InstrumentValueIcons/volume-off.svg" : "/InstrumentValueIcons/volume-up.svg"
+                    color: qgcPal.textPrimary
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize.height: height
+
+                    QGCMouseArea {
+                        anchors.fill: parent
+                        onClicked: QGroundControl.multiVehicleManager.setAllVehiclesAudioMuted(!muteAllButton.allMuted)
+                    }
+                }
+
+                QGCColoredImage {
+                    objectName: "fleetMessagesButton"
+                    width: root._iconSize
+                    height: width
+                    source: "/InstrumentValueIcons/chat-bubble-dots.svg"
+                    color: qgcPal.textPrimary
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize.height: height
+
+                    QGCMouseArea {
+                        anchors.fill: parent
+                        onClicked: mainWindow.showFleetMessages(-1)
+                    }
+                }
+
+                QGCColoredImage {
                     objectName: "fleetPanelToggle"
-                    width: ScreenTools.defaultFontPixelHeight
+                    width: root._iconSize
                     height: width
                     source: root._expanded ? "/res/chevron-double-down.svg" : "/res/chevron-double-up.svg"
                     color: qgcPal.textPrimary
@@ -302,11 +533,16 @@ Item {
                     sourceSize.height: height
                 }
             }
+        }
 
-            QGCMouseArea {
-                fillItem: headerItem
-                onClicked: root._setExpanded(!root._expanded)
-            }
+        QGCLabel {
+            objectName: "fleetMixedFirmwareLabel"
+            Layout.fillWidth: true
+            visible: root._expanded && root._mixedFirmware
+            wrapMode: Text.WordWrap
+            font.pointSize: root._smallFontPointSize
+            color: qgcPal.warningText
+            text: qsTr("Mixed firmware: check each vehicle before changing parameters")
         }
 
         QGCListView {
@@ -314,7 +550,7 @@ Item {
             objectName: "fleetVehicleList"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: Math.min(contentHeight, ScreenTools.defaultFontPixelHeight * 12)
+            Layout.preferredHeight: Math.min(contentHeight, ScreenTools.defaultFontPixelHeight * 12 * root.contentScale)
             visible: root._expanded
             clip: true
             spacing: root._margin / 2
@@ -354,15 +590,9 @@ Item {
                         Layout.fillWidth: true
                         spacing: root._margin
 
-                        Rectangle {
-                            objectName: rowDelegate._vehicle ? "fleetLinkDot_" + rowDelegate._vehicle.id : ""
-                            Layout.preferredWidth: root._dotSize
-                            Layout.preferredHeight: root._dotSize
-                            radius: root._dotSize / 2
-                            color: rowDelegate._commLost ? qgcPal.colorRed : qgcPal.colorGreen
-                        }
-
                         QGCLabel {
+                            font.bold: true
+                            font.pointSize: root._fontPointSize
                             text: rowDelegate._vehicle ? qsTr("Vehicle %1").arg(rowDelegate._vehicle.id) : ""
                         }
 
@@ -370,19 +600,190 @@ Item {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignRight
                             elide: Text.ElideRight
+                            font.pointSize: root._fontPointSize
                             text: rowDelegate._vehicle
                                   ? rowDelegate._vehicle.flightMode + " · " + (rowDelegate._vehicle.armed ? qsTr("Armed") : qsTr("Disarmed"))
                                   : ""
                         }
                     }
 
-                    QGCLabel {
-                        objectName: rowDelegate._vehicle ? "fleetLinkText_" + rowDelegate._vehicle.id : ""
+                    RowLayout {
                         Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        font.pointSize: ScreenTools.smallFontPointSize
-                        color: qgcPal.textSecondary
-                        text: root._linkText(rowDelegate._vehicle)
+                        spacing: root._margin
+
+                        Rectangle {
+                            id: linkPill
+                            objectName: rowDelegate._vehicle ? "fleetLinkPill_" + rowDelegate._vehicle.id : ""
+                            implicitWidth: linkPillRow.implicitWidth + root._margin * 2
+                            implicitHeight: linkPillRow.implicitHeight + root._margin
+                            radius: height / 2
+                            color: "transparent"
+                            border.color: qgcPal.borderSubtle
+                            border.width: 1
+
+                            RowLayout {
+                                id: linkPillRow
+                                anchors.centerIn: parent
+                                spacing: root._margin / 2
+
+                                Rectangle {
+                                    objectName: rowDelegate._vehicle ? "fleetLinkDot_" + rowDelegate._vehicle.id : ""
+                                    Layout.preferredWidth: root._dotSize
+                                    Layout.preferredHeight: root._dotSize
+                                    radius: root._dotSize / 2
+                                    color: rowDelegate._commLost ? qgcPal.colorRed : qgcPal.colorGreen
+                                }
+
+                                QGCLabel {
+                                    objectName: rowDelegate._vehicle ? "fleetLinkPillText_" + rowDelegate._vehicle.id : ""
+                                    font.pointSize: root._smallFontPointSize
+                                    text: rowDelegate._commLost ? qsTr("Lost") : qsTr("Link")
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            id: armableButton
+                            objectName: rowDelegate._vehicle ? "fleetArmableButton_" + rowDelegate._vehicle.id : ""
+
+                            readonly property bool _balloonOpen: armReasonPopup.opened && armReasonPopup.vehicle === rowDelegate._vehicle
+
+                            implicitWidth: armableRow.implicitWidth + root._margin * 2
+                            implicitHeight: armableRow.implicitHeight + root._margin
+                            radius: height / 2
+                            color: "transparent"
+                            border.color: armableButton._balloonOpen ? qgcPal.colorRed : qgcPal.borderSubtle
+                            border.width: 1
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                color: qgcPal.colorRed
+                                opacity: 0.18
+                                visible: armableButton._balloonOpen
+                            }
+
+                            RowLayout {
+                                id: armableRow
+                                anchors.centerIn: parent
+                                spacing: root._margin / 2
+
+                                Rectangle {
+                                    id: armableDot
+                                    objectName: rowDelegate._vehicle ? "fleetArmableDot_" + rowDelegate._vehicle.id : ""
+                                    Layout.preferredWidth: root._dotSize
+                                    Layout.preferredHeight: root._dotSize
+                                    radius: root._dotSize / 2
+                                    color: root._armableColor(armableDot.armableStatus)
+
+                                    property string armableStatus: root._armableStatus(rowDelegate._vehicle)
+                                }
+
+                                QGCLabel {
+                                    objectName: rowDelegate._vehicle ? "fleetArmableText_" + rowDelegate._vehicle.id : ""
+                                    font.pointSize: root._smallFontPointSize
+                                    text: root._armableText(armableDot.armableStatus)
+                                }
+
+                                QGCLabel {
+                                    font.pointSize: root._smallFontPointSize
+                                    rotation: armableButton._balloonOpen ? 180 : 0
+                                    text: "▾"
+                                }
+                            }
+
+                            QGCMouseArea {
+                                anchors.fill: parent
+                                onClicked: armReasonPopup.openFor(rowDelegate._vehicle, armableButton)
+                            }
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        Rectangle {
+                            id: muteButton
+                            objectName: rowDelegate._vehicle ? "fleetMuteButton_" + rowDelegate._vehicle.id : ""
+
+                            property bool muted: rowDelegate._vehicle ? rowDelegate._vehicle.audioMuted : false
+
+                            implicitWidth: muteRow.implicitWidth + root._margin * 2
+                            implicitHeight: muteRow.implicitHeight + root._margin
+                            radius: height / 2
+                            color: muteButton.muted ? qgcPal.colorOrange : "transparent"
+                            border.color: muteButton.muted ? qgcPal.colorOrange : qgcPal.borderSubtle
+                            border.width: 1
+
+                            RowLayout {
+                                id: muteRow
+                                anchors.centerIn: parent
+                                spacing: root._margin / 2
+
+                                QGCColoredImage {
+                                    Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 0.8 * root.contentScale
+                                    Layout.preferredHeight: Layout.preferredWidth
+                                    source: muteButton.muted ? "/InstrumentValueIcons/volume-off.svg" : "/InstrumentValueIcons/volume-up.svg"
+                                    color: muteButton.muted ? qgcPal.mapWidgetBorderDark : qgcPal.text
+                                    fillMode: Image.PreserveAspectFit
+                                    sourceSize.height: height
+                                }
+
+                                QGCLabel {
+                                    font.pointSize: root._smallFontPointSize
+                                    color: muteButton.muted ? qgcPal.mapWidgetBorderDark : qgcPal.text
+                                    text: muteButton.muted ? qsTr("Muted") : qsTr("Sound")
+                                }
+                            }
+
+                            QGCMouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (rowDelegate._vehicle) {
+                                        rowDelegate._vehicle.audioMuted = !rowDelegate._vehicle.audioMuted
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: root._margin / 2
+
+                        QGCLabel {
+                            objectName: rowDelegate._vehicle ? "fleetLinkText_" + rowDelegate._vehicle.id : ""
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font.pointSize: root._smallFontPointSize
+                            color: qgcPal.textSecondary
+                            text: root._linkText(rowDelegate._vehicle)
+                        }
+
+                        QGCLabel {
+                            font.pointSize: root._smallFontPointSize
+                            color: qgcPal.textSecondary
+                            text: "·"
+                        }
+
+                        QGCLabel {
+                            objectName: rowDelegate._vehicle ? "fleetFirmwareText_" + rowDelegate._vehicle.id : ""
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font.pointSize: root._smallFontPointSize
+                            color: rowDelegate._vehicle && !rowDelegate._vehicle.fleetFirmwareSupported ? qgcPal.warningText : qgcPal.textSecondary
+                            text: rowDelegate._vehicle ? rowDelegate._vehicle.firmwareLabel : ""
+                        }
+                    }
+
+                    QGCLabel {
+                        objectName: rowDelegate._vehicle ? "fleetIncompatibleText_" + rowDelegate._vehicle.id : ""
+                        Layout.fillWidth: true
+                        visible: rowDelegate._vehicle && !rowDelegate._vehicle.fleetFirmwareSupported
+                        wrapMode: Text.WordWrap
+                        font.pointSize: root._smallFontPointSize
+                        color: qgcPal.warningText
+                        text: qsTr("Not compatible: needs ArduPilot 4.7 or newer")
                     }
 
                     QGCLabel {
@@ -390,7 +791,7 @@ Item {
                         Layout.fillWidth: true
                         visible: rowDelegate._entry !== undefined
                         elide: Text.ElideRight
-                        font.pointSize: ScreenTools.smallFontPointSize
+                        font.pointSize: root._smallFontPointSize
                         color: root._statusColor(rowDelegate._entry)
                         text: root._statusText(rowDelegate._entry)
                     }
@@ -404,6 +805,7 @@ Item {
             Layout.fillWidth: true
             visible: fleetController.activeCommand !== FleetCommandController.Command.None
             elide: Text.ElideRight
+            font.pointSize: root._fontPointSize
             text: root._summaryText()
         }
 
@@ -411,11 +813,32 @@ Item {
             objectName: "fleetStopButton"
             Layout.fillWidth: true
             visible: fleetController.busy
+            pointSize: root._fontPointSize
+            heightFactor: 0.3 * root.contentScale
             text: qsTr("Stop")
             onClicked: fleetController.cancel()
         }
 
         RowLayout {
+            objectName: "fleetRtlRow"
+            Layout.fillWidth: true
+            spacing: root._margin
+            visible: root._expanded
+
+            QGCButton {
+                objectName: "fleetRtlAllButton"
+                Layout.fillWidth: true
+                pointSize: root._fontPointSize
+                heightFactor: 0.3 * root.contentScale
+                text: qsTr("RTL ALL")
+                backgroundColor: qgcPal.colorYellow
+                textColor: qgcPal.mapWidgetBorderDark
+                onClicked: fleetController.rtlAll()
+            }
+        }
+
+        RowLayout {
+            objectName: "fleetTakeoffLandRow"
             Layout.fillWidth: true
             spacing: root._margin
             visible: root._expanded
@@ -423,6 +846,8 @@ Item {
             QGCButton {
                 objectName: "fleetTakeoffAllButton"
                 Layout.fillWidth: true
+                pointSize: root._fontPointSize
+                heightFactor: 0.3 * root.contentScale
                 text: qsTr("TAKEOFF ALL %1 m").arg(fleetController.takeoffAltitude)
                 backgroundColor: qgcPal.colorGreen
                 textColor: qgcPal.mapWidgetBorderDark
@@ -430,8 +855,40 @@ Item {
             }
 
             QGCButton {
+                objectName: "fleetLandAllButton"
+                Layout.fillWidth: true
+                pointSize: root._fontPointSize
+                heightFactor: 0.3 * root.contentScale
+                text: qsTr("LAND ALL")
+                backgroundColor: qgcPal.colorRed
+                textColor: qgcPal.mapWidgetBorderLight
+                onClicked: root._confirmLand()
+            }
+        }
+
+        RowLayout {
+            objectName: "fleetForceArmRow"
+            Layout.fillWidth: true
+            spacing: root._margin
+            visible: root._expanded
+
+            QGCButton {
+                objectName: "fleetForceArmAllButton"
+                Layout.fillWidth: true
+                enabled: root._armedCount < root._vehicles.count
+                pointSize: root._fontPointSize
+                heightFactor: 0.3 * root.contentScale
+                text: qsTr("FORCE ARM ALL")
+                backgroundColor: qgcPal.colorRed
+                textColor: qgcPal.mapWidgetBorderLight
+                onClicked: root._confirmForceArm()
+            }
+
+            QGCButton {
                 objectName: "fleetRebootAllButton"
                 Layout.fillWidth: true
+                pointSize: root._fontPointSize
+                heightFactor: 0.3 * root.contentScale
                 text: qsTr("REBOOT ALL")
                 backgroundColor: qgcPal.colorOrange
                 textColor: qgcPal.mapWidgetBorderDark
@@ -446,47 +903,27 @@ Item {
             visible: root._expanded
 
             QGCLabel {
+                font.pointSize: root._fontPointSize
                 text: qsTr("Send")
             }
 
             FactTextField {
                 objectName: "fleetAttemptsField"
                 Layout.preferredWidth: root._fieldWidth
+                font.pointSize: root._fontPointSize
                 fact: root._flyViewSettings.fleetCommandAttempts
             }
 
             QGCLabel {
+                font.pointSize: root._fontPointSize
                 text: qsTr("times, every")
             }
 
             FactTextField {
                 objectName: "fleetIntervalField"
                 Layout.preferredWidth: root._fieldWidth
+                font.pointSize: root._fontPointSize
                 fact: root._flyViewSettings.fleetCommandIntervalSec
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: root._margin
-            visible: root._expanded
-
-            QGCButton {
-                objectName: "fleetRtlAllButton"
-                Layout.fillWidth: true
-                text: qsTr("RTL ALL")
-                backgroundColor: qgcPal.colorYellow
-                textColor: qgcPal.mapWidgetBorderDark
-                onClicked: fleetController.rtlAll()
-            }
-
-            QGCButton {
-                objectName: "fleetLandAllButton"
-                Layout.fillWidth: true
-                text: qsTr("LAND ALL")
-                backgroundColor: qgcPal.colorRed
-                textColor: qgcPal.mapWidgetBorderLight
-                onClicked: root._confirmLand()
             }
         }
     }

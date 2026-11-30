@@ -6,6 +6,7 @@ import QGroundControl.Controls
 
 /// Confirmation for the fleet wide commands: a dimmed backdrop over the whole Fly View and a card with a blinking
 /// frame in the middle of the screen. Steps are accepted one after the other, and the callback runs after the last.
+/// The first step may list vehicles with a check box each; the callback then receives the ids that are checked.
 Item {
     id: root
     objectName: "fleetConfirmOverlay"
@@ -13,23 +14,40 @@ Item {
     readonly property int currentStep: _currentStep
     readonly property int stepCount: _steps.length
     readonly property int secondStepDelayMs: 1500
+    /// Ids of the checked vehicles of the first step, in the order of its rows; empty when it has no vehicle list
+    readonly property var selectedVehicleIds: _selectionActive
+                                              ? _vehicleRows.filter(row => row.selectable && _selection[row.vehicleId] === true)
+                                                            .map(row => row.vehicleId)
+                                              : []
 
     property var _steps: []
     property int _currentStep: 0
     property var _onAccepted: null
     property bool _acceptEnabled: true
+    property var _selection: ({})
 
     readonly property var _step: _currentStep > 0 ? _steps[_currentStep - 1] : undefined
+    readonly property var _vehicleRows: _steps.length > 0 && _steps[0].vehicles !== undefined ? _steps[0].vehicles : []
+    readonly property bool _selectionActive: _vehicleRows.length > 0
+    readonly property bool _showVehicles: _step !== undefined && _step.vehicles !== undefined
     readonly property color _accentColor: _step ? _step.accentColor : qgcPal.colorRed
     readonly property real _frameWidth: ScreenTools.defaultFontPixelWidth * 0.6
     readonly property real _margin: ScreenTools.defaultFontPixelWidth * 2
 
     /// steps: array of 1 or 2 { title, message, confirmText, accentColor }. onAccepted runs once, after the last step.
+    /// The first step may add vehicles (rows { vehicleId, name, dotColor, now, nowColor, outcome, outcomeColor,
+    /// outcomeBold, selectable }), vehicleColumns (4 titles) and selectedCountText. Every vehicle that can be selected
+    /// starts checked, onAccepted receives selectedVehicleIds, and %1 in the texts of every step is their count.
     function show(steps, onAccepted) {
         unlockTimer.stop()
         _acceptEnabled = true
         _steps = steps
         _onAccepted = onAccepted
+        let selection = {}
+        for (const row of _vehicleRows) {
+            selection[row.vehicleId] = row.selectable
+        }
+        _selection = selection
         _currentStep = steps.length > 0 ? 1 : 0
     }
 
@@ -50,10 +68,21 @@ Item {
         }
 
         const callback = _onAccepted
+        const vehicleIds = selectedVehicleIds
         cancel()
         if (callback) {
-            callback()
+            callback(vehicleIds)
         }
+    }
+
+    function _setSelected(vehicleId, selected) {
+        let selection = Object.assign({}, _selection)
+        selection[vehicleId] = selected
+        _selection = selection
+    }
+
+    function _text(text) {
+        return _selectionActive ? text.arg(selectedVehicleIds.length) : text
     }
 
     visible: _currentStep > 0
@@ -80,7 +109,8 @@ Item {
         id: card
         objectName: "fleetConfirmCard"
         anchors.centerIn: parent
-        width: Math.min(root.width * 0.8, ScreenTools.defaultFontPixelWidth * 60)
+        width: root._selectionActive ? Math.min(root.width * 0.9, ScreenTools.defaultFontPixelWidth * 90)
+                                     : Math.min(root.width * 0.8, ScreenTools.defaultFontPixelWidth * 60)
         height: cardColumn.implicitHeight + root._margin * 2 + root._frameWidth * 2
         color: qgcPal.window
         radius: ScreenTools.defaultFontPixelWidth
@@ -114,7 +144,7 @@ Item {
                 font.bold: true
                 font.pointSize: ScreenTools.largeFontPointSize * 1.5
                 color: root._accentColor
-                text: root._step ? root._step.title : ""
+                text: root._step ? root._text(root._step.title) : ""
             }
 
             QGCLabel {
@@ -122,7 +152,127 @@ Item {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: root._step ? root._step.message : ""
+                text: root._step ? root._text(root._step.message) : ""
+            }
+
+            GridLayout {
+                objectName: "fleetConfirmVehicleList"
+                Layout.fillWidth: true
+                visible: root._showVehicles
+                columns: 4
+                columnSpacing: root._margin
+                rowSpacing: root._margin / 2
+
+                Repeater {
+                    model: root._showVehicles ? root._step.vehicleColumns : []
+
+                    QGCLabel {
+                        required property int index
+                        required property string modelData
+
+                        Layout.row: 0
+                        Layout.column: index
+                        color: qgcPal.textSecondary
+                        text: modelData
+                    }
+                }
+
+                Repeater {
+                    model: root._showVehicles ? root._step.vehicles : []
+
+                    Item {
+                        id: checkCell
+
+                        required property int index
+                        required property var modelData
+
+                        Layout.row: index + 1
+                        Layout.column: 0
+                        implicitWidth: vehicleCheck.implicitWidth
+                        implicitHeight: vehicleCheck.implicitHeight
+                        opacity: modelData.selectable ? 1 : 0.55
+
+                        QGCCheckBox {
+                            id: vehicleCheck
+                            objectName: checkCell.modelData.selectable ? "fleetConfirmVehicle_" + checkCell.modelData.vehicleId : ""
+                            visible: checkCell.modelData.selectable
+                            checked: root._selection[checkCell.modelData.vehicleId] === true
+                            onClicked: root._setSelected(checkCell.modelData.vehicleId, checked)
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: root._showVehicles ? root._step.vehicles : []
+
+                    RowLayout {
+                        required property int index
+                        required property var modelData
+
+                        Layout.row: index + 1
+                        Layout.column: 1
+                        spacing: ScreenTools.defaultFontPixelWidth
+                        opacity: modelData.selectable ? 1 : 0.55
+
+                        Rectangle {
+                            Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 0.6
+                            Layout.preferredHeight: Layout.preferredWidth
+                            radius: width / 2
+                            color: modelData.dotColor
+                        }
+
+                        QGCLabel {
+                            text: modelData.name
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: root._showVehicles ? root._step.vehicles : []
+
+                    QGCLabel {
+                        required property int index
+                        required property var modelData
+
+                        Layout.row: index + 1
+                        Layout.column: 2
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        opacity: modelData.selectable ? 1 : 0.55
+                        color: modelData.nowColor
+                        text: modelData.now
+                    }
+                }
+
+                Repeater {
+                    model: root._showVehicles ? root._step.vehicles : []
+
+                    QGCLabel {
+                        required property int index
+                        required property var modelData
+
+                        Layout.row: index + 1
+                        Layout.column: 3
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        opacity: modelData.selectable ? 1 : 0.55
+                        font.bold: modelData.outcomeBold
+                        color: modelData.outcomeColor
+                        text: modelData.outcome
+                    }
+                }
+            }
+
+            QGCLabel {
+                objectName: "fleetConfirmSelectedCount"
+                Layout.fillWidth: true
+                visible: root._showVehicles
+                horizontalAlignment: Text.AlignHCenter
+                color: qgcPal.textSecondary
+                text: root._showVehicles
+                      ? root._step.selectedCountText.arg(root.selectedVehicleIds.length)
+                                                    .arg(root._vehicleRows.filter(row => row.selectable).length)
+                      : ""
             }
 
             QGCLabel {
@@ -150,11 +300,11 @@ Item {
                     objectName: "fleetConfirmAcceptButton"
                     Layout.fillWidth: true
                     pointSize: ScreenTools.largeFontPointSize
-                    enabled: root._acceptEnabled
+                    enabled: root._acceptEnabled && (!root._selectionActive || root.selectedVehicleIds.length > 0)
                     opacity: enabled ? 1 : 0.4
                     backgroundColor: root._accentColor
                     textColor: root._accentColor.hslLightness > 0.5 ? qgcPal.mapWidgetBorderDark : qgcPal.mapWidgetBorderLight
-                    text: root._acceptEnabled ? (root._step ? root._step.confirmText : "") : qsTr("Wait")
+                    text: root._acceptEnabled ? (root._step ? root._text(root._step.confirmText) : "") : qsTr("Wait")
                     onClicked: root._accept()
                 }
             }
