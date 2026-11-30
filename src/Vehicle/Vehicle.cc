@@ -3548,6 +3548,7 @@ void Vehicle::_createStatusTextHandler()
 
 void Vehicle::_onStatusTextFromEvent(uint8_t compid, int severity, const QString &text, const QString &description)
 {
+    emit statusTextLogged(compid, severity, text);
     m_statusTextHandler->handleHTMLEscapedTextMessage(static_cast<MAV_COMPONENT>(compid),
                                                       static_cast<MAV_SEVERITY>(severity), text, description);
 }
@@ -3600,6 +3601,7 @@ void Vehicle::_textMessageReceived(MAV_COMPONENT componentid, MAV_SEVERITY sever
 
     emit textMessageReceived(id(), componentid, severity, text, description);
 
+    emit statusTextLogged(componentid, severity, text.toHtmlEscaped());
     m_statusTextHandler->handleHTMLEscapedTextMessage(componentid, severity, text.toHtmlEscaped(), description);
 }
 
