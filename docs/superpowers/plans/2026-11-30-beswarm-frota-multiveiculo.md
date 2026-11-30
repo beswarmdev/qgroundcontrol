@@ -1,4 +1,4 @@
-# BeSwarm Vehicle GS — Frota multiveículo ArduPilot 4.7+: fala por veículo, painel maior, motivo de não armar, FORCE ARM escolhido, parâmetros e mensagens da frota, Restart All
+# BeSwarm Vehicle GS — Frota multiveículo ArduPilot 4.7+: fala por veículo, painel maior, motivo de não armar, FORCE ARM escolhido, parâmetros e mensagens da frota, Restart All, SBC, cores, Go/No-Go, perfis, opções de segurança, cerca/rally e pós-voo
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -11,7 +11,10 @@ mockups (artifact privado `https://claude.ai/artifact/99oiHW8eMJkbgncC4wCrU2`, p
 painel de frota 50% maior e reorganizado; prontidão para armar por veículo, com o motivo num balão; FORCE ARM com escolha
 dos veículos; comparar e mudar parâmetros em vários veículos, respeitando nomes renomeados e unidades; janela própria com
 as mensagens de todos os veículos (arrastável para outro monitor), em lista ou em colunas; e "Restart All", que faz o
-programa esquecer todos os veículos sem fechar.
+programa esquecer todos os veículos sem fechar. Na fase 2: estado do SBC (o Raspberry Pi de bordo) de cada drone;
+cor de cada drone pelo MAV_SYSID e aviso de MAV_SYSID repetido; quadro Go/No-Go; perfis de parâmetros da frota; alvo,
+decolagem escalonada e camadas de altitude de RTL como opções; cerca para todos e um rally point por drone, a 2 m um do
+outro; logs de todos os drones e registro das ações do operador.
 
 **Architecture:**
 
@@ -52,8 +55,25 @@ programa esquecer todos os veículos sem fechar.
   enviado aos veículos; os que ainda transmitem voltam sozinhos, como novos. Configurações, planos, mapas e vídeo ficam.
   Entrada "Restart All" no menu principal, com o diálogo `RestartAllDialog.qml` (o que esquece, o que guarda, aviso de
   veículo armado).
+- **Fase 2 (pedido de 2026-11-30, depois dos mockups):**
+  - **SBC:** `VehicleSbc` (por veículo) acompanha o componente MAVLink 191 que o Python de cada Raspberry Pi publica
+    (heartbeat, `ONBOARD_COMPUTER_STATUS`, `COMPONENT_INFORMATION_BASIC`, STATUSTEXT) e manda Start/Stop/Restart do
+    script e Reboot. Etiqueta "● SBC" no painel e balão com os detalhes. Um módulo Python
+    (`deploy/beswarm/sbc/beswarm_sbc.py`) implementa o lado do SBC.
+  - **Cores e IDs:** `BeSwarmFleetSettings` guarda a cor de cada MAV_SYSID (e as outras preferências da frota);
+    faixa de cor no painel e ícone colorido no mapa. `FleetDuplicateIdDetector` acha dois drones com o mesmo
+    MAV_SYSID (sinais de vida em dobro na mesma conexão; número de série da placa diferente entre conexões).
+  - **Go/No-Go:** `FleetGoNoGoModel` avalia 12 verificações por drone; janela própria com tabela.
+  - **Perfis:** `FleetParameterProfiles` guarda perfis (JSON), compara e aplica com `FleetProfileApplyController`,
+    nunca copiando calibração nem ids.
+  - **Opções de segurança** (padrão = como hoje): alvo (todos, grupo, selecionados), decolagem/pouso um a um e camadas
+    de altitude de RTL (`FleetRtlLayers`).
+  - **Cerca e rally:** `FleetGeoController` manda a cerca do plano e um rally point por drone (linha ou grade, 2 m).
+  - **Pós-voo:** `FleetLogDownloader` (log do piloto automático por MAVLink e arquivos do SBC por HTTP) e
+    `FleetOperatorLog` (CSV das ações).
 - **Paralelismo:** Onda 0 (contrato, coordenador) → Onda 1 (B: C++ e testes ∥ C: QML ∥ D: testes de UI, arquivos
-  disjuntos) → Onda 2 (integração, testes, lint, distribuição Windows ∥ Linux).
+  disjuntos) → Onda 2 (integração da fase 1) → Onda 3 (contrato da fase 2) → Onda 4 (B ∥ C ∥ D da fase 2) → Onda 5
+  (integração da fase 2) → distribuição Windows ∥ Linux e entrega.
 
 **Tech Stack:** Qt 6.12.0 (`msvc2022_64` no Windows, `gcc_64` no Linux), CMake ≥ 3.28 + Ninja, C++20, QML, QtTest +
 MockLink, PowerShell 5.1, WSL2 `Ubuntu-26.04` (só para o build Linux), uv 0.13.7 + prek (lint no Windows).
@@ -85,6 +105,18 @@ Refinamentos do usuário na revisão dos mockups (2026-11-30):
 - Parâmetros: aba de comparação entre veículos, com "Set on all" para mudar um parâmetro em todos de uma vez.
 - Restart All: não reinicia nada nos veículos; o programa esquece todos os veículos e o que sabe deles.
 
+Fase 2, pedida pelo usuário em 2026-11-30 (cada drone tem um Raspberry Pi com Python/pymavlink que conversa com ele e
+chega à estação pela rede IP):
+
+1. Etiqueta de estado do Raspberry Pi, chamado de "SBC" na tela.
+2. Cor de cada drone escolhida pelo MAV_SYSID (os drones têm cores diferentes) e aviso de MAV_SYSID repetido.
+3. Quadro Go/No-Go da frota, feito de maneira minuciosa (escolhida: janela com tabela).
+4. Perfil de parâmetros da frota, completo.
+5. Alvo dos comandos, decolagem/pouso escalonados e camadas de altitude de RTL, como opções: o comportamento atual é o
+   padrão e a troca é fácil na tela principal.
+6. Cerca para todos os drones e rally point com 2 m de distância entre cada drone.
+7. Pós-voo: logs de todos e registro das ações do operador. Os arquivos do SBC vêm por HTTP.
+
 Requisitos do plano: paralelizar com vários agentes; poder ser interrompido e retomado; permitir que outro modelo
 assuma; ser detalhado o bastante para que um modelo menos sofisticado não precise planejar nem ponderar; ser criado
 agora e não rodar até o usuário trocar de agente.
@@ -96,7 +128,7 @@ está no commit `760fc134a`; esta versão a substitui.
 ## Global Constraints
 
 - Branch base: `master` com este plano commitado (assunto
-  `docs: update the fleet plan for ArduPilot 4.7 and the chosen screens`, pai `760fc134a`). Integração:
+  `docs: add phase 2 of the fleet plan: SBC, colors, go/no-go and more`, pai `e306d9a7d`). Integração:
   `feat/fleet-multivehicle`. Agente B: `feat/fleet-multivehicle-core`. Agente D: `feat/fleet-multivehicle-uitests`.
 - **Sem** `git push`, PR ou merge em `master` sem autorização explícita do usuário. Commits locais nos branches dos
   agentes são permitidos (a integração depende deles), sempre com `git add <arquivos da task>` (nunca `-A`/`.`).
@@ -127,8 +159,14 @@ está no commit `760fc134a`; esta versão a substitui.
   com confirmação e sem enviar nada aos veículos.
 - Unity build: nomes locais de arquivo (namespace anônimo/`static`) não podem repetir nomes de outros `.cc`.
 - Traduções `.ts` não são tocadas: strings novas em inglês, com `qsTr()`/`tr()`.
-- Sem configurações (Facts) novas neste plano. As chaves globais novas (`FleetMessagesWindowGeometry`,
-  `FleetMessagesWindowTab`) usam `QGroundControl.saveGlobalSetting`/`loadGlobalSetting`, como a do painel.
+- Sem configurações (Facts) novas neste plano. As chaves globais novas de janela (`FleetMessagesWindowGeometry`,
+  `FleetMessagesWindowTab`, `FleetGoNoGoWindowGeometry`, `FleetLogsWindowGeometry`, `FleetOperatorLogWindowGeometry`)
+  usam `QGroundControl.saveGlobalSetting`/`loadGlobalSetting`, como a do painel; as preferências da frota da fase 2
+  ficam no grupo `QSettings` `"BeSwarmFleet"`, só por `BeSwarmFleetSettings`.
+- Na tela, o Raspberry Pi de bordo se chama **SBC** (textos, `objectName`s e nomes de classe usam "Sbc"). Ele é o
+  componente MAVLink 191 (`MAV_COMP_ID_ONBOARD_COMPUTER`) com o mesmo MAV_SYSID do drone.
+- Arquivos que o programa grava na fase 2 ficam embaixo de `<savePath do AppSettings>/BeSwarm/` (`Profiles/`,
+  `Flights/`, `OperatorLog/`).
 - O preset `Windows` (Release) tem `QGC_BUILD_TESTING=OFF`. Testes rodam **só** no build Debug existente
   `C:\gits\qgroundcontrol\.claude\worktrees\fleet-core\build\Windows-debug` (incremental, `QGC_BUILD_TESTING=ON`,
   multi-config: `ctest -C Debug`). Não configurar outro build Debug.
@@ -195,6 +233,32 @@ está no commit `760fc134a`; esta versão a substitui.
     disser que não quer, pular a Task 3.
 11. **Frota alvo ArduPilot 4.7+:** fora dela, só o aviso no painel. A correção do número mágico do force arm para PX4,
     da 1ª versão do plano, saiu. (B3, C1)
+12. **SBC:** etiqueta "● SBC" na 2ª linha do drone (opção A dos mockups), com cinco estados: verde rodando, azul
+    parado esperando, laranja com erro/80 °C ou mais/versão diferente da frota, vermelho sem resposta há 5 s, cinza sem
+    SBC. O balão mostra os detalhes e os botões Start/Stop/Restart script e "Reboot SBC…" (este com confirmação).
+    Drone sem SBC funciona normal. (B7, C5, D5)
+13. **Cores:** faixa colorida na borda esquerda da linha do drone (opção A) e ícone do mapa na mesma cor. Cor por
+    MAV_SYSID na página "BeSwarm Fleet" das configurações; ids sem cor ganham uma automática (pode desligar). (B8, C5)
+14. **MAV_SYSID repetido:** sempre ligado; faixa vermelha no Fly View, borda vermelha na linha, mensagem e fala uma vez,
+    e NO-GO no quadro. Não bloqueia comandos. (B8, C5)
+15. **Go/No-Go:** janela com tabela (opção A), as 12 verificações da regra GO2, limites editáveis e guardados; drone
+    armado aparece "In flight". Abrir a janela grava o resultado no registro do operador. (B9, C6)
+16. **Perfis:** guardados em JSON; criados de um drone ou de um arquivo `.params`; exportados como `.params`;
+    comparação e "Apply profile" incluem os parâmetros do SBC quando ele publica os dele; calibração, ids, portas
+    seriais, estatísticas e `RTL_ALT_M` nunca são copiados (lista editável). (B10, C7)
+17. **Opções de segurança:** padrão = Target "All", Return "Same altitude", Takeoff/land "Together" (exatamente a fase
+    1). Trocam no próprio painel e ficam guardadas. Camadas: base 20 m + 5 m por drone, na ordem do MAV_SYSID; ligar
+    grava `RTL_ALT_M` nos drones na hora; desligar devolve os valores antigos (guardados até mesmo entre execuções).
+    Escalonamento só em TAKEOFF e LAND (RTL é emergência e nunca espera). (B11, C8)
+18. **Cerca e rally:** a cerca do plano vai para todos os drones conectados, com `FENCE_ENABLE = 1` opcional (marcado);
+    cada drone recebe só o seu rally point, em linha (padrão) ou grade, 2 m entre vizinhos, na ordem do MAV_SYSID; o
+    centro é o 1º rally point desenhado no plano. (B12, C9)
+19. **Pós-voo:** um botão baixa o log mais recente do piloto automático de cada drone (drone armado fica de fora) e os
+    arquivos do SBC por HTTP (o Python serve a pasta com `http.server`; endereço padrão
+    `http://<hostname>.local:25000/`, com override por MAV_SYSID). O registro do operador é um CSV por dia, gravado linha
+    a linha. (B13, C10)
+20. **Módulo Python do SBC:** fica no repositório (`deploy/beswarm/sbc/`) e não entra no pacote do programa; o usuário
+    copia para os Raspberry Pi. (D5)
 
 ## Review Focus
 
@@ -210,6 +274,18 @@ está no commit `760fc134a`; esta versão a substitui.
 5. **Mensagem do veículo com `<`, `>` ou `&`** → aparece literal, sem virar HTML, e a busca por texto acha o texto
    literal. → B2 `_testHtmlIsEscaped`, `_testFilterByTextUsesPlainText`.
 
+Review Focus da fase 2:
+
+1. **Mesmo drone por duas conexões (rádio e Wi-Fi)** → não é MAV_SYSID repetido. → B8
+   `_testRedundantLinkIsNotDuplicate`, `_testCounterRepeatedPackets`.
+2. **SBC para de responder com o piloto automático bem** → etiqueta vermelha em até 5 s, botões do SBC desabilitados,
+   NO-GO. → B7 `_testLostAndBack`, D3 `_testSbcLabelAndBalloon`.
+3. **Programa fecha com as camadas de RTL ligadas e depois o usuário escolhe "Same altitude"** → o drone volta ao
+   `RTL_ALT_M` antigo quando conecta. → B11 `_testRestoreAfterRestartOfTheApp`.
+4. **Perfil criado num drone aplicado a outro** → calibração, ids e `RTL_ALT_M` nunca vão junto. → B10
+   `_testCreateFromVehicleSkipsExclusions`.
+5. **Plano sem rally point** → nada é enviado e a mensagem diz o que fazer. → B12 `_testNoCentreDoesNothing`.
+
 Também cobertos (fora dos 5): veículo mudo que reconecta e veículo novo depois de "Mute all" → B1
 `_testMuteKeptForIdAndNotForNewVehicles`; parâmetro renomeado entre 4.6 e 4.7 → B4 `_testResolvesRenamedParameter`;
 veículo não marcado não recebe force arm → B3 `_testForceArmChosenVehicles`; LAND ALL durante o force arm → B3
@@ -221,20 +297,23 @@ veículo não marcado não recebe force arm → B3 `_testForceArmChosenVehicles`
 ## Organização: ondas, agentes e posse de arquivos
 
 ```text
-Onda 0 (coordenador, ~1 h 30): Task 0 → Task 1 ─► Onda 1: B1→B2→B3→B4→B5→B6 ∥ C1→C2→C3→C4 ∥ D1→D2 ─► Onda 2: Task 2 → Task 3 (Win ∥ Linux) → Task 4
+Fase 1: Onda 0 (coordenador, ~1 h 30): Task 0 → Task 1 ─► Onda 1: B1→…→B6 ∥ C1→C2→C3→C4 ∥ D1→D2 ─► Onda 2: Task 2
+Fase 2: Onda 3: Task 5 ─► Onda 4: B7→…→B13 ∥ C5→…→C10 ∥ D3→D4→D5 ─► Onda 5: Task 6
+Fim:    Task 3 (distribuição, Win ∥ Linux) → Task 4 (entrega)
 ```
 
 | Agente | Onde trabalha | Branch | Build | Tasks |
 | --- | --- | --- | --- | --- |
-| Coordenador | `C:\gits\qgroundcontrol` | `feat/fleet-multivehicle` | `build\Windows` (Release, incremental) | 0, 1, 2, 3, 4 |
-| B — C++ | worktree `C:\gits\qgroundcontrol\.claude\worktrees\fleet-core` | `feat/fleet-multivehicle-core` | `build\Windows-debug` do próprio worktree (já existe, com testes) | B1, B2, B3, B4, B5, B6 |
-| C — QML | `C:\gits\qgroundcontrol` (o coordenador fica ocioso na Onda 1) | `feat/fleet-multivehicle` | `build\Windows` (Release, incremental) | C1, C2, C3, C4 |
-| D — Testes de UI | worktree `C:\gits\qgroundcontrol\.claude\worktrees\fleet-extras` | `feat/fleet-multivehicle-uitests` | nenhum na Onda 1 (executa na Onda 2) | D1, D2 |
+| Coordenador | `C:\gits\qgroundcontrol` | `feat/fleet-multivehicle` | `build\Windows` (Release, incremental) | 0, 1, 2, 5, 6, 3, 4 |
+| B — C++ | worktree `C:\gits\qgroundcontrol\.claude\worktrees\fleet-core` | `feat/fleet-multivehicle-core` | `build\Windows-debug` do próprio worktree (já existe, com testes) | B1–B6; na fase 2, B7–B13 |
+| C — QML | `C:\gits\qgroundcontrol` (o coordenador fica ocioso nas Ondas 1 e 4) | `feat/fleet-multivehicle` | `build\Windows` (Release, incremental) | C1–C4; na fase 2, C5–C10 |
+| D — Testes de UI e Python | worktree `C:\gits\qgroundcontrol\.claude\worktrees\fleet-extras` | `feat/fleet-multivehicle-uitests` | nenhum nas Ondas 1 e 4 (executa nas Ondas 2 e 5) | D1–D2; na fase 2, D3–D5 |
 
 Só existe um build Debug com testes, por isso há um único agente C++ (B), que faz as suas tasks em sequência. B é o
-caminho crítico.
+caminho crítico nas duas fases.
 
-Posse de arquivos (ninguém edita arquivo de outro dono; a integração não pode ter conflito):
+Posse de arquivos (ninguém edita arquivo de outro dono; a integração não pode ter conflito). Na fase 2, quem era dono
+na fase 1 continua dono, mais o que está abaixo:
 
 | Dono | Arquivos |
 | --- | --- |
@@ -243,14 +322,20 @@ Posse de arquivos (ninguém edita arquivo de outro dono; a integração não pod
 | C | `src/FlyView/FlyViewFleetPanel.qml`, `src/FlyView/FleetConfirmOverlay.qml`, `src/FlyView/FleetArmReasonPopup.qml` (novo), `src/FlyView/FleetMessagesWindow.qml` (novo), `src/FlyView/CMakeLists.txt`, `src/MainWindow/MainWindow.qml`, `src/Toolbar/MainStatusIndicator.qml`, `src/Toolbar/SelectViewDropdown.qml`, `src/Toolbar/RestartAllDialog.qml` (novo), `src/Toolbar/CMakeLists.txt`, `src/QmlControls/ParameterEditor.qml`, `src/QmlControls/ParameterEditorDialog.qml`, `src/QmlControls/FleetParameterCompare.qml` (novo), `src/QmlControls/FleetSetOnAllDialog.qml` (novo), `src/QmlControls/CMakeLists.txt` (só a lista `QML_FILES`, depois da Task 1), `src/Vehicle/VehicleSetup/VehicleConfigView.qml` |
 | D | `test/QmlUITests/FlyViewFleetPanelUITest.h` e `.cc`, `test/QmlUITests/FleetMultiVehicleUITest.h` e `.cc` (novos), `test/QmlUITests/CMakeLists.txt` |
 | Onda 2 | só correções em commits `fix(...)`/`style: ...` (Task 2), mais `src/FlyView/FlyViewWidgetLayer.qml` se o teste de layout exigir (Task 2, Step 4) |
+| Onda 3 (fase 2) | os novos `src/Vehicle/BeSwarmFleetSettings`, `VehicleSbc`, `FleetDuplicateIdDetector`, `FleetGoNoGoModel`, `FleetRtlLayers`, `FleetOperatorLog`, `src/QmlControls/FleetParameterProfiles`, `src/MissionManager/FleetGeoController`, `src/AnalyzeView/OnboardLogs/FleetLogDownloader` (`.h`/`.cc`); as partes públicas novas de `Vehicle.h`, `MultiVehicleManager.h`, `FleetCommandController.h`, `FleetParameterCompareModel.h` e `OnboardLogController.h` (com os stubs nos `.cc`); as listas de fontes C++ de `src/Vehicle`, `src/QmlControls`, `src/MissionManager` e `src/AnalyzeView/OnboardLogs` |
+| B (fase 2) | depois da Onda 3, os `.cc` (e privados dos `.h`) da linha acima, `src/Vehicle/VehicleLinkManager.h`/`.cc`, `src/AnalyzeView/OnboardLogs/OnboardLogController.cc`, `src/Comms/MockLink/MockLink.h`/`.cc`, `src/Comms/MockLink/MockConfiguration.h`/`.cc`, os `.cc` da fase 1 que gravam no registro do operador (OL2) e os testes novos `test/Vehicle/VehicleSbcTest`, `BeSwarmFleetSettingsTest`, `FleetDuplicateIdDetectorTest`, `FleetGoNoGoModelTest`, `FleetParameterProfilesTest`, `FleetRtlLayersTest`, `FleetOperatorLogTest`, `FleetLogDownloaderTest`, `test/MissionManager/FleetGeoControllerTest` e os `CMakeLists.txt` de teste deles |
+| C (fase 2) | `src/FlyView/FleetSbcPopup.qml`, `FleetGoNoGoWindow.qml`, `FleetGroupsDialog.qml`, `FleetLogsWindow.qml`, `FleetOperatorLogWindow.qml` (novos), `src/FlyView/FlyViewWidgetLayer.qml`, `src/FlightMap/MapItems/VehicleMapItem.qml`, `src/AppSettings/FleetSettingsPage.qml` (novo), `src/AppSettings/pages/SettingsPages.json`, `src/AppSettings/CMakeLists.txt`, `src/QmlControls/FleetProfilesDialog.qml`, `FleetProfileApplyDialog.qml` (novos), `src/PlanView/FleetGeoPanel.qml` (novo), `src/PlanView/PlanView.qml`, `src/PlanView/CMakeLists.txt` (só `QML_FILES`) |
+| D (fase 2) | `test/QmlUITests/FleetSbcColorsUITest.h`/`.cc`, `FleetToolsUITest.h`/`.cc` (novos), `deploy/beswarm/sbc/beswarm_sbc.py`, `deploy/beswarm/sbc/README.md`, `tools/tests/test_beswarm_sbc.py` (novos) |
+| Onda 5 | só correções em commits `fix(...)`/`style: ...` (Task 6) |
 
-Tempo estimado: Onda 0 ≈ 1 h 30; Onda 1 ≈ 7 h (B domina; C ≈ 5 h; D ≈ 3 h); Onda 2 ≈ 2 h 30 + distribuição ≈ 1 h.
+Tempo estimado: fase 1 ≈ 11 h (Onda 0 ≈ 1 h 30; Onda 1 ≈ 7 h; Onda 2 ≈ 2 h 30); fase 2 ≈ 15 h (Onda 3 ≈ 2 h; Onda 4
+≈ 10 h, B domina; Onda 5 ≈ 3 h); distribuição ≈ 1 h.
 
 ### Commits por task
 
 | Task | Branch onde nasce | Assunto exato do commit |
 | --- | --- | --- |
-| (antes da Task 0) | `master` | `docs: update the fleet plan for ArduPilot 4.7 and the chosen screens` |
+| (antes da Task 0) | `master` | `docs: add phase 2 of the fleet plan: SBC, colors, go/no-go and more` |
 | 1 | `feat/fleet-multivehicle` | `feat(fleet): add the multi-vehicle fleet interfaces` |
 | B1 | `feat/fleet-multivehicle-core` | `feat(fleet): mute the speech of chosen vehicles` |
 | B2 | `feat/fleet-multivehicle-core` | `feat(fleet): collect and filter the messages of every vehicle` |
@@ -265,6 +350,24 @@ Tempo estimado: Onda 0 ≈ 1 h 30; Onda 1 ≈ 7 h (B domina; C ≈ 5 h; D ≈ 3 
 | D1 | `feat/fleet-multivehicle-uitests` | `test(flyview): cover the reworked fleet panel` |
 | D2 | `feat/fleet-multivehicle-uitests` | `test(fleet): cover fleet messages, restart all and parameters` |
 | 2 | `feat/fleet-multivehicle` | os de B e D trazidos por cherry-pick (mesmo assunto), mais `fix(...)` e `style: fix lint findings in fleet multi-vehicle files` se precisar |
+| 5 | `feat/fleet-multivehicle` | `feat(fleet): add the phase 2 fleet interfaces` |
+| B7 | `feat/fleet-multivehicle-core` | `feat(fleet): track the onboard SBC of every vehicle` |
+| B8 | `feat/fleet-multivehicle-core` | `feat(fleet): color vehicles by MAV_SYSID and warn about duplicate ids` |
+| B9 | `feat/fleet-multivehicle-core` | `feat(fleet): evaluate go/no-go checks for every vehicle` |
+| B10 | `feat/fleet-multivehicle-core` | `feat(fleet): keep fleet parameter profiles and apply them` |
+| B11 | `feat/fleet-multivehicle-core` | `feat(fleet): add fleet targets, staggered takeoff and RTL altitude layers` |
+| B12 | `feat/fleet-multivehicle-core` | `feat(fleet): send the fence and spaced rally points to every vehicle` |
+| B13 | `feat/fleet-multivehicle-core` | `feat(fleet): download the logs of every vehicle and record operator actions` |
+| C5 | `feat/fleet-multivehicle` | `feat(flyview): show the SBC, vehicle colors and duplicate ids` |
+| C6 | `feat/fleet-multivehicle` | `feat(flyview): add the fleet go/no-go board` |
+| C7 | `feat/fleet-multivehicle` | `feat(params): compare and apply fleet parameter profiles` |
+| C8 | `feat/fleet-multivehicle` | `feat(flyview): add fleet targets, staggered takeoff and RTL layers to the panel` |
+| C9 | `feat/fleet-multivehicle` | `feat(plan): send the fleet fence and rally points from Plan` |
+| C10 | `feat/fleet-multivehicle` | `feat(flyview): add the fleet logs and operator log windows` |
+| D3 | `feat/fleet-multivehicle-uitests` | `test(fleet): cover the SBC label, colors, duplicate ids and fleet options` |
+| D4 | `feat/fleet-multivehicle-uitests` | `test(fleet): cover go/no-go, profiles, fence and rally, and fleet logs` |
+| D5 | `feat/fleet-multivehicle-uitests` | `feat(sbc): add the pymavlink helper for the onboard SBC` |
+| 6 | `feat/fleet-multivehicle` | os de B e D da fase 2 por cherry-pick, mais `fix(...)`/`style: ...` se precisar |
 
 ## Como retomar (interrupção ou troca de modelo)
 
@@ -279,7 +382,7 @@ Quem assume (outro modelo, outro coordenador ou o mesmo depois de uma pausa) faz
    usuário**. Nunca `git checkout -- <arquivo>`, `git reset --hard`, `git clean` ou `git stash drop`.
 4. Build interrompido: rodar o mesmo comando de novo (é incremental).
 5. Despachar só os agentes que ainda têm task por fazer, com os Briefs do fim deste arquivo, dizendo de qual task cada
-   um começa. A Onda 2 só começa quando B6, C4 e D2 estiverem commitados.
+   um começa. A Onda 2 só começa quando B6, C4 e D2 estiverem commitados; a Onda 4, depois da Task 5; a Onda 5, quando B13, C10 e D5 estiverem commitados; a Task 3, depois da Task 6.
 6. Agente que só tem commits até a metade da sua lista (ex.: B parou depois de B3): continuar na task seguinte, no
    mesmo branch e worktree. Não refazer task commitada.
 
@@ -1541,7 +1644,7 @@ Restart All: `Connections { target: FleetRestartController; function onRestartSt
 ### Task 0: Branch e worktrees
 
 - [ ] **Step 1: Conferir o plano no master** — `git -C C:\gits\qgroundcontrol log -1 --format=%s master` deve ser
-  `docs: update the fleet plan for ArduPilot 4.7 and the chosen screens`. Se não for, parar e perguntar ao usuário.
+  `docs: add phase 2 of the fleet plan: SBC, colors, go/no-go and more`. Se não for, parar e perguntar ao usuário.
 - [ ] **Step 2: Conferir estado** — bloco ESTADO; `git status --short` vazio nos três lugares e checkout principal em
   `master`. Worktree com alterações: parar e perguntar (não descartar nada).
 - [ ] **Step 3: Branch de integração** — `git -C C:\gits\qgroundcontrol switch -c feat/fleet-multivehicle`.
@@ -2266,7 +2369,7 @@ salvar os valores antes e restaurar no fim de cada teste.
 
 ---
 
-## Onda 2 — integração, testes e distribuição
+## Onda 2 — integração da fase 1
 
 ### Task 2: Integração (coordenador; retoma D no Step 4)
 
@@ -2311,6 +2414,1437 @@ salvar os valores antes e restaurar no fim de cada teste.
   execução); Application Settings → Mock Link → 2 veículos ArduCopter e 1 PX4 (o PX4 deve mostrar o aviso de
   incompatível); verificar os itens do checklist da Task 4.
 
+---
+
+## Fase 2 — SBC, cores, Go/No-Go, perfil de parâmetros, opções de segurança, cerca e rally, pós-voo
+
+A fase 2 começa depois da Task 2 (fase 1 integrada em `feat/fleet-multivehicle`) e usa os mesmos agentes, worktrees,
+blocos e regras da fase 1. Branches: B continua em `feat/fleet-multivehicle-core` e D em
+`feat/fleet-multivehicle-uitests`, os dois recriados a partir da integração no Step 5 da Task 5.
+
+## Contrato da fase 2 (criado na Onda 3, usado por todos)
+
+Regras gerais do contrato da fase 2:
+
+- Os headers abaixo listam a API **pública**. Includes, categoria de log e membros privados ficam a critério de quem
+  implementa, desde que sigam o `CODING_STYLE.md`.
+- Singletons usados por C++ e QML seguem um padrão só: `static T* instance()` (objeto único, filho de
+  `qApp`) e, para o QML, `QML_ELEMENT` + `QML_SINGLETON` + `static T* create(QQmlEngine*, QJSEngine*)` que devolve
+  `instance()` depois de `QJSEngine::setObjectOwnership(instance(), QJSEngine::CppOwnership)`.
+- Stubs da Onda 3: getters devolvem o padrão da tabela ou vazio, setters guardam e emitem, invocáveis com
+  `qCDebug(<categoria>) << "not implemented";`. Categorias novas: `BeSwarmFleetSettingsLog`
+  (`"Vehicle.BeSwarmFleetSettings"`), `VehicleSbcLog` (`"Vehicle.VehicleSbc"`), `FleetDuplicateIdLog`
+  (`"Vehicle.FleetDuplicateIdDetector"`), `FleetGoNoGoLog` (`"Vehicle.FleetGoNoGoModel"`), `FleetProfilesLog`
+  (`"QmlControls.FleetParameterProfiles"`), `FleetRtlLayersLog` (`"Vehicle.FleetRtlLayers"`), `FleetGeoLog`
+  (`"MissionManager.FleetGeoController"`), `FleetLogDownloaderLog` (`"AnalyzeView.FleetLogDownloader"`),
+  `FleetOperatorLogLog` (`"Vehicle.FleetOperatorLog"`).
+
+### C++ — `BeSwarmFleetSettings` (novo, `src/Vehicle/BeSwarmFleetSettings.h`; singleton)
+
+Guarda as preferências da frota entre execuções no grupo `QSettings` `"BeSwarmFleet"` (sem Facts). Cada propriedade
+`Q_PROPERTY(<tipo> <nome> READ <nome> WRITE set<Nome> NOTIFY <sinal>)`, chave `QSettings` = nome da propriedade:
+
+| Propriedade | Tipo | Padrão | Sinal |
+| --- | --- | --- | --- |
+| `autoColors` | `bool` | `true` | `colorsChanged` |
+| `sbcLogUrlTemplate` | `QString` | `"http://{hostname}.local:25000/"` | `sbcChanged` |
+| `sbcTemperatureWarnC` | `double` | `80` | `thresholdsChanged` |
+| `linkLossWarnPct` / `linkLossFailPct` | `double` | `5` / `20` | `thresholdsChanged` |
+| `minSatellites` / `warnSatellites` | `int` | `10` / `6` | `thresholdsChanged` |
+| `maxHdop` / `failHdop` | `double` | `1.5` / `2.5` | `thresholdsChanged` |
+| `batteryWarnPct` / `batteryFailPct` | `int` | `80` / `50` | `thresholdsChanged` |
+| `target` | `QString` | `"all"` (`"A"`, `"B"`, `"C"`, `"selected"`) | `optionsChanged` |
+| `returnMode` | `QString` | `"same"` (`"layers"`) | `optionsChanged` |
+| `layerBaseM` / `layerStepM` | `double` | `20` / `5` | `optionsChanged` |
+| `takeoffLandMode` | `QString` | `"together"` (`"oneByOne"`) | `optionsChanged` |
+| `staggerIntervalSec` | `int` | `3` | `optionsChanged` |
+| `rallySpacingM` | `double` | `2` | `rallyChanged` |
+| `rallyLayout` | `QString` | `"line"` (`"grid"`) | `rallyChanged` |
+| `rallyDirectionDeg` / `rallyAltitudeM` | `double` | `90` / `15` | `rallyChanged` |
+| `currentProfile` | `QString` | `""` | `profilesChanged` |
+| `profileExclusions` | `QStringList` | lista da regra PF6 | `profilesChanged` |
+
+Mais:
+
+```cpp
+Q_PROPERTY(QVariantList colorEntries READ colorEntries NOTIFY colorsChanged)  // [{sysId, color}], ascending sysId
+Q_INVOKABLE QColor vehicleColor(int sysId) const;
+Q_INVOKABLE void setVehicleColor(int sysId, const QColor& color);
+Q_INVOKABLE void removeVehicleColor(int sysId);
+Q_INVOKABLE QString vehicleGroup(int sysId) const;                  // "A", "B", "C" or ""
+Q_INVOKABLE void setVehicleGroup(int sysId, const QString& group);  // emits groupsChanged()
+Q_INVOKABLE QString sbcLogUrl(int sysId, const QString& hostname) const;
+Q_INVOKABLE QString sbcLogUrlOverride(int sysId) const;
+Q_INVOKABLE void setSbcLogUrlOverride(int sysId, const QString& url);  // empty removes; emits sbcChanged()
+double rtlOriginalAltitude(int sysId) const;                       // NaN when none is stored
+void setRtlOriginalAltitude(int sysId, double meters);
+void clearRtlOriginalAltitude(int sysId);
+static QList<QColor> autoPalette();
+```
+
+Sinais: os da tabela mais `groupsChanged()`. Chaves das listas por id: `colors/<sysId>`, `groups/<sysId>`,
+`sbcLogUrl/<sysId>`, `rtlOriginal/<sysId>`. Paleta automática (12 cores, nesta ordem): `#ff4d4d`, `#4da6ff`,
+`#ffd24d`, `#b36bff`, `#7ddc5a`, `#ff9f40`, `#2ecfa8`, `#ff6fcf`, `#536dff`, `#ffffff`, `#9aa0a6`, `#c98b5a`.
+
+### C++ — `VehicleSbc` (novo, `src/Vehicle/VehicleSbc.h`) e o acesso pelo `Vehicle`
+
+```cpp
+/// The single-board computer (SBC) of a vehicle: MAVLink component 191 on the vehicle's system id
+class VehicleSbc : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Owned by Vehicle")
+    Q_PROPERTY(State state READ state NOTIFY stateChanged)
+    Q_PROPERTY(double cpuTemperatureC READ cpuTemperatureC NOTIFY statusChanged)  // NaN when unknown
+    Q_PROPERTY(int cpuLoadPct READ cpuLoadPct NOTIFY statusChanged)               // -1 when unknown
+    Q_PROPERTY(int ramUsedMiB READ ramUsedMiB NOTIFY statusChanged)               // -1 when unknown
+    Q_PROPERTY(int ramTotalMiB READ ramTotalMiB NOTIFY statusChanged)             // -1 when unknown
+    Q_PROPERTY(int diskUsedPct READ diskUsedPct NOTIFY statusChanged)             // -1 when unknown
+    Q_PROPERTY(int uptimeSec READ uptimeSec NOTIFY statusChanged)                 // -1 when unknown
+    Q_PROPERTY(QString softwareVersion READ softwareVersion NOTIFY infoChanged)
+    Q_PROPERTY(QString hostname READ hostname NOTIFY infoChanged)
+    Q_PROPERTY(QString serialNumber READ serialNumber NOTIFY infoChanged)
+    Q_PROPERTY(QString logUrl READ logUrl NOTIFY infoChanged)
+    Q_PROPERTY(QString lastMessage READ lastMessage NOTIFY lastMessageChanged)
+
+public:
+    enum class State { None, Idle, Running, Error, Lost };
+    Q_ENUM(State)
+
+    explicit VehicleSbc(Vehicle* vehicle);
+
+    /// Messages whose source component is MAV_COMP_ID_ONBOARD_COMPUTER
+    void handleMessage(const mavlink_message_t& message);
+    void setLastMessage(const QString& text);
+
+    Q_INVOKABLE void startScript();
+    Q_INVOKABLE void stopScript();
+    Q_INVOKABLE void restartScript();
+    Q_INVOKABLE void reboot();
+
+    static constexpr int kLostTimeoutMs = 5000;
+
+signals:
+    void stateChanged();
+    void statusChanged();
+    void infoChanged();
+    void lastMessageChanged();
+    void commandFinished(const QString& command, bool accepted);
+};
+```
+
+`Vehicle.h`: `Q_PROPERTY(VehicleSbc* sbc READ sbc CONSTANT)`, `VehicleSbc* sbc() const { return _sbc; }`, membro
+`VehicleSbc* _sbc = nullptr;` criado no construtor principal (`new VehicleSbc(this)`); `Q_MOC_INCLUDE("VehicleSbc.h")`.
+No construtor do veículo offline fica `nullptr` (o QML testa antes de usar).
+
+### C++ — `FleetDuplicateIdDetector` (novo, `src/Vehicle/FleetDuplicateIdDetector.h`)
+
+```cpp
+/// Finds two vehicles that use the same MAV_SYSID, on one link or across links
+class FleetDuplicateIdDetector : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Owned by MultiVehicleManager")
+    Q_PROPERTY(QList<int> duplicateIds READ duplicateIds NOTIFY duplicateIdsChanged)
+
+public:
+    explicit FleetDuplicateIdDetector(QObject* parent);
+
+    QList<int> duplicateIds() const;   // ascending
+    Q_INVOKABLE bool isDuplicate(int sysId) const;
+
+    /// Distinct-sequence heartbeat counter of one (link, system id), testable without links
+    class HeartbeatCounter
+    {
+    public:
+        /// Returns true when the last kWindowMs held at least kDistinctThreshold distinct sequence numbers
+        bool add(quint8 sequence, qint64 msecs);
+    private:
+        QList<QPair<qint64, quint8>> _seen;
+    };
+
+    static constexpr int kWindowMs = 5000;
+    static constexpr int kDistinctThreshold = 8;
+    static constexpr int kClearAfterMs = 10000;
+
+signals:
+    void duplicateIdsChanged();
+};
+```
+
+`MultiVehicleManager.h`: `Q_PROPERTY(FleetDuplicateIdDetector* duplicateDetector READ duplicateDetector CONSTANT)`,
+getter e membro criado no construtor, como o `_fleetMessages` da fase 1.
+
+### C++ — `FleetGoNoGoModel` (novo, `src/Vehicle/FleetGoNoGoModel.h`)
+
+```cpp
+/// Pre-flight checks of every connected vehicle, one row per vehicle in MultiVehicleManager order
+class FleetGoNoGoModel : public QAbstractListModel
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(Result fleetResult READ fleetResult NOTIFY resultsChanged)
+    Q_PROPERTY(int goCount READ goCount NOTIFY resultsChanged)
+    Q_PROPERTY(int checkCount READ checkCount NOTIFY resultsChanged)
+    Q_PROPERTY(int noGoCount READ noGoCount NOTIFY resultsChanged)
+    Q_PROPERTY(int inFlightCount READ inFlightCount NOTIFY resultsChanged)
+    Q_PROPERTY(QStringList checkKeys READ checkKeys CONSTANT)
+    Q_PROPERTY(QDateTime updated READ updated NOTIFY resultsChanged)
+
+public:
+    enum class Result { Go, Check, NoGo, InFlight };
+    Q_ENUM(Result)
+    enum class CheckState { Ok, Warn, Fail, Unknown };
+    Q_ENUM(CheckState)
+    enum Roles { VehicleIdRole = Qt::UserRole + 1, ColorRole, ResultRole, ChecksRole };
+
+    explicit FleetGoNoGoModel(QObject* parent = nullptr);
+    // rowCount/data/roleNames, getters of the properties
+    Q_INVOKABLE void refresh();
+
+    static constexpr int kRefreshIntervalMs = 1000;
+
+signals:
+    void resultsChanged();
+};
+```
+
+Roles QML: `vehicleId`, `color`, `result`, `checks` (lista de mapas `{ key, state, text, detail }` na ordem de
+`checkKeys`). `checkKeys` = `["link", "id", "firmware", "sbc", "gps", "battery", "sensors", "arming", "home",
+"params", "fence", "rally"]`.
+
+### C++ — perfis de parâmetros (novos, `src/QmlControls/`)
+
+```cpp
+/// Named sets of parameter values for the fleet, kept as JSON files (singleton)
+class FleetParameterProfiles : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(QStringList profiles READ profiles NOTIFY profilesChanged)  // ascending
+
+public:
+    struct Entry { int componentId = 1; QString name; QVariant rawValue; int mavType = 0; QString rawUnits; };
+
+    static FleetParameterProfiles* instance();
+    static FleetParameterProfiles* create(QQmlEngine*, QJSEngine*);
+
+    /// Each returns an empty string on success, else the user visible error
+    Q_INVOKABLE QString createFromVehicle(const QString& name, Vehicle* vehicle);
+    Q_INVOKABLE QString importParamsFile(const QString& name, const QString& path);
+    Q_INVOKABLE QString exportParamsFile(const QString& name, const QString& path) const;
+    Q_INVOKABLE QString rename(const QString& from, const QString& to);
+    Q_INVOKABLE void remove(const QString& name);
+    /// { firmware, vehicleClass, created, source, autopilotCount, sbcCount }
+    Q_INVOKABLE QVariantMap info(const QString& name) const;
+    Q_INVOKABLE bool isExcluded(const QString& parameterName) const;
+    /// Parameters of vehicle (component 1 and 191) that differ from the profile and can be changed
+    Q_INVOKABLE int differenceCount(const QString& name, Vehicle* vehicle) const;
+
+    QList<Entry> entries(const QString& name, int componentId) const;  // componentId 1 = autopilot, 191 = SBC
+    QString profileDirectory() const;
+
+signals:
+    void profilesChanged();
+};
+
+/// One vehicle in "Apply profile"
+class FleetProfileApplyVehicle : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by FleetProfileApplyController")
+    Q_PROPERTY(int vehicleId READ vehicleId CONSTANT)
+    Q_PROPERTY(QString vehicleLabel READ vehicleLabel CONSTANT)
+    Q_PROPERTY(QVariantList changes READ changes CONSTANT)          // [{componentId, name, currentText, newText}]
+    Q_PROPERTY(QVariantList notApplicable READ notApplicable CONSTANT)  // [{name, reason}]
+    Q_PROPERTY(bool selected READ selected WRITE setSelected NOTIFY selectedChanged)
+    Q_PROPERTY(int succeeded READ succeeded NOTIFY progressChanged)
+    Q_PROPERTY(int failed READ failed NOTIFY progressChanged)
+    // getters, setSelected; signals selectedChanged(), progressChanged()
+};
+
+/// Writes a profile to the vehicles the user selected
+class FleetProfileApplyController : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(QmlObjectListModel* vehicles READ vehicles CONSTANT)
+    Q_PROPERTY(int selectedChanges READ selectedChanges NOTIFY selectionChanged)
+    Q_PROPERTY(int selectedVehicles READ selectedVehicles NOTIFY selectionChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+
+public:
+    Q_INVOKABLE void prepare(const QString& profileName);
+    Q_INVOKABLE void apply();
+    static constexpr int kApplyTimeoutMs = 5000;
+
+signals:
+    void selectionChanged();
+    void busyChanged();
+    void finished(int succeeded, int failed);
+};
+```
+
+`FleetParameterCompareModel` (fase 1) ganha `Q_PROPERTY(QString profileName ...)` (vazio = compara com o veículo da
+tela, como na fase 1) e `Q_PROPERTY(int componentId ...)` (padrão `1` = componente padrão do piloto automático; `191`
+= SBC), os dois com `WRITE` e sinal; cada mapa de `columns` ganha `differences` (int).
+
+### C++ — opções de segurança
+
+`FleetCommandController` ganha:
+
+```cpp
+/// Vehicle ids the fleet commands go to; empty = every connected vehicle
+Q_PROPERTY(QVariantList targetVehicleIds READ targetVehicleIds WRITE setTargetVehicleIds NOTIFY targetVehicleIdsChanged)
+/// Delay between vehicles for Takeoff and Land; 0 = all together
+Q_PROPERTY(int staggerIntervalMs READ staggerIntervalMs WRITE setStaggerIntervalMs NOTIFY staggerIntervalMsChanged)
+```
+
+Novo `src/Vehicle/FleetRtlLayers.h` (singleton):
+
+```cpp
+/// Gives every vehicle its own RTL altitude (RTL_ALT_M) and puts the old values back when turned off
+class FleetRtlLayers : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(bool enabled READ enabled NOTIFY enabledChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+
+public:
+    static FleetRtlLayers* instance();
+    static FleetRtlLayers* create(QQmlEngine*, QJSEngine*);
+
+    Q_INVOKABLE void enable(double baseM, double stepM);
+    Q_INVOKABLE void disable();
+    /// Layer altitude of the vehicle in metres; NaN when it has none
+    Q_INVOKABLE double layerFor(int sysId) const;
+
+    static constexpr int kWriteTimeoutMs = 5000;
+
+signals:
+    void enabledChanged();
+    void busyChanged();
+    void layersChanged();
+    void finished(int succeeded, int failed);
+};
+```
+
+### C++ — `FleetGeoController` (novo, `src/MissionManager/FleetGeoController.h`)
+
+```cpp
+/// Sends the plan's fence and one rally point per vehicle (spaced on a line or grid) to every connected vehicle
+class FleetGeoController : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_MOC_INCLUDE("PlanMasterController.h")
+    Q_PROPERTY(QmlObjectListModel* results READ results CONSTANT)  // FleetGeoResult objects
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+
+public:
+    explicit FleetGeoController(QObject* parent = nullptr);
+
+    /// Slot coordinates for count vehicles around center, from the BeSwarmFleetSettings rally values
+    Q_INVOKABLE QVariantList rallySlots(const QGeoCoordinate& center, int count) const;
+    Q_INVOKABLE void sendToFleet(PlanMasterController* plan, bool enableFence);
+    Q_INVOKABLE void retry(int vehicleId);
+
+    static QList<QGeoCoordinate> slotCoordinates(const QGeoCoordinate& center, int count, double spacingM, bool grid,
+                                                 double directionDeg, double altitudeM);
+    /// Rally point sent to sysId in this session; invalid when none
+    static QGeoCoordinate expectedRallySlot(int sysId);
+    /// Outcome of the last fence sent to sysId in this session: -1 none, 0 failed, 1 sent
+    static int fenceSentState(int sysId);
+
+    static constexpr int kSendTimeoutMs = 15000;
+
+signals:
+    void busyChanged();
+    void finished(int succeeded, int failed);
+};
+
+/// One vehicle in the outcome of sendToFleet
+class FleetGeoResult : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by FleetGeoController")
+    Q_PROPERTY(int vehicleId READ vehicleId CONSTANT)
+    Q_PROPERTY(int slot READ slot CONSTANT)                       // 1-based
+    Q_PROPERTY(State fenceState READ fenceState NOTIFY changed)
+    Q_PROPERTY(State rallyState READ rallyState NOTIFY changed)
+    Q_PROPERTY(QString detail READ detail NOTIFY changed)
+
+public:
+    enum class State { Waiting, Sending, Done, Failed };
+    Q_ENUM(State)
+    // getters; signal changed()
+};
+```
+
+### C++ — pós-voo
+
+`OnboardLogController` ganha, público e não invocável: `void setVehicle(Vehicle* vehicle);` (deixa de seguir o veículo
+ativo e passa a usar `vehicle`).
+
+Novo `src/AnalyzeView/OnboardLogs/FleetLogDownloader.h`:
+
+```cpp
+/// Downloads the latest flight of every connected vehicle: autopilot log over MAVLink, SBC files over HTTP
+class FleetLogDownloader : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(QmlObjectListModel* vehicles READ vehicles CONSTANT)  // FleetLogVehicle objects
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QString folder READ folder NOTIFY folderChanged)
+
+public:
+    explicit FleetLogDownloader(QObject* parent = nullptr);
+    Q_INVOKABLE void downloadLatestFlight();
+    Q_INVOKABLE void cancel();
+
+    static constexpr int kHttpTimeoutMs = 10000;
+
+signals:
+    void busyChanged();
+    void folderChanged();
+    void finished();
+};
+
+/// One vehicle in FleetLogDownloader
+class FleetLogVehicle : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by FleetLogDownloader")
+    Q_PROPERTY(int vehicleId READ vehicleId CONSTANT)
+    Q_PROPERTY(QString autopilotText READ autopilotText NOTIFY changed)  // e.g. "#12 · 14:31 · 34 MB"
+    Q_PROPERTY(State autopilotState READ autopilotState NOTIFY changed)
+    Q_PROPERTY(double autopilotProgress READ autopilotProgress NOTIFY changed)  // 0..1
+    Q_PROPERTY(QString sbcText READ sbcText NOTIFY changed)
+    Q_PROPERTY(State sbcState READ sbcState NOTIFY changed)
+    Q_PROPERTY(double sbcProgress READ sbcProgress NOTIFY changed)
+
+public:
+    enum class State { Waiting, Listing, Downloading, Done, Failed, Skipped };
+    Q_ENUM(State)
+    // getters; signal changed()
+};
+```
+
+Novo `src/Vehicle/FleetOperatorLog.h` (singleton, também modelo de lista):
+
+```cpp
+/// What the operator did to the fleet, written to a CSV file as it happens
+class FleetOperatorLog : public QAbstractListModel
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(QString filePath READ filePath CONSTANT)
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
+
+public:
+    enum Roles { TimeRole = Qt::UserRole + 1, ActionRole, VehiclesRole, ResultRole };
+
+    static FleetOperatorLog* instance();
+    static FleetOperatorLog* create(QQmlEngine*, QJSEngine*);
+
+    void record(const QString& action, const QList<int>& vehicleIds, const QString& result);
+    Q_INVOKABLE void recordFromQml(const QString& action, const QVariantList& vehicleIds, const QString& result);
+    /// Copies today's file to path; returns the error or an empty string
+    Q_INVOKABLE QString exportCsv(const QString& path) const;
+
+signals:
+    void countChanged();
+};
+```
+
+Roles QML: `time` (`"hh:mm:ss"`), `action`, `vehicles` (`"1, 2, 3"` ou `qsTr("fleet")` sem ids), `result`.
+
+### Regras de comportamento da fase 2 (B implementa, C exibe, D testa a UI)
+
+Configurações (B8):
+
+- **K1** `BeSwarmFleetSettings` lê tudo de `QSettings` no construtor e grava a cada setter (só quando o valor muda).
+  `vehicleColor(id)`: cor gravada em `colors/<id>`; sem cor e `autoColors` → `autoPalette()[(id - 1) % 12]`
+  (id ≤ 0 → índice 0); sem cor e sem `autoColors` → `QColor()` (inválida; o QML usa a cor normal).
+- **K2** `sbcLogUrl(id, hostname)`: override de `sbcLogUrl/<id>` se houver; senão `sbcLogUrlTemplate` com `{hostname}`
+  trocado por `hostname` e `{sysid}` por `id`; template que usa `{hostname}` com `hostname` vazio → `QString()`.
+- **K3** `colorEntries`: um mapa `{ sysId, color }` por id com cor gravada, em ordem crescente.
+
+SBC (B7):
+
+- **S1** `Vehicle::_mavlinkMessageReceived`: mensagem com `message.compid == MAV_COMP_ID_ONBOARD_COMPUTER` e `_sbc` não
+  nulo → `_sbc->handleMessage(message)`, antes do tratamento de hoje (que continua igual). Em
+  `Vehicle::_textMessageReceived`, `componentid == MAV_COMP_ID_ONBOARD_COMPUTER` → `_sbc->setLastMessage(text)`.
+- **S2** `HEARTBEAT` do componente 191: `system_status` `MAV_STATE_ACTIVE` → `Running`; `MAV_STATE_CRITICAL`,
+  `MAV_STATE_EMERGENCY`, `MAV_STATE_FLIGHT_TERMINATION` → `Error`; qualquer outro → `Idle`. Reinicia o timer de perda
+  (`kLostTimeoutMs`, single shot). Tempo esgotado → `Lost`. Antes do 1º heartbeat → `None`. `stateChanged` só quando
+  muda.
+- **S3** `ONBOARD_COMPUTER_STATUS`: `cpuTemperatureC` = maior `temperature_core[i]` válido (≠ `INT8_MAX`) ou, sem
+  nenhum, `temperature_board` se ≠ `INT8_MAX`, senão NaN; `cpuLoadPct` = média dos `cpu_cores[i]` válidos (≠
+  `UINT8_MAX`), senão -1; `ramUsedMiB`/`ramTotalMiB` = `ram_usage`/`ram_total` (0 total → -1 nos dois);
+  `diskUsedPct` = `storage_usage[0] * 100 / storage_total[0]` arredondado (total 0 → -1); `uptimeSec` = `uptime / 1000`.
+  Emite `statusChanged()`.
+- **S4** `COMPONENT_INFORMATION_BASIC`: `softwareVersion`, `hostname` (de `model_name`) e `serialNumber` lidos como
+  texto terminado em zero (`QString::fromLatin1(campo, qstrnlen(campo, sizeof(campo)))`). Emite `infoChanged()`.
+  `logUrl()` = `BeSwarmFleetSettings::instance()->sbcLogUrl(vehicle->id(), hostname)`; também emite `infoChanged()`
+  quando `BeSwarmFleetSettings::sbcChanged` dispara.
+- **S5** Comandos, todos com `vehicle->sendMavCommandWithHandler(&info, MAV_COMP_ID_ONBOARD_COMPUTER, ...)`:
+  `startScript` → `MAV_CMD_USER_1`; `stopScript` → `MAV_CMD_USER_2`; `restartScript` → `MAV_CMD_USER_3`; `reboot` →
+  `MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN` com `param1 = 0`, `param2 = 0`, `param3 = 1`. O resultado emite
+  `commandFinished(nome, aceito)` (nomes `"start"`, `"stop"`, `"restart"`, `"reboot"`), grava no registro do operador
+  (`"SBC: <nome> script"` ou `"SBC: reboot"`, o id, `"accepted"`/`"failed"`) e, se falhou,
+  `QGC::showAppMessage(tr("Vehicle %1 SBC did not accept: %2").arg(id).arg(nome))`.
+
+IDs repetidos (B8):
+
+- **DUP1** O detector liga `MAVLinkProtocol::messageReceived`. Para `HEARTBEAT` com `autopilot != MAV_AUTOPILOT_INVALID`
+  e `compid == MAV_COMP_ID_AUTOPILOT1`, alimenta um `HeartbeatCounter` por `(link, sysid)` com `message.seq` e
+  `QDateTime::currentMSecsSinceEpoch()`. `add()` descarta o que tem mais de `kWindowMs` e retorna se sobraram ao menos
+  `kDistinctThreshold` números de sequência distintos (um piloto automático manda 1 heartbeat por segundo; dois com o
+  mesmo id mandam o dobro; o mesmo pacote repetido conta uma vez só). Verdadeiro → id marcado como repetido.
+- **DUP2** `VehicleLinkManager::_addLink(link)` passa a emitir o sinal novo `linkAdded(LinkInterface* link)` depois de
+  incluir o link (B edita `VehicleLinkManager.h`/`.cc`). O detector liga esse sinal de cada veículo novo
+  (`MultiVehicleManager::vehicleAdded`). Se o veículo já tinha outro link: manda `MAV_CMD_REQUEST_MESSAGE`
+  (`param1 = MAVLINK_MSG_ID_AUTOPILOT_VERSION`) só por esse link novo (`COMMAND_LONG` montado e enviado com
+  `link->writeBytesThreadSafe`) e compara o `uid` (e o `uid2`, se o `uid` for 0) do `AUTOPILOT_VERSION` que chegar
+  **por esse link** com o primeiro recebido daquele id. Diferentes e os dois não nulos → id repetido. O primeiro `uid`
+  de cada id é o do primeiro `AUTOPILOT_VERSION` visto do componente 1.
+- **DUP3** Id marcado: entra em `duplicateIds`, `duplicateIdsChanged()`, uma vez por marcação
+  `QGC::showAppMessage(tr("Two vehicles are using MAV_SYSID %1. Change SYSID_THISMAV on one of them.").arg(id))` e
+  `AudioOutput::instance()->say(tr("Warning: two vehicles use ID %1").arg(id))` (fala da frota, não passa pelo mudo do
+  veículo). Sai da lista quando nenhuma das duas condições se repete por `kClearAfterMs`.
+
+Go/No-Go (B9):
+
+- **GO1** O modelo liga `MultiVehicleManager::vehicleAdded/vehicleRemoved` (refaz as linhas) e um `QTimer` de
+  `kRefreshIntervalMs` que chama `refresh()`; `refresh()` reavalia todas as linhas, emite `dataChanged` e
+  `resultsChanged()` e guarda `updated`. Limites de `BeSwarmFleetSettings`.
+- **GO2** Verificações por veículo (`text` curto, `detail` com a explicação):
+
+  | key | Fail | Warn | Ok (`text`) |
+  | --- | --- | --- | --- |
+  | `link` | comunicação perdida (`"lost"`) ou perda ≥ `linkLossFailPct` | perda ≥ `linkLossWarnPct` | `"<perda>%"` |
+  | `id` | `duplicateDetector()->isDuplicate(id)` (`"duplicate"`) | — | `"unique"` |
+  | `firmware` | `!fleetFirmwareSupported()` | `firmwareLabel` diferente do mais comum na frota | versão |
+  | `sbc` | `Lost` (`"SBC lost"`) ou `Error` (`"error"`) | `None` (`"no SBC"`), temperatura ≥ `sbcTemperatureWarnC`, versão diferente da mais comum entre os SBCs | `"running"`/`"idle"` |
+  | `gps` | `lock` < 3, satélites < `warnSatellites` ou HDOP > `failHdop` | satélites < `minSatellites` ou HDOP > `maxHdop` | `"<n> sats"` |
+  | `battery` | % < `batteryFailPct` ou `chargeState` ≥ `MAV_BATTERY_CHARGE_STATE_CRITICAL` | % < `batteryWarnPct` | `"<n>%"` |
+  | `sensors` | sensor presente, habilitado e não saudável (bits do `SYS_STATUS`, menos `MAV_SYS_STATUS_PREARM_CHECK`) | — | `"OK"` |
+  | `arming` | readiness `NotReady` (`detail` = `prearmReasons` unidos por "; ") | — | `"ready"` |
+  | `home` | `homePosition()` inválida | — | `"set"` |
+  | `params` | — | perfil atual e `differenceCount > 0` (`"<n> differ"`) | `"= profile"` ou `"no profile"` |
+  | `fence` | — | `FENCE_ENABLE` ≠ 1, nenhum polígono/círculo no `geoFenceManager()` ou `fenceSentState == 0` | `"on"` |
+  | `rally` | — | `expectedRallySlot` válido e o veículo sem exatamente 1 rally point a até 0,5 m dele | `"slot <n>"` ou `"not used"` |
+
+  GPS: fatos `lock`, `count` e `hdop` do grupo `gps` do veículo; bateria: fatos `percentRemaining` e `chargeState` da
+  1ª bateria (valor desconhecido → `Unknown`, texto `"—"`); nomes de sensores de `QGCMAVLink` para o `detail`.
+  Readiness `Unknown`/`Syncing` → `Unknown`. Veículo com comunicação perdida: `link` Fail e o resto `Unknown`.
+- **GO3** Resultado: armado → `InFlight` (as verificações continuam visíveis); senão algum `Fail` → `NoGo`; senão algum
+  `Warn` ou `Unknown` → `Check`; senão `Go`. `fleetResult` = o pior entre os que não estão em voo (`NoGo` > `Check` >
+  `Go`); todos em voo → `InFlight`; sem veículos → `Check`.
+
+Perfis (B10):
+
+- **PF1** Arquivos em `profileDirectory()` = `<savePath do AppSettings>/BeSwarm/Profiles/`, um `<nome>.json` por perfil:
+  `{ "version": 1, "firmware": "ArduCopter 4.7.0", "vehicleClass": "MultiRotor", "created": "<ISO 8601>", "source":
+  "Vehicle 3", "parameters": [ { "componentId": 1, "name": "WP_SPD", "rawValue": 8, "mavType": 9, "rawUnits": "m/s" } ] }`.
+  Nome inválido (vazio, `/`, `\`, `:`) ou já existente → erro `tr("Invalid or existing profile name")`.
+- **PF2** `createFromVehicle(nome, v)`: todos os parâmetros do componente padrão (gravados como `componentId` 1) e do
+  componente 191 (se o veículo tiver), menos os de `isExcluded`, com `rawValue`, tipo e `rawUnits` do fato.
+- **PF3** `importParamsFile`: linhas que começam com `#` ignoradas; formato QGC (`sysid<TAB>compid<TAB>nome<TAB>valor<TAB>tipo`;
+  compid 191 vira 191, qualquer outro vira 1) ou formato Mission Planner (`nome,valor`, componente 1, tipo float);
+  `rawUnits` vazio. `exportParamsFile`: formato QGC com sysid 1, cabeçalho `# BeSwarm profile <nome>`.
+- **PF4** `differenceCount` e as mudanças do "Apply profile": para cada entrada não excluída, o veículo resolve o nome
+  com `FleetParameterController::resolveParameterName` (regra P4) no componente da entrada (1 → padrão, 191 → 191).
+  Não aplicável: classe de veículo diferente da do perfil (`tr("Different vehicle type")`), nome não encontrado
+  (`tr("Not on this vehicle")`), somente leitura, ou `rawUnits` da entrada não vazio e diferente do fato
+  (`unitsMismatchReason`). Diferente = mesma comparação da regra CP3.
+- **PF5** `FleetParameterCompareModel` com `profileName`: linhas = entradas do perfil no `componentId` escolhido, não
+  excluídas e que passam pela busca, em ordem alfabética; `sourceValue` = valor da entrada (P7, com as unidades da
+  entrada); colunas = **todos** os veículos conectados; cada célula comparada com a entrada (PF4); `differences` de
+  cada coluna = quantas células `Different`. Sem `profileName` e com `componentId` 191: igual à fase 1, nos parâmetros
+  do componente 191.
+- **PF6** Exclusões padrão (curinga `*`, comparação sem diferenciar maiúsculas): `SYSID_THISMAV`, `SYSID_*`,
+  `COMPASS_OFS*`, `COMPASS_DIA*`, `COMPASS_ODI*`, `COMPASS_MOT*`, `COMPASS_DEV_ID*`, `COMPASS_PRIO*`, `INS_ACC*`,
+  `INS_GYR*`, `INS_ACCOFFS*`, `INS_ACCSCAL*`, `INS_GYROFFS*`, `RC*_MIN`, `RC*_MAX`, `RC*_TRIM`, `BATT*_AMP_OFFSET`,
+  `BATT*_AMP_PERVLT`, `BATT*_VOLT_MULT`, `STAT_*`, `SERIAL*_PROTOCOL`, `SERIAL*_BAUD`, `RTL_ALT_M` (das camadas de
+  altitude).
+- **PA1** `FleetProfileApplyController::prepare(nome)`: um `FleetProfileApplyVehicle` por veículo conectado, na ordem de
+  `vehicles()`, com as mudanças de PF4 (`currentText`/`newText` no formato de P7) e os não aplicáveis; `selected` =
+  existe mudança.
+- **PA2** `apply()`: para cada veículo selecionado e cada mudança, o mesmo envio com confirmação da regra P8
+  (`convertAndValidateRaw`, `setRawValue`, `_paramSetSuccess`/`_paramSetFailure`, `kApplyTimeoutMs`, veículo
+  removido). B pode extrair a parte comum de P8 num auxiliar privado usado pelos dois controladores.
+- **PA3** No fim: `finished(ok, falhas)`, `QGC::showAppMessage(tr("Profile \"%1\": %2 of %3 values set on %4
+  vehicles.").arg(nome).arg(ok).arg(ok + falhas).arg(veículos))` e uma linha `tr("Vehicle %1: %2 (%3)")` por falha
+  (`id`, parâmetro, motivo); registro do operador `"Apply profile <nome>"`.
+
+Opções de segurança (B11):
+
+- **T1** `targetVehicleIds` não vazio: a fotografia de veículos de todo comando da frota (G1–G6 e F1) fica limitada a
+  esses ids que estão conectados. Vazio = todos (comportamento da fase 1).
+- **ST1** `staggerIntervalMs > 0` e comando `Takeoff` ou `Land`: as entradas `Pending` são ordenadas por id e a de
+  posição `i` só começa (1º envio, passo Mode do Takeoff) depois de `i * staggerIntervalMs`; até lá o status é
+  `qsTr("%1: starts in %2 s")` (`Pending` com `attempt = 0`). Reenvios contam a partir do começo de cada veículo.
+  `cancel()` e comando novo cancelam os que não começaram. RTL, Reboot e ForceArm nunca são escalonados.
+- **L1** `FleetRtlLayers::enable(base, step)`: veículos conectados ordenados por id; o de posição `i` recebe
+  `base + i * step`. Antes de escrever, se `BeSwarmFleetSettings` não tem `rtlOriginal/<id>`, grava o `RTL_ALT_M`
+  atual dele. Escreve `RTL_ALT_M` com confirmação (como P8, `kWriteTimeoutMs`); veículo sem `RTL_ALT_M` → falha
+  `"RTL_ALT_M not found"`. `enabled = true`; grava `returnMode = "layers"`; `layersChanged()`;
+  `finished(ok, falhas)` e mensagem do app só quando houver falha; registro do operador.
+- **L2** Veículo que conecta (parâmetros prontos) com `enabled`: recebe a próxima camada livre (maior índice + 1), pelo
+  mesmo caminho de L1.
+- **L3** `disable()`: para cada veículo conectado com `rtlOriginal/<id>`, escreve o valor guardado e, confirmado,
+  apaga a chave. `enabled = false`; `returnMode = "same"`. Veículo que conecta depois, com `returnMode = "same"` e
+  `rtlOriginal/<id>` guardado, recebe o valor guardado (assim um reinício do programa não deixa camadas esquecidas).
+- **L4** No início do programa com `returnMode = "layers"`: `enabled = true` e cada veículo que conecta segue L2.
+
+Cerca e rally (B12):
+
+- **GF1** `slotCoordinates(centro, n, espaçamento, grade, direção, altitude)`: linha → ponto `k` (0..n-1) a
+  `(k - (n - 1) / 2.0) * espaçamento` metros do centro no rumo `direção` (deslocamento negativo = rumo + 180°);
+  grade → `colunas = ceil(sqrt(n))`, `linhas = ceil(n / colunas)`, ponto `k` na coluna `k % colunas` e linha
+  `k / colunas`, centrados (`(coluna - (colunas - 1) / 2.0) * espaçamento` no rumo `direção` e
+  `(linha - (linhas - 1) / 2.0) * espaçamento` no rumo `direção + 90°`). Altitude relativa = `altitude`. Usar
+  `QGeoCoordinate::atDistanceAndAzimuth`.
+- **GF2** `sendToFleet(plan, enableFence)`: veículos conectados ordenados por id; o de posição `i` recebe o slot
+  `i + 1`. Centro = 1º rally point do plano (`plan->rallyPointController()`); sem nenhum → não faz nada e
+  `QGC::showAppMessage(tr("Place one rally point in the plan as the centre of the fleet rally points."))`. Para cada
+  veículo: `geoFenceManager()->sendToVehicle(breachReturn, polígonos, círculos)` com os do `geoFenceController()` do
+  plano; se `enableFence`, `FENCE_ENABLE = 1` com confirmação (P8); `rallyPointManager()->sendToVehicle({ RallyPointData
+  { slot } })`. Estado de cada parte por `sendComplete(bool error)` do gerenciador, com `kSendTimeoutMs`. Guarda
+  `expectedRallySlot` e `fenceSentState` por id (memória da sessão).
+- **GF3** No fim: `finished(ok, falhas)` (um veículo conta como ok se cerca e rally deram certo), mensagem do app com
+  `tr("Fence and rally: %1 of %2 vehicles.").arg(ok).arg(total)` e registro do operador. `retry(id)` reenvia só para
+  aquele veículo, no mesmo slot.
+
+Pós-voo (B13):
+
+- **LG1** `downloadLatestFlight()`: pasta = `<savePath>/BeSwarm/Flights/<yyyy-MM-dd_HHmm>/` (hora do início do log mais
+  recente entre os veículos; sem hora conhecida, a hora atual). Um `FleetLogVehicle` por veículo conectado; cada
+  veículo em paralelo, em `Vehicle_<id>/autopilot/` e `Vehicle_<id>/sbc/`.
+- **LG2** Piloto automático: um `OnboardLogController` por veículo com `setVehicle(v)` e `refresh()`; quando
+  `requestingList` volta a `false`, seleciona só a entrada de maior `id` e chama `download(<pasta autopilot>)`.
+  Veículo armado → `Skipped` com texto `tr("armed: land first")`. Progresso pelo `status` das entradas.
+- **LG3** SBC: sem `sbc()->logUrl()` → `Skipped` (`tr("no SBC log address")`). Senão `GET` da URL (página de
+  listagem do `python -m http.server`), links `href="..."` que não terminam em `/` nem começam com `?`, `#` ou `..`;
+  `HEAD` de cada um para `Last-Modified`; baixa os modificados a partir de 5 min antes do início do log do piloto
+  automático (sem essa hora, todos). Cada pedido com `kHttpTimeoutMs`; erro → `Failed` com o motivo.
+- **LG4** No fim de todos: `finished()`, registro do operador `"Fleet logs"` com `tr("%1 of %2 vehicles").arg(ok).arg(total)`.
+- **OL1** `FleetOperatorLog`: arquivo `<savePath>/BeSwarm/OperatorLog/<yyyy-MM-dd>.csv`, uma linha por `record()`
+  (`hora ISO;ação;ids separados por espaço;resultado`, com aspas quando houver `;`), aberto e fechado a cada linha
+  (nada se perde se o programa fechar). O modelo guarda as linhas desta execução, a mais nova no fim.
+- **OL2** Quem grava (ação, resultado): `FleetCommandController` ao terminar (ação `"RTL"`, `"Land"`,
+  `"Takeoff <altitude> m"`, `"Reboot"` ou `"Force arm"`, mais `" (one by one, <n> s)"` quando escalonado; veículos =
+  os da fotografia; resultado = `tr("%1 of %2 confirmed")` com os `Succeeded` e os que não ficaram `Skipped`);
+  `FleetParameterController::finished` (`"Set <nome> = <valor>"`); `FleetProfileApplyController` (PA3);
+  `FleetRestartController::restartFinished` (`"Restart All"`, `"all vehicles forgotten"`); `FleetGeoController`
+  (GF3); `VehicleSbc` (S5); `FleetRtlLayers` (L1/L3: `"RTL layers on"`/`"RTL layers off"`); a janela Go/No-Go ao
+  abrir (`"Go/No-Go"`, `"GO"`/`"CHECK"`/`"NO-GO"` e os veículos NO-GO); `FleetLogDownloader` (LG4).
+
+### QML da fase 2 (C implementa, D testa)
+
+Painel de frota (`FlyViewFleetPanel.qml`, C5 e C8):
+
+- **Etiqueta SBC** (C5): na 2ª linha do veículo, logo depois de `fleetArmableButton_<id>`, `fleetSbcButton_<id>`: o mesmo
+  desenho de etiqueta, com a bolinha `fleetSbcDot_<id>` (`property string sbcStatus`), o texto `qsTr("SBC")` e a seta
+  "▾". `sbcStatus` e cor: sem `vehicle.sbc` ou `None` → `"none"`, `qgcPal.colorGrey`; `Lost` → `"lost"`,
+  `qgcPal.colorRed`; `Error`, temperatura ≥ `BeSwarmFleetSettings.sbcTemperatureWarnC` ou `softwareVersion` diferente da
+  mais comum entre os SBCs da frota → `"warning"`, `qgcPal.colorOrange`; `Idle` → `"idle"`, `qgcPal.colorBlue`;
+  `Running` → `"running"`, `qgcPal.colorGreen`. Clique → `sbcPopup.openFor(vehicle, fleetSbcButton_<id>)`.
+- **Balão do SBC** (C5): `src/FlyView/FleetSbcPopup.qml`, mesmo esqueleto, posição, largura, escala e fechamento do
+  `FleetArmReasonPopup` (`objectName: "fleetSbcPopup"`, `openFor(vehicle, anchorItem)`). Conteúdo: bolinha + título
+  `fleetSbcTitle` `qsTr("Vehicle %1 · SBC").arg(id)` + fechar; `GridLayout` de 2 colunas `fleetSbcDetails` com as
+  linhas `qsTr("Script")` (estado: `qsTr("running")`, `qsTr("idle")`, `qsTr("error")`, `qsTr("lost")`,
+  `qsTr("no SBC")`), `qsTr("Last message")` (`lastMessage`), `qsTr("Script version")` (`softwareVersion`, mais
+  `qsTr(" · fleet uses %1")` quando difere, em `qgcPal.warningText`), `qsTr("Host")` (`hostname` · `serialNumber`),
+  `qsTr("CPU")` (`"%1% · %2 °C"`, em `qgcPal.errorText` a partir do limite), `qsTr("Memory")`
+  (`qsTr("%1 of %2 MB")`), `qsTr("Disk")` (`qsTr("%1% used")`), `qsTr("Up for")` (`"%1 h %2 min"`); valores
+  desconhecidos como `"—"`. Botões `fleetSbcStart` `qsTr("Start script")`, `fleetSbcStop` `qsTr("Stop script")`,
+  `fleetSbcRestart` `qsTr("Restart script")`, `fleetSbcReboot` `qsTr("Reboot SBC…")` (abre
+  `QGroundControl.showMessageDialog(mainWindow, qsTr("Reboot SBC"), qsTr("Reboot the SBC of Vehicle %1? Its script
+  stops until the SBC is back."), Dialog.Cancel | Dialog.Ok, () => vehicle.sbc.reboot())`) e `fleetSbcMessages`
+  `qsTr("Messages of Vehicle %1")` → `close()` e `mainWindow.showFleetMessages(id)`. Os quatro primeiros desabilitados
+  com `sbcStatus` `"none"` ou `"lost"`.
+- **Cor do veículo** (C5): cor = `BeSwarmFleetSettings.vehicleColor(id)`; inválida (sem cor) → nada muda. Linha do
+  veículo: faixa `fleetColorStripe_<id>` (`Rectangle` na borda esquerda, largura `ScreenTools.defaultFontPixelWidth *
+  0.6 * contentScale`, cantos do cartão) e o conteúdo deslocado para a direita da faixa. Mapa:
+  `src/FlightMap/MapItems/VehicleMapItem.qml` aplica `MultiEffect` (`QtQuick.Effects`) sobre o ícone, com
+  `colorization: 0.9` e `colorizationColor` = a cor, só quando há cor válida.
+- **ID repetido** (C5): veículo em `QGroundControl.multiVehicleManager.duplicateDetector.duplicateIds` → borda
+  `qgcPal.colorRed` de `2` px no cartão e a linha `fleetDuplicateText_<id>` (`qgcPal.errorText`, negrito, ícone de aviso)
+  `qsTr("Two vehicles use MAV_SYSID %1").arg(id)`. Faixa `fleetDuplicateBanner` em `FlyViewWidgetLayer.qml`, no topo e
+  centro do Fly View, fundo `qgcPal.colorRed`, texto branco: `qsTr("Two drones are using MAV_SYSID %1. The ground
+  station sees them as one vehicle and mixes their data. Land one of them, change its SYSID_THISMAV and reboot it.")`
+  com os ids unidos por ", "; visível com a lista não vazia.
+- **Botão Go/No-Go** (C6): `fleetGoNoGoButton` no cabeçalho, antes de `fleetMessagesButton`, ícone de lista de
+  verificação de `/InstrumentValueIcons/` (procurar `checklist`/`clipboard`; sem ícone, o texto `"✓"`), clique →
+  `mainWindow.showFleetGoNoGo()`.
+- **Opções** (C8): `RowLayout` `fleetOptionsRow` logo acima de `fleetRtlRow`, três botões iguais em largura
+  (`fleetTargetChip`, `fleetReturnChip`, `fleetTakeoffChip`), cada um com um rótulo pequeno (`qsTr("Target")`,
+  `qsTr("Return")`, `qsTr("Takeoff / land")`) e o valor com "▾". Valor diferente do padrão → borda e fundo
+  `qgcPal.colorBlue` (fundo com `opacity` 0,22) e negrito. Valores: Target `qsTr("All")`, `qsTr("Group %1")`,
+  `qsTr("Selected")`; Return `qsTr("Same altitude")`, `qsTr("Layers +%1 m").arg(layerStepM)`; Takeoff/land
+  `qsTr("Together")`, `qsTr("Every %1 s").arg(staggerIntervalSec)`. Clique abre um `QGCMenu` (ou `Popup` com a mesma
+  aparência) com as opções e as explicações do mockup; Target tem também `qsTr("Edit groups…")` →
+  `fleetGroupsDialogFactory.open()`; Return com "Layers" tem dois `QGCTextField` (base e passo) e a nota
+  `qsTr("Writes RTL_ALT_M on every drone now; \"Same altitude\" puts the old values back.")`.
+- **Efeito das opções** (C8): `fleetController.targetVehicleIds` = `[]` (All), os ids conectados com
+  `BeSwarmFleetSettings.vehicleGroup(id) === g` (Group g) ou os ids de
+  `QGroundControl.multiVehicleManager.selectedVehicles` (Selected), recalculado quando veículos, grupos ou seleção
+  mudam; `fleetController.staggerIntervalMs` = `takeoffLandMode === "oneByOne" ? staggerIntervalSec * 1000 : 0`;
+  escolher "Layers" → `FleetRtlLayers.enable(base, passo)`; "Same altitude" → `FleetRtlLayers.disable()`. Texto dos
+  botões de comando: `"ALL"` vira `qsTr("GROUP %1")` ou `qsTr("SELECTED")` (`fleetRtlAllButton` mostra
+  `qsTr("RTL %1")` etc.; os `objectName` não mudam). Linha `fleetLayerText_<id>` (`qgcPal.colorBlue` claro) com
+  `qsTr("RTL %1 m").arg(FleetRtlLayers.layerFor(id))` quando há camada e `qsTr("Group %1")` quando o veículo tem grupo,
+  unidos por " · ". O aviso de FORCE ARM lista só os veículos do alvo.
+- **Grupos** (C8): `src/FlyView/FleetGroupsDialog.qml`, `QGCPopupDialog` `fleetGroupsDialog`, título
+  `qsTr("Fleet groups")`, `Dialog.Close`; uma linha por id conectado ou com cor gravada (ordem crescente): faixa da cor,
+  `qsTr("Vehicle %1")` e quatro botões exclusivos `fleetGroup_<id>_A`, `_B`, `_C`, `_none` (`"—"`) →
+  `BeSwarmFleetSettings.setVehicleGroup(id, g)`; nota `qsTr("Kept by MAV_SYSID between runs. A drone in no group only
+  gets commands with Target = All.")`.
+
+Janelas e menu (C6 e C10), todas como a janela de mensagens (janela do sistema, instância única em `MainWindow.qml`,
+posição e tamanho salvos numa chave global própria, reabertura centralizada se a posição salva estiver fora das
+telas):
+
+- `src/FlyView/FleetGoNoGoWindow.qml` (C6): `objectName: "fleetGoNoGoWindow"`, título
+  `qsTr("Go / No-Go - %1").arg(QGroundControl.appName)`, chave `FleetGoNoGoWindowGeometry`, função
+  `mainWindow.showFleetGoNoGo()`. Ao abrir, grava no registro do operador (OL2). Conteúdo: `FleetGoNoGoModel`; faixa de
+  resumo `fleetGoNoGoSummary` (`qsTr("Fleet")`, chip do `fleetResult`, `qsTr("%1 GO")`, `qsTr("%1 CHECK")`,
+  `qsTr("%1 NO-GO")`, `qsTr("%1 in flight")` quando > 0, `qsTr("updated %1")` e `QGCButton`
+  `fleetGoNoGoThresholdsButton` `qsTr("Thresholds…")`); tabela `fleetGoNoGoTable` com as colunas `qsTr("Drone")`,
+  `qsTr("Result")` e uma por chave (`qsTr("Link")`, `qsTr("ID")`, `qsTr("Firmware")`, `qsTr("SBC")`, `qsTr("GPS")`,
+  `qsTr("Battery")`, `qsTr("Sensors")`, `qsTr("Arming")`, `qsTr("Home")`, `qsTr("Params")`, `qsTr("Fence")`,
+  `qsTr("Rally")`); linha `fleetGoNoGoRow_<id>` com faixa de cor e `qsTr("V%1")`; chip `fleetGoNoGoResult_<id>`
+  (`"GO"` verde, `"CHECK"` laranja, `"NO-GO"` vermelho, `qsTr("In flight")` azul); célula
+  `fleetGoNoGoCell_<id>_<key>` (`property int checkState`) com "✓" verde, "!" laranja, "✕" vermelho ou "—" cinza e o
+  `text`; clique numa célula abre um `Popup` `fleetGoNoGoDetail` com `qsTr("Vehicle %1 · %2").arg(id).arg(coluna)`, o
+  estado e o `detail`. Legenda embaixo:
+  `qsTr("✓ GO · ! CHECK (look before flying) · ✕ NO-GO (do not fly). Click a cell for details.")`. "Thresholds…" abre
+  `QGCPopupDialog` `fleetGoNoGoThresholdsDialog` com um `QGCTextField` por limite de `BeSwarmFleetSettings`
+  (`objectName` = nome da propriedade + `"Field"`), validação numérica e `Dialog.Save | Dialog.Cancel`.
+- `src/FlyView/FleetLogsWindow.qml` (C10): `objectName: "fleetLogsWindow"`, título
+  `qsTr("Fleet logs - %1")`, chave `FleetLogsWindowGeometry`, função `mainWindow.showFleetLogs()`. `FleetLogDownloader`;
+  botões `fleetLogsDownloadButton` `qsTr("Download the latest flight from every drone")` (desabilitado com `busy`),
+  `fleetLogsCancelButton` `qsTr("Cancel")` (visível com `busy`) e `fleetLogsOpenFolderButton` `qsTr("Open folder")`
+  (`Qt.openUrlExternally("file:///" + folder)`, visível com `folder`); tabela com `qsTr("Drone")`,
+  `qsTr("Autopilot log")`, estado/progresso, `qsTr("SBC logs")`, estado/progresso por `FleetLogVehicle`
+  (`fleetLogsRow_<id>`); rodapé `qsTr("Saved to %1").arg(folder)`.
+- `src/FlyView/FleetOperatorLogWindow.qml` (C10): `objectName: "fleetOperatorLogWindow"`, título
+  `qsTr("Operator log - %1")`, chave `FleetOperatorLogWindowGeometry`, função `mainWindow.showOperatorLog()`. Tabela
+  `fleetOperatorLogList` sobre `FleetOperatorLog` (`qsTr("Time")`, `qsTr("Action")`, `qsTr("Drones")`,
+  `qsTr("Result")`), rolando para a última linha quando chega uma nova; `QGCButton` `fleetOperatorLogExportButton`
+  `qsTr("Export CSV…")` (diálogo de arquivo do QGC, depois `exportCsv(caminho)`; erro → `showMessageDialog`); rodapé
+  `qsTr("Written as it happens to %1").arg(FleetOperatorLog.filePath)`.
+- `SelectViewDropdown.qml` (C10): depois de `toolbar_restartAll`, `SubMenuButton` `toolbar_fleetLogs`
+  (`qsTr("Fleet Logs")`, `"/InstrumentValueIcons/download.svg"` ou o ícone de download que existir) e
+  `toolbar_operatorLog` (`qsTr("Operator Log")`, ícone de lista que existir), cada um com
+  `mainWindow.closeIndicatorDrawer()` e a função `show...` da janela.
+
+Configurações (C5): `src/AppSettings/FleetSettingsPage.qml` (novo) e entrada em
+`src/AppSettings/pages/SettingsPages.json` logo depois de "Fly View": `{ "name": "BeSwarm Fleet", "qml":
+"FleetSettingsPage.qml", "icon": "qrc:/InstrumentValueIcons/navigation-more.svg" }` (ou outro ícone que exista), sem
+`pageDefinition`. Conteúdo:
+
+- `qsTr("Drone colors by MAV_SYSID")` e a explicação do mockup; tabela `fleetColorTable`: uma linha
+  `fleetColorRow_<id>` por id em `colorEntries` ∪ ids conectados, com o id, o quadrado da cor (clique abre a paleta
+  `fleetColorPalette`: as 12 cores de `autoPalette()` em grade de 6 colunas, a atual com borda branca; escolher →
+  `setVehicleColor`), `qsTr("connected")`/`qsTr("not connected")` e `QGCButton` `qsTr("Remove")` →
+  `removeVehicleColor`; `QGCButton` `fleetColorAddButton` `qsTr("+ Add MAV_SYSID")` (pede o número num
+  `QGCTextField`, 1–255); `QGCCheckBox` `fleetAutoColorsCheck` `qsTr("Give unlisted ids an automatic color")`;
+  nota em `qgcPal.warningText` `qsTr("Warn when two drones use the same MAV_SYSID (always on)")`.
+- `qsTr("SBC logs")`: `QGCTextField` `fleetSbcLogTemplateField` com `sbcLogUrlTemplate` e a nota
+  `qsTr("{hostname} is the host name the SBC reports; {sysid} is the MAV_SYSID.")`; por id, um campo de override
+  (`fleetSbcLogOverride_<id>`) com placeholder = a URL que o template gera.
+
+Perfis de parâmetros (C7), na aba "Compare vehicles" (`FleetParameterCompare.qml`):
+
+- Linha de cima ganha: `QGCLabel` `qsTr("Compare with")` e `QGCComboBox` `parameterEditor_compareWith` (itens:
+  `qsTr("Vehicle %1 (this)").arg(id)` e um `qsTr("Profile \"%1\"").arg(nome)` por perfil); escolher um perfil →
+  `compareModel.profileName = nome` e `BeSwarmFleetSettings.currentProfile = nome`; botões exclusivos
+  `parameterEditor_componentAutopilot` `qsTr("Autopilot")` e `parameterEditor_componentSbc` `qsTr("SBC")` →
+  `compareModel.componentId` 1 ou 191; `QGCButton` `parameterEditor_manageProfiles` `qsTr("Manage profiles…")` e
+  `QGCButton` `parameterEditor_applyProfile` `qsTr("Apply profile…")` (visível com perfil escolhido).
+- Com perfil: a 2ª coluna vira `qsTr("Profile \"%1\"").arg(nome)` em `qgcPal.colorBlue` claro, todos os veículos viram
+  colunas (com a faixa de cor), e uma linha `parameterEditor_compareDifferences` logo abaixo do cabeçalho mostra
+  `differences` de cada coluna (`0` em verde, > 0 em laranja). "Set on all…" continua, usando o veículo da tela como
+  origem.
+- `src/QmlControls/FleetProfilesDialog.qml` (novo): `QGCPopupDialog` `parameterEditor_profilesDialog`, título
+  `qsTr("Fleet parameter profiles")`, `Dialog.Close`. Esquerda: lista `parameterEditor_profileList` (nome e
+  `info(nome)` resumido) e botões `qsTr("New from vehicle")` (menu com os veículos conectados; pede o nome),
+  `qsTr("Load .params file…")`, `qsTr("Save as file…")`, `qsTr("Rename")`, `qsTr("Delete")` (com confirmação); erros
+  em `showMessageDialog`. Direita: `qsTr("Never copied between drones")`, a nota do mockup e uma `QGCTextArea`
+  `parameterEditor_profileExclusions` com `profileExclusions` uma por linha (salva ao fechar).
+- `src/QmlControls/FleetProfileApplyDialog.qml` (novo): `QGCPopupDialog` `parameterEditor_profileApplyDialog`, título
+  `qsTr("Apply profile \"%1\"").arg(nome)`, `Dialog.Save | Dialog.Cancel`, `FleetProfileApplyController` criado no
+  `ParameterEditor.qml` (para sobreviver ao diálogo) com `prepare(nome)` ao abrir. Texto
+  `qsTr("Autopilot and SBC parameters that differ from the profile. Calibration and ids are never copied.")`; por
+  veículo: `QGCCheckBox` `parameterEditor_profileApplyVehicle_<id>` (desabilitado sem mudanças), faixa de cor,
+  `qsTr("%1 changes").arg(n)` ou `qsTr("already equal (0 changes)")`, `qsTr("%1 not applicable").arg(n)` em
+  `qgcPal.warningText`, e uma lista que abre com clique (`nome`, `atual → novo`). Embaixo
+  `parameterEditor_profileApplyCount` `qsTr("Saves %1 values on %2 vehicles").arg(selectedChanges).arg(selectedVehicles)`
+  e o aviso de voo. `acceptButtonEnabled: selectedChanges > 0`; `onAccepted: apply()`.
+
+Cerca e rally (C9), na tela Plan:
+
+- `PlanView.qml`: botão `planView_fleetGeoButton` `qsTr("Fleet fence & rally")` junto dos botões de arquivo/envio do
+  Plan, visível com 2+ veículos, que abre/fecha o painel lateral `fleetGeoPanel` (`src/PlanView/FleetGeoPanel.qml`,
+  novo) à direita do mapa, largura `ScreenTools.defaultFontPixelWidth * 40`.
+- `FleetGeoPanel.qml`: `FleetGeoController { id: geo }`; título `qsTr("Fleet fence and rally")`; seção
+  `qsTr("Fence")` com `qsTr("The fence of this plan (%1 polygons, %2 circles) goes to every drone.")` e
+  `QGCCheckBox` `fleetGeoEnableFence` `qsTr("Enable the fence on every drone (FENCE_ENABLE = 1)")` (marcado);
+  seção `qsTr("Rally points, one per drone")` com: centro (`qsTr("Centre")` = coordenada do 1º rally point do plano, ou
+  `qsTr("place one rally point in the plan")` em `qgcPal.warningText`), `fleetGeoSpacing` (metros, mínimo 1),
+  `fleetGeoLayoutLine`/`fleetGeoLayoutGrid` (exclusivos), `fleetGeoDirection` (graus), `fleetGeoAltitude` (metros),
+  `qsTr("Order")` `qsTr("by MAV_SYSID")` — todos ligados a `BeSwarmFleetSettings` — e uma linha por veículo conectado
+  (faixa de cor, `qsTr("Vehicle %1")`, `qsTr("slot %1")`); botão `fleetGeoSendButton`
+  `qsTr("Send fence and rally to %1 drones").arg(n)` (desabilitado sem centro ou com `busy`) →
+  `geo.sendToFleet(_planMasterController, fleetGeoEnableFence.checked)`.
+- Prévia no mapa do Plan, com o painel aberto: um `MapQuickItem` por `geo.rallySlots(centro, n)` (círculo na cor do
+  veículo do slot e o id dentro).
+- Resultado: ao terminar, `QGCPopupDialog` `fleetGeoResultDialog`, título
+  `qsTr("Fence and rally: %1 of %2 drones").arg(ok).arg(total)`, uma linha por `FleetGeoResult` (`fleetGeoResult_<id>`:
+  faixa de cor, `qsTr("Vehicle %1")`, `"✓ fence"`/`"✕ fence"`, `"✓ rally slot %1"`/`"✕ rally"`, `detail`) e
+  `QGCButton` `qsTr("Retry Vehicle %1")` por falha → `geo.retry(id)`.
+
+## Onda 3 — coordenador (contrato da fase 2)
+
+### Task 5: Contrato da fase 2
+
+**Files:**
+
+- Modify: `src/Vehicle/Vehicle.h` e `.cc` (`sbc`), `src/Vehicle/MultiVehicleManager.h` e `.cc` (`duplicateDetector`),
+  `src/Vehicle/FleetCommandController.h` e `.cc` (duas propriedades, stub), `src/QmlControls/FleetParameterCompareModel.h`
+  e `.cc` (duas propriedades, stub), `src/AnalyzeView/OnboardLogs/OnboardLogController.h` e `.cc` (`setVehicle`, stub),
+  `src/Vehicle/CMakeLists.txt`, `src/QmlControls/CMakeLists.txt`, `src/MissionManager/CMakeLists.txt`,
+  `src/AnalyzeView/OnboardLogs/CMakeLists.txt` (ou o `CMakeLists.txt` que lista `OnboardLogController.cc`)
+- Create (`.h` e `.cc` de cada): `src/Vehicle/BeSwarmFleetSettings`, `src/Vehicle/VehicleSbc`,
+  `src/Vehicle/FleetDuplicateIdDetector`, `src/Vehicle/FleetGoNoGoModel`, `src/Vehicle/FleetRtlLayers`,
+  `src/Vehicle/FleetOperatorLog`, `src/QmlControls/FleetParameterProfiles` (com `FleetProfileApplyVehicle` e
+  `FleetProfileApplyController` no mesmo par de arquivos), `src/MissionManager/FleetGeoController` (com
+  `FleetGeoResult`), `src/AnalyzeView/OnboardLogs/FleetLogDownloader` (com `FleetLogVehicle`)
+
+**Interfaces:**
+
+- Produces: tudo da seção "Contrato da fase 2".
+
+- [ ] **Step 1: Esperar** a Task 2 terminada (todos os commits da fase 1 em `feat/fleet-multivehicle`, testes e lint
+  passando).
+- [ ] **Step 2: Classes e propriedades** — aplicar o contrato com os stubs descritos nele. Corpos finais já nesta task:
+  `Vehicle::sbc()`, `MultiVehicleManager::duplicateDetector()`, os `instance()`/`create()` dos singletons e os getters
+  de `BeSwarmFleetSettings` com os padrões da tabela (sem ler `QSettings` ainda).
+- [ ] **Step 3: CMake** — cada `.cc`/`.h` novo na lista de fontes do seu diretório, em ordem alfabética.
+- [ ] **Step 4: Build, lint e commit** — PS-ENV + `cmake --build C:\gits\qgroundcontrol\build\Windows` (background),
+  LINT-ENV + prek nos arquivos da task; mensagem `feat(fleet): add the phase 2 fleet interfaces`.
+- [ ] **Step 5: Branches dos agentes** —
+  `git -C C:\gits\qgroundcontrol\.claude\worktrees\fleet-core switch -C feat/fleet-multivehicle-core feat/fleet-multivehicle`
+  e
+  `git -C C:\gits\qgroundcontrol\.claude\worktrees\fleet-extras switch -C feat/fleet-multivehicle-uitests feat/fleet-multivehicle`
+  (os commits antigos desses branches já estão na integração). Disparar B, C e D com os Briefs da fase 2, em
+  background.
+
+## Onda 4 — três agentes em paralelo (fase 2)
+
+Mesmas regras da Onda 1: B em TDD no build Debug do worktree `fleet-core`; C no checkout principal com o build Release
+(sem testes); D só escreve e commita os testes de UI (roda na Onda 5) e escreve o módulo Python do SBC (que tem lint e
+pytest próprios). Testes novos com ArduCopter e `QSKIP` sem ArduPilot. A base `FleetTestBase` (B1) continua valendo e
+pode ganhar helpers protegidos.
+
+### Task B7 (agente B): SBC de cada veículo
+
+**Files:**
+
+- Modify: `src/Vehicle/VehicleSbc.cc` (e privados do `.h`), `src/Vehicle/Vehicle.cc` (S1),
+  `src/Comms/MockLink/MockLink.h` e `.cc`, `test/Vehicle/CMakeLists.txt`
+- Create: `test/Vehicle/VehicleSbcTest.h`, `test/Vehicle/VehicleSbcTest.cc`
+
+**Interfaces:**
+
+- Consumes: Contrato da fase 2; `Vehicle::sendMavCommandWithHandler`; `MockLink` com `OptionCompanionParams` (já manda
+  o heartbeat do componente 191).
+- Produces: regras S1–S5; no `MockLink`, públicos e só de teste: `setSbcSystemStatus(MAV_STATE)`,
+  `setSbcSilent(bool)`, `sendSbcStatus(int cpuTemperatureC, int cpuLoadPct)`, `sendSbcInfo(const QString& version,
+  const QString& hostname, const QString& serial)` e `sendSbcStatusText(const QString& text)`; comandos com
+  `target_component == MAV_COMP_ID_ONBOARD_COMPUTER` (com o SBC ligado) vão para um `_handleSbcCommand` novo que
+  responde `COMMAND_ACK` **pelo componente 191**: `MAV_CMD_USER_1` → aceito e status `ACTIVE`; `USER_2` → aceito e
+  `STANDBY`; `USER_3` → aceito e `ACTIVE`; `PREFLIGHT_REBOOT_SHUTDOWN` com `param3 == 1` → aceito e 2 s em silêncio;
+  outros → `MAV_RESULT_UNSUPPORTED`. O heartbeat do 191 passa a usar o status guardado e a respeitar `setSbcSilent`.
+
+- [ ] **Step 1: Escrever os testes** (`VehicleSbcTest : public FleetTestBase`; o veículo ArduCopter com
+  `OptionCompanionParams`, acrescentando ao `FleetTestBase` um helper `_connectVehicleWithSbc()`)
+
+  ```cpp
+  void _testStateFollowsHeartbeat();
+  //   sbc = v->sbc(); QTRY state == Running; link->setSbcSystemStatus(MAV_STATE_STANDBY): QTRY Idle;
+  //   MAV_STATE_CRITICAL: QTRY Error
+  void _testLostAndBack();
+  //   QTRY Running; link->setSbcSilent(true): QTRY Lost (kLostTimeoutMs + TestTimeout::longMs());
+  //   setSbcSilent(false): QTRY Running
+  void _testNoSbc();
+  //   veículo sem OptionCompanionParams: QSignalSpy spy(sbc, &VehicleSbc::stateChanged); QVERIFY(!spy.wait(3000));
+  //   state == None
+  void _testStatusAndInfo();
+  //   link->sendSbcStatus(81, 97): QTRY cpuTemperatureC == 81 e cpuLoadPct == 97
+  //   link->sendSbcInfo("1.4.2", "bsw-pi-03", "10000000a3f2"): QTRY softwareVersion == "1.4.2", hostname, serialNumber
+  //   logUrl() == "http://bsw-pi-03.local:25000/"
+  void _testLastMessage();
+  //   link->sendSbcStatusText("mission.py stopped"): QTRY lastMessage() == "mission.py stopped"
+  void _testCommandsGoToTheSbc();
+  //   link->clearReceivedMavCommandCounts(); QSignalSpy done(commandFinished)
+  //   startScript(): QTRY receivedMavCommandCount(MAV_CMD_USER_1, MAV_COMP_ID_ONBOARD_COMPUTER) == 1;
+  //   QTRY done.count() == 1 com ("start", true); QTRY state == Running
+  //   stopScript(): USER_2, QTRY Idle; restartScript(): USER_3; reboot(): PREFLIGHT_REBOOT_SHUTDOWN com
+  //   comp 191 == 1 e QTRY ("reboot", true)
+  ```
+
+  Registrar com `add_qgc_test(VehicleSbcTest LABELS Integration Vehicle TIMEOUT 240)`.
+
+- [ ] **Step 2: Build e ver falhar** — `-R VehicleSbcTest`.
+- [ ] **Step 3: Implementar S1–S5 e o MockLink.**
+- [ ] **Step 4: Ver passar** — Esperado: PASS. Regressão: `-R "MockLink|ParameterManagerTest|ComponentInformation"` →
+  sem falha nova.
+- [ ] **Step 5: Lint e commit** — mensagem `feat(fleet): track the onboard SBC of every vehicle`.
+
+### Task B8 (agente B): cores por MAV_SYSID, configurações e IDs repetidos
+
+**Files:**
+
+- Modify: `src/Vehicle/BeSwarmFleetSettings.cc`, `src/Vehicle/FleetDuplicateIdDetector.cc` (e privados dos `.h`),
+  `src/Vehicle/VehicleLinkManager.h` e `.cc` (sinal `linkAdded`), `src/Comms/MockLink/MockConfiguration.h` e `.cc`,
+  `src/Comms/MockLink/MockLink.cc` (uid), `test/Vehicle/CMakeLists.txt`
+- Create: `test/Vehicle/BeSwarmFleetSettingsTest.h`/`.cc`, `test/Vehicle/FleetDuplicateIdDetectorTest.h`/`.cc`
+
+**Interfaces:**
+
+- Produces: regras K1–K3 e DUP1–DUP3; `MockConfiguration::setBoardUid(quint64)` / `boardUid()` (só teste), enviado no
+  campo `uid` do `AUTOPILOT_VERSION` do MockLink.
+
+Nos testes de configuração, isolar o `QSettings`: guardar o grupo `"BeSwarmFleet"` no `init()` e restaurar no
+`cleanup()` (o mesmo cuidado de `FlyViewFleetPanelUITest` com a chave do painel).
+
+- [ ] **Step 1: Escrever os testes**
+
+  ```cpp
+  // BeSwarmFleetSettingsTest : public UnitTest
+  void _testDefaults();
+  //   grupo vazio: autoColors, target "all", returnMode "same", layerBaseM 20, layerStepM 5, staggerIntervalSec 3,
+  //   rallySpacingM 2, rallyLayout "line", minSatellites 10, batteryWarnPct 80, profileExclusions contém "SYSID_THISMAV"
+  void _testColorsPersist();
+  //   setVehicleColor(3, QColor("#ffd24d")); colorEntries == [{sysId 3, color #ffd24d}];
+  //   uma 2ª instância (construtor privado acessível por friend de teste, ou reload()) lê a mesma cor
+  //   removeVehicleColor(3): vehicleColor(3) == autoPalette()[2]; setAutoColors(false): vehicleColor(3) inválida
+  void _testSbcLogUrl();
+  //   sbcLogUrl(3, "bsw-pi-03") == "http://bsw-pi-03.local:25000/"; sbcLogUrl(3, "") == ""
+  //   setSbcLogUrlOverride(3, "http://10.0.0.13:25000/logs/"): sbcLogUrl(3, "x") == override
+  //   setSbcLogUrlTemplate("http://10.0.0.{sysid}:25000/"): sbcLogUrl(4, "") == "http://10.0.0.4:25000/"
+  void _testGroupsAndRtlOriginals();
+  //   setVehicleGroup(2, "A"): vehicleGroup(2) == "A"; setVehicleGroup(2, ""): ""
+  //   setRtlOriginalAltitude(2, 15.0): 15.0; clearRtlOriginalAltitude(2): NaN
+
+  // FleetDuplicateIdDetectorTest : public FleetTestBase
+  void _testCounterOneVehicle();
+  //   HeartbeatCounter c; seq 0..9 a cada 1000 ms: add() sempre false
+  void _testCounterTwoVehicles();
+  //   seq alternando de duas fontes (10, 200, 11, 201, ...) a cada 500 ms: add() verdadeiro antes de 5 s
+  void _testCounterRepeatedPackets();
+  //   cada seq entregue duas vezes no mesmo instante, 1 por segundo: sempre false
+  void _testSameIdAcrossLinks();
+  //   ArduCopter A com setBoardUid(0x1111); 2º MockLink com o mesmo sysid e setBoardUid(0x2222)
+  //   (MockConfiguration::setSystemId como o outro); expectAppMessage("Two vehicles are using MAV_SYSID")
+  //   QTRY isDuplicate(id) (TestTimeout::longMs()); duplicateIds() == {id}; verifyExpectedLogMessage()
+  void _testRedundantLinkIsNotDuplicate();
+  //   os dois MockLinks com o mesmo uid 0x1111: 10 s depois do 2º link (QSignalSpy(duplicateIdsChanged).wait(10000)
+  //   == false): !isDuplicate(id)
+  ```
+
+  Registrar os dois (`LABELS Integration Vehicle`, o do detector com `TIMEOUT 240`).
+
+- [ ] **Step 2: Build e ver falhar.**
+- [ ] **Step 3: Implementar K1–K3 e DUP1–DUP3.** Se dois MockLinks com o mesmo sysid não chegarem ao mesmo `Vehicle`
+  (o `MultiVehicleManager` pode recusar), anotar o comportamento real no relatório e testar DUP2 chamando o caminho do
+  detector com os dois links (helper `#ifdef QGC_UNITTEST_BUILD`), sem mudar a regra.
+- [ ] **Step 4: Ver passar** — Regressão: `-R "VehicleLinkManagerTest|MultiVehicleManagerTest"` → PASS.
+- [ ] **Step 5: Lint e commit** — mensagem `feat(fleet): color vehicles by MAV_SYSID and warn about duplicate ids`.
+
+### Task B9 (agente B): Go/No-Go
+
+**Files:**
+
+- Modify: `src/Vehicle/FleetGoNoGoModel.cc` (e privados do `.h`), `test/Vehicle/CMakeLists.txt`
+- Create: `test/Vehicle/FleetGoNoGoModelTest.h`, `test/Vehicle/FleetGoNoGoModelTest.cc`
+
+**Interfaces:**
+
+- Consumes: B7, B8, `FleetParameterProfiles::differenceCount` (stub até B10: retorna 0), `FleetGeoController` estáticos
+  (stub até B12: inválido / -1).
+- Produces: regras GO1–GO3.
+
+Nos comentários, `cell(m, v, key)` = mapa da célula `key` na linha do veículo `v` (`ChecksRole`).
+
+- [ ] **Step 1: Escrever os testes** (`FleetGoNoGoModelTest : public FleetTestBase`)
+
+  ```cpp
+  void _testOneRowPerVehicle();
+  //   ArduCopter a, b; FleetGoNoGoModel m; m.refresh(); rowCount == 2 na ordem de vehicles(); checkKeys tem 12 chaves
+  void _testNotReadyIsNoGo();
+  //   a; _link(a)->setPrearmCheck(true, false); _link(a)->sendStatusTextMessage(CRITICAL, "PreArm: Compass not calibrated")
+  //   QTRY cell(m, a, "arming").state == Fail e detail contém "Compass not calibrated"; resultado da linha == NoGo;
+  //   fleetResult == NoGo; noGoCount == 1
+  void _testCommLostIsNoGoWithUnknowns();
+  //   a; _setCommLost(a, true); QTRY cell link Fail com text "lost"; cell gps Unknown; resultado NoGo
+  void _testArmedIsInFlight();
+  //   a (armado); m.refresh(): resultado da linha == InFlight; inFlightCount == 1; fleetResult == InFlight
+  void _testThresholdsComeFromSettings();
+  //   a; BeSwarmFleetSettings::instance()->setMinSatellites(99) (restaurar no fim): QTRY cell gps Warn ou Fail
+  void _testSbcAndFirmware();
+  //   a com SBC (OptionCompanionParams); link->setSbcSystemStatus(MAV_STATE_CRITICAL): QTRY cell sbc Fail "error"
+  //   a->setFirmwareVersion(4, 6, 2): QTRY cell firmware Fail
+  void _testDuplicateIdIsNoGo();
+  //   como _testSameIdAcrossLinks do B8 (com expectAppMessage); QTRY cell id Fail "duplicate"
+  ```
+
+  Registrar com `add_qgc_test(FleetGoNoGoModelTest LABELS Integration Vehicle TIMEOUT 240)`.
+
+- [ ] **Step 2: Build e ver falhar.**
+- [ ] **Step 3: Implementar GO1–GO3.**
+- [ ] **Step 4: Ver passar.**
+- [ ] **Step 5: Lint e commit** — mensagem `feat(fleet): evaluate go/no-go checks for every vehicle`.
+
+### Task B10 (agente B): perfis de parâmetros
+
+**Files:**
+
+- Modify: `src/QmlControls/FleetParameterProfiles.cc`, `src/QmlControls/FleetParameterCompareModel.cc`,
+  `src/QmlControls/FleetParameterController.cc` (auxiliar comum de P8, se extrair) e privados dos `.h`,
+  `test/Vehicle/CMakeLists.txt`
+- Create: `test/Vehicle/FleetParameterProfilesTest.h`, `test/Vehicle/FleetParameterProfilesTest.cc`
+
+**Interfaces:**
+
+- Produces: regras PF1–PF6 e PA1–PA3. Nos testes, `profileDirectory()` aponta para um `QTemporaryDir` (setter
+  `#ifdef QGC_UNITTEST_BUILD setProfileDirectoryForTest(const QString&)`).
+
+- [ ] **Step 1: Escrever os testes** (`FleetParameterProfilesTest : public FleetTestBase`)
+
+  ```cpp
+  void _testCreateFromVehicleSkipsExclusions();
+  //   ArduCopter a; createFromVehicle("Survey", a) == ""; profiles() == {"Survey"}; o JSON existe
+  //   entries("Survey", 1) contém WP_SPD (rawValue 10, rawUnits "m/s") e não contém SYSID_THISMAV nem COMPASS_OFS_X
+  //   info("Survey")["firmware"] == "ArduCopter 4.7.0"; createFromVehicle("Survey", a) != "" (já existe)
+  void _testImportAndExportParams();
+  //   arquivo QGC com 2 linhas (WP_SPD 8, compid 1; BSW_MODE 2, compid 191) e uma linha "# comentário":
+  //   importParamsFile("Imp", caminho) == ""; entries("Imp", 1) == [WP_SPD 8]; entries("Imp", 191) == [BSW_MODE 2]
+  //   arquivo Mission Planner "WP_SPD,7.5": entries tem WP_SPD 7.5 no componente 1
+  //   exportParamsFile("Imp", outro) == "" e o arquivo tem uma linha com "WP_SPD"
+  void _testDifferenceCount();
+  //   a, b; createFromVehicle("P", a); differenceCount("P", b) == 0; WP_SPD de b ← 12 (QTRY confirmado):
+  //   differenceCount("P", b) == 1
+  void _testApplyProfile();
+  //   a, b; createFromVehicle("P", a); WP_SPD de b ← 12 e WP_ACC de b ← 3 (QTRY confirmados)
+  //   FleetProfileApplyController c; c.prepare("P"): vehicles 2; a sem mudanças e não selecionado; b com 2 mudanças,
+  //   selecionado; selectedChanges == 2; expectAppMessage("^Profile \"P\": 2 of 2 values set on 1 vehicles\\.$")
+  //   c.apply(); QTRY WP_SPD de b == 10 e WP_ACC de b == 2.5; finished (2, 0); verifyExpectedLogMessage()
+  void _testCompareWithProfile();
+  //   a, b; createFromVehicle("P", a); WP_SPD de b ← 12; FleetParameterCompareModel m; setSourceVehicle(a);
+  //   setProfileName("P"); setSearchText("WP_SPD"); QTRY count == 1; columns() tem a e b; differences de b == 1
+  //   e de a == 0; célula de b Different
+  ```
+
+  Registrar com `add_qgc_test(FleetParameterProfilesTest LABELS Integration Vehicle TIMEOUT 240)`.
+
+- [ ] **Step 2: Build e ver falhar.**
+- [ ] **Step 3: Implementar PF1–PF6 e PA1–PA3.**
+- [ ] **Step 4: Ver passar** — Regressão: `-R "FleetParameterControllerTest|FleetParameterCompareModelTest"` → PASS.
+- [ ] **Step 5: Lint e commit** — mensagem `feat(fleet): keep fleet parameter profiles and apply them`.
+
+### Task B11 (agente B): alvo, decolagem escalonada e camadas de RTL
+
+**Files:**
+
+- Modify: `src/Vehicle/FleetCommandController.cc` (e privados do `.h`), `src/Vehicle/FleetRtlLayers.cc` (e privados),
+  `test/Vehicle/FleetCommandControllerTest.h` e `.cc`, `test/Vehicle/CMakeLists.txt`
+- Create: `test/Vehicle/FleetRtlLayersTest.h`, `test/Vehicle/FleetRtlLayersTest.cc`
+
+**Interfaces:**
+
+- Produces: regras T1, ST1 e L1–L4.
+
+- [ ] **Step 1: Escrever os testes**
+
+  ```cpp
+  // FleetCommandControllerTest
+  void _testTargetLimitsTheCommand();
+  //   ArduCopter a, b, c armados; setTargetVehicleIds({a->id(), c->id()}); rtlAll()
+  //   vehicleStatus tem a e c, não b; QTRY a e c em RTL; b continua no modo de antes
+  void _testStaggeredTakeoff();
+  //   a, b desarmados; setStaggerIntervalMs(3000); takeoffAll()
+  //   logo depois: entrada do de menor id Pending com attempt ≥ 1; a do outro Pending com attempt 0
+  //   QTRY os dois Succeeded (2 * TestTimeout::longMs()); o 2º armou ≥ 3 s depois do 1º (QElapsedTimer nos armedChanged)
+  void _testRtlIsNeverStaggered();
+  //   a, b armados; setStaggerIntervalMs(3000); rtlAll(): as duas entradas com attempt ≥ 1 na hora
+
+  // FleetRtlLayersTest : public FleetTestBase (restaurar BeSwarmFleetSettings no fim)
+  void _testEnableWritesLayersAndKeepsOriginals();
+  //   a, b (ids crescentes); RTL_ALT_M original de a = x, de b = y; enable(20, 5)
+  //   QTRY RTL_ALT_M de a == 20 e de b == 25; layerFor(a) == 20; rtlOriginalAltitude(a) == x; enabled()
+  void _testDisableRestores();
+  //   enable(20, 5); QTRY; disable(): QTRY RTL_ALT_M de a == x e de b == y; rtlOriginalAltitude(a) NaN; !enabled()
+  void _testNewVehicleGetsNextLayer();
+  //   a, b; enable(20, 5); conecta c: QTRY RTL_ALT_M de c == 30
+  void _testRestoreAfterRestartOfTheApp();
+  //   setRtlOriginalAltitude(id de a, 15) com returnMode "same" antes de conectar a; conecta a: QTRY RTL_ALT_M == 15;
+  //   rtlOriginalAltitude NaN
+  ```
+
+  Registrar `FleetRtlLayersTest` com `TIMEOUT 240`.
+
+- [ ] **Step 2: Build e ver falhar.**
+- [ ] **Step 3: Implementar T1, ST1 e L1–L4.**
+- [ ] **Step 4: Ver passar** — `FleetCommandControllerTest` inteiro (antigos inclusive) → PASS.
+- [ ] **Step 5: Lint e commit** — mensagem `feat(fleet): add fleet targets, staggered takeoff and RTL altitude layers`.
+
+### Task B12 (agente B): cerca e rally da frota
+
+**Files:**
+
+- Modify: `src/MissionManager/FleetGeoController.cc` (e privados do `.h`), `test/MissionManager/CMakeLists.txt` (ou
+  o `CMakeLists.txt` de testes onde ficam os de `MissionManager`)
+- Create: `test/MissionManager/FleetGeoControllerTest.h`, `test/MissionManager/FleetGeoControllerTest.cc`
+
+**Interfaces:**
+
+- Consumes: `PlanMasterController` (`geoFenceController`, `rallyPointController`), `GeoFenceManager::sendToVehicle`,
+  `RallyPointManager::sendToVehicle`, `sendComplete`.
+- Produces: regras GF1–GF3.
+
+- [ ] **Step 1: Escrever os testes** (`FleetGeoControllerTest`; base com veículos ArduCopter — herdar de
+  `FleetTestBase` incluindo o header de `test/Vehicle` no CMake de testes, ou copiar os helpers necessários)
+
+  ```cpp
+  void _testLineSlots();
+  //   slotCoordinates(c, 4, 2.0, false, 90.0, 15.0): 4 pontos; distância entre vizinhos == 2.0 m (±0.01);
+  //   o centro fica no meio (distância de c ao 2º e ao 3º == 1.0 m); altitude 15
+  void _testGridSlots();
+  //   slotCoordinates(c, 4, 2.0, true, 0.0, 15.0): 2 x 2; vizinhos na linha e na coluna a 2.0 m
+  void _testSendsFenceAndOneRallyPerVehicle();
+  //   ArduCopter a, b; PlanMasterController offline com 1 polígono de cerca e 1 rally point (o centro)
+  //   FleetGeoController g; QSignalSpy finished; g.sendToFleet(&plan, true)
+  //   QTRY finished (1 vez) com (2, 0); a->rallyPointManager() tem 1 ponto == slot 1; b o slot 2;
+  //   a->geoFenceManager()->polygons().count() == 1; FENCE_ENABLE de a == 1;
+  //   expectedRallySlot(a->id()) válido; fenceSentState(a->id()) == 1
+  void _testNoCentreDoesNothing();
+  //   plano sem rally point: expectAppMessage("Place one rally point"); sendToFleet: nenhum envio; !busy()
+  ```
+
+  Registrar com `LABELS Integration TIMEOUT 240` (mesmo padrão dos testes de `MissionManager`).
+
+- [ ] **Step 2: Build e ver falhar.**
+- [ ] **Step 3: Implementar GF1–GF3.**
+- [ ] **Step 4: Ver passar** — Regressão: `-R "GeoFence|RallyPoint|PlanMasterController"` → sem falha nova.
+- [ ] **Step 5: Lint e commit** — mensagem `feat(fleet): send the fence and spaced rally points to every vehicle`.
+
+### Task B13 (agente B): logs da frota e registro do operador
+
+**Files:**
+
+- Modify: `src/AnalyzeView/OnboardLogs/FleetLogDownloader.cc`, `src/AnalyzeView/OnboardLogs/OnboardLogController.cc`
+  (`setVehicle`), `src/Vehicle/FleetOperatorLog.cc` (e privados dos `.h`), as chamadas de OL2 em
+  `FleetCommandController.cc`, `FleetParameterController.cc`, `FleetRestartController.cc`, `FleetGeoController.cc`,
+  `VehicleSbc.cc`, `FleetRtlLayers.cc` e `FleetParameterProfiles.cc`, `test/Vehicle/CMakeLists.txt`
+- Create: `test/Vehicle/FleetOperatorLogTest.h`/`.cc`, `test/Vehicle/FleetLogDownloaderTest.h`/`.cc`
+
+**Interfaces:**
+
+- Produces: regras LG1–LG4, OL1 e OL2. Nos testes: `#ifdef QGC_UNITTEST_BUILD
+  FleetOperatorLog::setDirectoryForTest(const QString&)` e `FleetLogDownloader::setRootForTest(const QString&)`.
+
+- [ ] **Step 1: Escrever os testes**
+
+  ```cpp
+  // FleetOperatorLogTest : public FleetTestBase
+  void _testRecordWritesCsv();
+  //   QTemporaryDir; record("RTL", {1, 2}, "2 of 2 confirmed"): count == 1; o arquivo do dia tem uma linha com
+  //   ";RTL;1 2;2 of 2 confirmed"; record("Set X = a;b", {}, "ok"): campo com ";" entre aspas
+  void _testFleetCommandIsRecorded();
+  //   ArduCopter a armado; c = count; rtlAll(); QTRY finished; count == c + 1; última ação == "RTL"
+
+  // FleetLogDownloaderTest : public FleetTestBase
+  void _testSbcFilesOverHttp();
+  //   QTcpServer local que responde a "GET /" com a página de listagem (dois links: "a.log", "sub/") e a "HEAD"/"GET
+  //   /a.log" com Last-Modified atual e corpo "x"; override de URL do veículo para esse servidor
+  //   MockLink ArduCopter com SBC e sendSbcInfo(...); downloadLatestFlight(); QTRY sbcState == Done;
+  //   o arquivo a.log existe em <raiz>/.../Vehicle_<id>/sbc/ com "x"; "sub/" não foi baixado
+  void _testNoSbcAddressIsSkipped();
+  //   veículo sem SBC: QTRY sbcState == Skipped
+  ```
+
+  O download do log do piloto automático depende do MockLink responder `LOG_REQUEST_LIST` (já testado em
+  `OnboardLogDownloadTest`); aqui basta conferir que `autopilotState` sai de `Waiting` (Listing ou além) e anotar no
+  relatório se o MockLink não tiver logs.
+
+- [ ] **Step 2: Build e ver falhar.**
+- [ ] **Step 3: Implementar LG1–LG4, OL1 e OL2.**
+- [ ] **Step 4: Ver passar** — Regressão de tudo que B tocou na fase 2:
+  `-R "VehicleSbcTest|BeSwarmFleetSettingsTest|FleetDuplicateIdDetectorTest|FleetGoNoGoModelTest|FleetParameterProfilesTest|FleetRtlLayersTest|FleetGeoControllerTest|FleetOperatorLogTest|FleetLogDownloaderTest|FleetCommandControllerTest|FleetParameterControllerTest|FleetRestartControllerTest|OnboardLog"`
+  → PASS.
+- [ ] **Step 5: Lint e commit** — mensagem `feat(fleet): download the logs of every vehicle and record operator actions`.
+
+### Task C5 (agente C): SBC, cores e ID repetido
+
+**Files:**
+
+- Create: `src/FlyView/FleetSbcPopup.qml`, `src/AppSettings/FleetSettingsPage.qml`
+- Modify: `src/FlyView/FlyViewFleetPanel.qml`, `src/FlyView/FlyViewWidgetLayer.qml` (faixa de ID repetido),
+  `src/FlightMap/MapItems/VehicleMapItem.qml`, `src/FlyView/CMakeLists.txt`, `src/AppSettings/CMakeLists.txt`,
+  `src/AppSettings/pages/SettingsPages.json`
+
+- [ ] **Step 1:** etiqueta SBC, balão do SBC e instância `sbcPopup` no painel (fechar no Restart All, como o balão de
+  motivo).
+- [ ] **Step 2:** faixa de cor na linha, cor no ícone do mapa, borda e texto de ID repetido, faixa
+  `fleetDuplicateBanner`.
+- [ ] **Step 3:** página "BeSwarm Fleet" nas configurações.
+- [ ] **Step 4: Build e lint** — como no C1. **Step 5: Commit** — mensagem
+  `feat(flyview): show the SBC, vehicle colors and duplicate ids`.
+
+### Task C6 (agente C): janela Go/No-Go
+
+**Files:**
+
+- Create: `src/FlyView/FleetGoNoGoWindow.qml`
+- Modify: `src/FlyView/FlyViewFleetPanel.qml` (`fleetGoNoGoButton`), `src/MainWindow/MainWindow.qml`,
+  `src/FlyView/CMakeLists.txt`
+
+- [ ] **Step 1:** janela, tabela, detalhe e limites conforme o contrato. **Step 2:** instância e
+  `showFleetGoNoGo()`. **Step 3: Build e lint.** **Step 4: Commit** — mensagem
+  `feat(flyview): add the fleet go/no-go board`.
+
+### Task C7 (agente C): perfis na tela de parâmetros
+
+**Files:**
+
+- Create: `src/QmlControls/FleetProfilesDialog.qml`, `src/QmlControls/FleetProfileApplyDialog.qml`
+- Modify: `src/QmlControls/FleetParameterCompare.qml`, `src/QmlControls/ParameterEditor.qml` (instância de
+  `FleetProfileApplyController` e as duas fábricas de diálogo), `src/QmlControls/CMakeLists.txt`
+
+- [ ] **Step 1:** "Compare with", componente, botões e linha de diferenças. **Step 2:** os dois diálogos. **Step 3:
+  Build e lint.** **Step 4: Commit** — mensagem `feat(params): compare and apply fleet parameter profiles`.
+
+### Task C8 (agente C): opções de segurança no painel
+
+**Files:**
+
+- Create: `src/FlyView/FleetGroupsDialog.qml`
+- Modify: `src/FlyView/FlyViewFleetPanel.qml`, `src/FlyView/FleetConfirmOverlay.qml` (só se a lista do FORCE ARM
+  precisar), `src/FlyView/CMakeLists.txt`
+
+- [ ] **Step 1:** `fleetOptionsRow` e os três menus. **Step 2:** efeitos (alvo, escalonamento, camadas, textos dos
+  botões, `fleetLayerText_<id>`). **Step 3:** diálogo de grupos. **Step 4: Build e lint.** **Step 5: Commit** —
+  mensagem `feat(flyview): add fleet targets, staggered takeoff and RTL layers to the panel`.
+
+### Task C9 (agente C): cerca e rally no Plan
+
+**Files:**
+
+- Create: `src/PlanView/FleetGeoPanel.qml`
+- Modify: `src/PlanView/PlanView.qml`, `src/PlanView/CMakeLists.txt`
+
+- [ ] **Step 1:** botão, painel e prévia no mapa. **Step 2:** diálogo de resultado com "Retry". **Step 3: Build e
+  lint.** **Step 4: Commit** — mensagem `feat(plan): send the fleet fence and rally points from Plan`.
+
+### Task C10 (agente C): logs e registro do operador
+
+**Files:**
+
+- Create: `src/FlyView/FleetLogsWindow.qml`, `src/FlyView/FleetOperatorLogWindow.qml`
+- Modify: `src/MainWindow/MainWindow.qml`, `src/Toolbar/SelectViewDropdown.qml`, `src/FlyView/CMakeLists.txt`
+
+- [ ] **Step 1:** as duas janelas, instâncias e funções. **Step 2:** itens do menu principal. **Step 3: Build e
+  lint.** **Step 4: Commit** — mensagem `feat(flyview): add the fleet logs and operator log windows`.
+
+### Task D3 (agente D): testes de UI — SBC, cores, ID repetido e opções
+
+**Files:**
+
+- Create: `test/QmlUITests/FleetSbcColorsUITest.h` e `.cc`
+- Modify: `test/QmlUITests/CMakeLists.txt` (`add_qgc_test(FleetSbcColorsUITest LABELS Integration NoSanitizer TIMEOUT 300)`)
+
+Salvar e restaurar o grupo `QSettings` `"BeSwarmFleet"` em cada teste.
+
+- [ ] **Step 1: Escrever os testes**
+
+  ```cpp
+  void _testSbcLabelAndBalloon();
+  //   ArduCopter com SBC; QTRY fleetSbcDot_<id>.sbcStatus == "running"; link->setSbcSystemStatus(CRITICAL):
+  //   QTRY "warning"; clicar fleetSbcButton_<id>: QTRY fleetSbcPopup visível; fleetSbcTitle == "Vehicle <id> · SBC"
+  //   link->clearReceivedMavCommandCounts(); clicar fleetSbcRestart: QTRY receivedMavCommandCount(MAV_CMD_USER_3, 191) == 1
+  //   link->setSbcSilent(true): QTRY sbcStatus == "lost" e fleetSbcRestart desabilitado
+  void _testVehicleColor();
+  //   BeSwarmFleetSettings.setVehicleColor(id, "#ffd24d"): fleetColorStripe_<id>.color == #ffd24d
+  void _testDuplicateBanner();
+  //   dois MockLinks com o mesmo sysid e uids diferentes (como no B8); expectAppMessage(...)
+  //   QTRY fleetDuplicateBanner visível; fleetDuplicateText_<id> visível
+  void _testTargetGroupAndLayers();
+  //   ArduCopter a, b; setVehicleGroup(a, "A"); abrir fleetTargetChip e escolher "Group A":
+  //   controller.targetVehicleIds == [a]; texto de fleetRtlAllButton == "RTL GROUP A"
+  //   escolher Return "Layers": QTRY FleetRtlLayers.enabled; fleetLayerText_<a> contém "RTL 20 m"
+  //   escolher "Same altitude": QTRY !enabled
+  void _testFleetSettingsPage();
+  //   abrir Application Settings → "BeSwarm Fleet" (como os outros testes de settings); fleetColorTable visível;
+  //   fleetAutoColorsCheck marcado
+  ```
+
+- [ ] **Step 2: Commit (sem build nesta onda)** — mensagem
+  `test(fleet): cover the SBC label, colors, duplicate ids and fleet options`.
+
+### Task D4 (agente D): testes de UI — Go/No-Go, perfis, cerca/rally e logs
+
+**Files:**
+
+- Create: `test/QmlUITests/FleetToolsUITest.h` e `.cc`
+- Modify: `test/QmlUITests/CMakeLists.txt` (`add_qgc_test(FleetToolsUITest LABELS Integration NoSanitizer TIMEOUT 300)`)
+
+- [ ] **Step 1: Escrever os testes**
+
+  ```cpp
+  void _testGoNoGoWindow();
+  //   ArduCopter a, b; setPrearmCheck(true, false) em a; clicar fleetGoNoGoButton; QTRY fleetGoNoGoWindow visível
+  //   QTRY fleetGoNoGoResult_<a> com texto "NO-GO"; clicar fleetGoNoGoCell_<a>_arming: fleetGoNoGoDetail visível
+  //   a última linha de FleetOperatorLog tem ação "Go/No-Go"
+  void _testProfileCompareAndApply();
+  //   a (ativo), b; WP_SPD de b ← 12; ir a Parameters → Compare vehicles; Manage profiles → New from vehicle a, nome "T"
+  //   escolher "Profile \"T\"" em parameterEditor_compareWith; QTRY a linha de diferenças mostra 1 para b
+  //   Apply profile…; parameterEditor_profileApplyVehicle_<b> marcado; parameterEditor_profileApplyCount ==
+  //   "Saves 1 values on 1 vehicles"; expectAppMessage("^Profile \"T\""); acceptDialog(); QTRY WP_SPD de b == 10
+  void _testFleetGeoFromPlan();
+  //   a, b; ir ao Plan; desenhar cerca e 1 rally point pela API do PlanMasterController da tela; clicar
+  //   planView_fleetGeoButton; fleetGeoSendButton habilitado com texto "Send fence and rally to 2 drones"; clicar
+  //   QTRY fleetGeoResultDialog visível com título "Fence and rally: 2 of 2 drones"
+  void _testFleetLogsWindow();
+  //   a; clickToolSelectDropdownButton("toolbar_fleetLogs"); QTRY fleetLogsWindow visível; fleetLogsRow_<a> visível
+  //   clickToolSelectDropdownButton("toolbar_operatorLog"); QTRY fleetOperatorLogWindow visível
+  ```
+
+- [ ] **Step 2: Commit (sem build nesta onda)** — mensagem
+  `test(fleet): cover go/no-go, profiles, fence and rally, and fleet logs`.
+
+### Task D5 (agente D): módulo Python do SBC
+
+**Files:**
+
+- Create: `deploy/beswarm/sbc/beswarm_sbc.py`, `deploy/beswarm/sbc/README.md`, `tools/tests/test_beswarm_sbc.py`
+
+**Interfaces:**
+
+- Produces: o módulo que o script do SBC importa, com `pymavlink` importado dentro das funções que o usam (os testes
+  rodam sem `pymavlink`):
+
+  ```python
+  class BeSwarmSbc:
+      def __init__(
+          self,
+          gcs_address: str,
+          sysid: int,
+          version: str,
+          *,
+          hostname: str | None = None,
+          serial: str | None = None,
+          port: int = 14550,
+      ) -> None: ...
+
+      # state: "idle", "running" or "error"
+      def set_state(self, state: str) -> None: ...
+
+      def send_text(self, text: str, severity: int = 6) -> None: ...
+
+      def on_commands(
+          self, start: Callable[[], bool], stop: Callable[[], bool], restart: Callable[[], bool]
+      ) -> None: ...
+
+      # Background thread: heartbeat 1 Hz, status every 2 s, info every 10 s, commands
+      def start(self) -> None: ...
+
+      def stop(self) -> None: ...
+
+
+  # http.server in a daemon thread
+  def serve_logs(folder: str, port: int = 25000) -> threading.Thread: ...
+
+
+  def read_cpu_temperature(path: str = "/sys/class/thermal/thermal_zone0/temp") -> int | None: ...
+
+
+  # (idle, total) pairs from /proc/stat
+  def cpu_load_percent(previous: tuple[int, int], current: tuple[int, int]) -> int: ...
+
+
+  # idle 3 (STANDBY), running 4 (ACTIVE), error 5 (CRITICAL)
+  def state_to_mav_state(state: str) -> int: ...
+  ```
+
+  Conexão `udpout:<gcs_address>:<port>` com `source_system=sysid`, `source_component=191`; heartbeat com
+  `MAV_TYPE_ONBOARD_CONTROLLER`, `MAV_AUTOPILOT_INVALID` e o estado; `ONBOARD_COMPUTER_STATUS` com uptime, temperatura,
+  carga, RAM (`/proc/meminfo`) e disco (`shutil.disk_usage("/")`), campos sem valor no "inválido" do MAVLink;
+  `COMPONENT_INFORMATION_BASIC` com `software_version`, `model_name` = hostname e `serial_number` (lido de
+  `/proc/cpuinfo` quando não informado); comandos para o componente 191: `USER_1/2/3` chamam os callbacks e respondem
+  `ACCEPTED`/`FAILED`; `PREFLIGHT_REBOOT_SHUTDOWN` com `param3 == 1` responde `ACCEPTED` e roda `sudo reboot`;
+  `REQUEST_MESSAGE` de `COMPONENT_INFORMATION_BASIC` (para o componente 191 ou 0) responde na hora; outros comandos
+  para o 191 → `UNSUPPORTED`. Mensagens para outro componente (o QGC manda pelo mesmo endereço tudo o que é para o
+  veículo, inclusive o que é do piloto automático) são ignoradas, sem resposta.
+
+  Papéis na rede (vão no `README.md`):
+
+  | Canal | Servidor (porta fixa, espera) | Cliente (começa a conversa) | Transporte |
+  | --- | --- | --- | --- |
+  | Estado e comandos do SBC | estação: o link UDP do QGC na porta 14550 | `BeSwarmSbc` no SBC (`udpout`); a estação responde para o endereço de onde o 1º pacote veio | MAVLink sobre UDP |
+  | Logs do SBC | `serve_logs` no SBC, porta **25000** | `FleetLogDownloader` na estação, só quando o operador pede | HTTP sobre TCP |
+
+  `serve_logs(pasta, 25000)`: `http.server.ThreadingHTTPServer(("0.0.0.0", porta), handler)` com
+  `SimpleHTTPRequestHandler` limitado a `pasta` (`functools.partial(..., directory=pasta)`), numa thread daemon. Só
+  leitura: `GET /` devolve a listagem HTML da pasta, `GET /<arquivo>` devolve o arquivo, `HEAD` devolve
+  `Last-Modified` e `Content-Length`; não aceita envio nem apagamento; fora da pasta → 404. Sem senha: qualquer máquina
+  da rede lê os logs (o `README.md` diz isso e recomenda rede isolada). Os acessos vão para o log do script (não para a
+  tela). Se a porta estiver ocupada, `serve_logs` levanta `OSError` com a mensagem do sistema.
+
+- [ ] **Step 1: Testes** (`tools/tests/test_beswarm_sbc.py`, importando o módulo por caminho): `read_cpu_temperature` de
+  um arquivo temporário com `"54321\n"` → `54`; arquivo ausente → `None`; `cpu_load_percent((100, 1000), (150, 1100))`
+  → `50`; `state_to_mav_state` dos três estados e `ValueError` para outro.
+- [ ] **Step 2: Implementar** o módulo e o `README.md` (como instalar `pymavlink`, exemplo de uso com o script, como
+  servir os logs e o que a estação mostra).
+- [ ] **Step 3: Testar e lint** — `uv run --frozen --project tools --group dev pytest tools/tests/test_beswarm_sbc.py`
+  → PASS; LINT-ENV + prek nos 3 arquivos (se o `pyright` reclamar do `pymavlink` ausente, o import fica dentro da função
+  com `# type: ignore[import-not-found]`).
+- [ ] **Step 4: Commit** — mensagem `feat(sbc): add the pymavlink helper for the onboard SBC`.
+
+## Onda 5 — integração da fase 2
+
+### Task 6: Integração da fase 2 (coordenador; retoma D no Step 4)
+
+- [ ] **Step 1: Esperar** B7–B13, C5–C10 e D3–D5 (bloco ESTADO).
+- [ ] **Step 2: Histórico linear** — os mesmos dois `git cherry-pick` da Task 2, Step 2 (B e depois D).
+- [ ] **Step 3: Build Debug integrado** — como na Task 2, Step 3.
+- [ ] **Step 4: Testes direcionados** — o `ctest` da Task 2, Step 4 mais
+  `VehicleSbcTest|BeSwarmFleetSettingsTest|FleetDuplicateIdDetectorTest|FleetGoNoGoModelTest|FleetParameterProfilesTest|FleetRtlLayersTest|FleetGeoControllerTest|FleetOperatorLogTest|FleetLogDownloaderTest|OnboardLog`;
+  RUN-UITEST para `FlyViewFleetPanelUITest`, `FleetMultiVehicleUITest`, `FleetSbcColorsUITest` e `FleetToolsUITest`;
+  `uv run --frozen --project tools --group dev pytest tools/tests/test_beswarm_sbc.py`. Falhas: como na Task 2, Step 4.
+- [ ] **Step 5: Lint** — como na Task 2, Step 5 (correções no mesmo tipo de commit `style: ...`).
+- [ ] **Step 6: Suíte completa** — como na Task 2, Step 6.
+- [ ] **Step 7: Conferência visual com MockLink** — como na Task 2, Step 7, com os itens da fase 2 do checklist da Task 4.
+
+---
+
+## Fim — distribuição e entrega
+
 ### Task 3: Distribuição (coordenador; Windows ∥ Linux, ambos do PowerShell)
 
 - [ ] **Step 1 (Windows, background):**
@@ -2324,8 +3858,8 @@ salvar os valores antes e restaurar no fim de cada teste.
 
 ### Task 4: Entrega para revisão do usuário (sem push)
 
-- [ ] **Step 1:** `git log --oneline master..feat/fleet-multivehicle` (esperado: Onda 0, B1–B6, C1–C4, D1–D2 e os
-  `fix`/`style`, se houver) e `git status --short` limpo.
+- [ ] **Step 1:** `git log --oneline master..feat/fleet-multivehicle` (esperado: Onda 0, B1–B6, C1–C4, D1–D2, Task 5,
+  B7–B13, C5–C10, D3–D5 e os `fix`/`style`, se houver) e `git status --short` limpo.
 - [ ] **Step 2:** relatar artefatos, hashes, testes executados (e o que não foi executado) e o checklist manual:
   1. Painel de frota visivelmente maior (fontes e botões 1,5×). De cima para baixo, com o painel expandido: cabeçalho
      ("Fleet (3)", "N armed", mudo geral, mensagens, recolher), aviso "Mixed firmware…" (há PX4 e ArduPilot), lista,
@@ -2359,6 +3893,23 @@ salvar os valores antes e restaurar no fim de cada teste.
      transmitem voltam sozinhos (UDP automático volta; MockLink não volta, por ser dinâmico).
   9. AppImage: `wsl.exe -d Ubuntu-26.04 -- /mnt/c/gits/qgc-dist/BeSwarmVehicleGS-linux-x86_64.AppImage --appimage-extract-and-run`
      abre a janela "BeSwarm Vehicle GS" com o painel novo.
+  Fase 2 (MockLink com a opção de SBC ligada; no campo, com os Raspberry Pi rodando `beswarm_sbc.py`):
+  10. Etiqueta "● SBC" em cada drone: verde com o script rodando, azul parado, laranja com erro; desligar o Python →
+      vermelha em até 5 s. O balão mostra versão, host, CPU, temperatura, memória e disco; Restart script funciona;
+      "Reboot SBC…" pede confirmação.
+  11. Configurações → "BeSwarm Fleet": dar a cada MAV_SYSID a cor pintada no drone; a faixa da linha e o ícone do mapa
+      mudam. Dois drones com o mesmo MAV_SYSID: faixa vermelha no Fly View, aviso falado uma vez, NO-GO no quadro.
+  12. Botão de verificação do painel → janela Go/No-Go com as 12 colunas; um drone "Not ready" fica NO-GO; clicar na
+      célula mostra o motivo; "Thresholds…" muda os limites; um drone armado aparece "In flight".
+  13. Parameters → Compare vehicles → Manage profiles → "New from vehicle"; "Compare with" o perfil mostra as
+      diferenças de cada drone; "Apply profile…" lista as mudanças e salva; `SYSID_THISMAV` e calibração não mudam.
+  14. Painel: Target "Group A" faz os botões virarem "RTL GROUP A" e só o grupo recebe; Return "Layers +5 m" grava 20,
+      25, 30… m em `RTL_ALT_M` e "Same altitude" devolve; Takeoff/land "Every 3 s" decola um por vez. Fechar e abrir o
+      programa mantém as escolhas.
+  15. Plan com cerca e 1 rally point → "Fleet fence & rally" → enviar: cada drone recebe a cerca e o seu rally point, a
+      2 m do vizinho (conferir no mapa e na aba Rally de cada drone).
+  16. Menu principal → "Fleet Logs" → baixar: aparece a pasta do voo com o `.bin` de cada drone e os arquivos do SBC;
+      "Operator Log" mostra as ações feitas nos itens acima, e o CSV do dia existe.
 - [ ] **Step 3:** perguntar se pode fazer merge de `feat/fleet-multivehicle` no `master` e `git push`. Os branches
   `feat/fleet-multivehicle-core` e `feat/fleet-multivehicle-uitests` podem ser apagados depois, só com o OK do usuário.
 
@@ -2384,3 +3935,18 @@ worktrees já existem (Task 0).
 - **D — Testes de UI:** "Execute as Tasks D1 e D2 no worktree `C:\gits\qgroundcontrol\.claude\worktrees\fleet-extras`
   (branch `feat/fleet-multivehicle-uitests`). Nesta onda só escreva e commite; você será retomado na Task 2, Step 4,
   para compilar, rodar na tela e corrigir."
+
+Briefs da fase 2 (Onda 4, depois da Task 5), com as mesmas regras gerais acima:
+
+- **B — C++ (fase 2):** "Execute as Tasks B7, B8, B9, B10, B11, B12 e B13 do plano
+  `docs/superpowers/plans/2026-11-30-beswarm-frota-multiveiculo.md`, nessa ordem, no worktree
+  `C:\gits\qgroundcontrol\.claude\worktrees\fleet-core` (branch `feat/fleet-multivehicle-core`), em TDD, um commit por
+  task. Leia o Contrato da fase 2 e as regras K, S, DUP, GO, PF, PA, T, ST, L, GF, LG e OL. Se o branch já tiver
+  commits de tasks suas da fase 2, continue da primeira que falta."
+- **C — QML (fase 2):** "Execute as Tasks C5, C6, C7, C8, C9 e C10, nessa ordem, no checkout `C:\gits\qgroundcontrol`
+  (branch `feat/fleet-multivehicle`), conforme a seção 'QML da fase 2'. As classes C++ novas ainda são stubs: valide
+  build, lint e ausência de avisos de QML. Se o branch já tiver commits de tasks suas da fase 2, continue da primeira
+  que falta."
+- **D — Testes de UI e Python (fase 2):** "Execute as Tasks D3, D4 e D5 no worktree
+  `C:\gits\qgroundcontrol\.claude\worktrees\fleet-extras` (branch `feat/fleet-multivehicle-uitests`). Nos testes de
+  UI, só escreva e commite (você será retomado na Task 6, Step 4); no D5, rode o pytest e o lint antes do commit."
