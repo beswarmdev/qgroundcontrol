@@ -128,7 +128,7 @@ está no commit `760fc134a`; esta versão a substitui.
 ## Global Constraints
 
 - Branch base: `master` com este plano commitado (assunto
-  `docs: add phase 2 of the fleet plan: SBC, colors, go/no-go and more`, pai `e306d9a7d`). Integração:
+  `docs: plan the fleet tlog copy and SBC-recorded bin logs`, pai `2e8a8251b`). Integração:
   `feat/fleet-multivehicle`. Agente B: `feat/fleet-multivehicle-core`. Agente D: `feat/fleet-multivehicle-uitests`.
 - **Sem** `git push`, PR ou merge em `master` sem autorização explícita do usuário. Commits locais nos branches dos
   agentes são permitidos (a integração depende deles), sempre com `git add <arquivos da task>` (nunca `-A`/`.`).
@@ -253,10 +253,12 @@ está no commit `760fc134a`; esta versão a substitui.
 18. **Cerca e rally:** a cerca do plano vai para todos os drones conectados, com `FENCE_ENABLE = 1` opcional (marcado);
     cada drone recebe só o seu rally point, em linha (padrão) ou grade, 2 m entre vizinhos, na ordem do MAV_SYSID; o
     centro é o 1º rally point desenhado no plano. (B12, C9)
-19. **Pós-voo:** um botão baixa o log mais recente do piloto automático de cada drone (drone armado fica de fora) e os
-    arquivos do SBC por HTTP (o Python serve a pasta com `http.server`; endereço padrão
-    `http://<hostname>.local:25000/`, com override por MAV_SYSID). O registro do operador é um CSV por dia, gravado linha
-    a linha. (B13, C10)
+19. **Pós-voo:** um botão baixa, de cada drone (drone armado fica de fora), o `.bin` do último voo e os arquivos do SBC
+    por HTTP (o Python serve a pasta com `http.server`; endereço padrão `http://<hostname>.local:25000/`, com
+    override por MAV_SYSID). Se o SBC gravou o `.bin` durante o voo (documentado no README do módulo), ele vem do SBC
+    por HTTP; senão, do piloto automático por MAVLink. A pasta do voo recebe também uma cópia do tlog da estação até
+    aquele momento (um arquivo com todos os drones; o original continua sendo salvo como hoje). O registro do
+    operador é um CSV por dia, gravado linha a linha. (B13, C10, D5)
 20. **Módulo Python do SBC:** fica no repositório (`deploy/beswarm/sbc/`) e não entra no pacote do programa; o usuário
     copia para os Raspberry Pi. (D5)
 
@@ -323,7 +325,7 @@ na fase 1 continua dono, mais o que está abaixo:
 | D | `test/QmlUITests/FlyViewFleetPanelUITest.h` e `.cc`, `test/QmlUITests/FleetMultiVehicleUITest.h` e `.cc` (novos), `test/QmlUITests/CMakeLists.txt` |
 | Onda 2 | só correções em commits `fix(...)`/`style: ...` (Task 2), mais `src/FlyView/FlyViewWidgetLayer.qml` se o teste de layout exigir (Task 2, Step 4) |
 | Onda 3 (fase 2) | os novos `src/Vehicle/BeSwarmFleetSettings`, `VehicleSbc`, `FleetDuplicateIdDetector`, `FleetGoNoGoModel`, `FleetRtlLayers`, `FleetOperatorLog`, `src/QmlControls/FleetParameterProfiles`, `src/MissionManager/FleetGeoController`, `src/AnalyzeView/OnboardLogs/FleetLogDownloader` (`.h`/`.cc`); as partes públicas novas de `Vehicle.h`, `MultiVehicleManager.h`, `FleetCommandController.h`, `FleetParameterCompareModel.h` e `OnboardLogController.h` (com os stubs nos `.cc`); as listas de fontes C++ de `src/Vehicle`, `src/QmlControls`, `src/MissionManager` e `src/AnalyzeView/OnboardLogs` |
-| B (fase 2) | depois da Onda 3, os `.cc` (e privados dos `.h`) da linha acima, `src/Vehicle/VehicleLinkManager.h`/`.cc`, `src/AnalyzeView/OnboardLogs/OnboardLogController.cc`, `src/Comms/MockLink/MockLink.h`/`.cc`, `src/Comms/MockLink/MockConfiguration.h`/`.cc`, os `.cc` da fase 1 que gravam no registro do operador (OL2) e os testes novos `test/Vehicle/VehicleSbcTest`, `BeSwarmFleetSettingsTest`, `FleetDuplicateIdDetectorTest`, `FleetGoNoGoModelTest`, `FleetParameterProfilesTest`, `FleetRtlLayersTest`, `FleetOperatorLogTest`, `FleetLogDownloaderTest`, `test/MissionManager/FleetGeoControllerTest` e os `CMakeLists.txt` de teste deles |
+| B (fase 2) | depois da Onda 3, os `.cc` (e privados dos `.h`) da linha acima, `src/Vehicle/VehicleLinkManager.h`/`.cc`, `src/AnalyzeView/OnboardLogs/OnboardLogController.cc`, `src/Comms/MAVLinkProtocol.h`/`.cc`, `src/Comms/MockLink/MockLink.h`/`.cc`, `src/Comms/MockLink/MockConfiguration.h`/`.cc`, os `.cc` da fase 1 que gravam no registro do operador (OL2) e os testes novos `test/Vehicle/VehicleSbcTest`, `BeSwarmFleetSettingsTest`, `FleetDuplicateIdDetectorTest`, `FleetGoNoGoModelTest`, `FleetParameterProfilesTest`, `FleetRtlLayersTest`, `FleetOperatorLogTest`, `FleetLogDownloaderTest`, `test/MissionManager/FleetGeoControllerTest` e os `CMakeLists.txt` de teste deles |
 | C (fase 2) | `src/FlyView/FleetSbcPopup.qml`, `FleetGoNoGoWindow.qml`, `FleetGroupsDialog.qml`, `FleetLogsWindow.qml`, `FleetOperatorLogWindow.qml` (novos), `src/FlyView/FlyViewWidgetLayer.qml`, `src/FlightMap/MapItems/VehicleMapItem.qml`, `src/AppSettings/FleetSettingsPage.qml` (novo), `src/AppSettings/pages/SettingsPages.json`, `src/AppSettings/CMakeLists.txt`, `src/QmlControls/FleetProfilesDialog.qml`, `FleetProfileApplyDialog.qml` (novos), `src/PlanView/FleetGeoPanel.qml` (novo), `src/PlanView/PlanView.qml`, `src/PlanView/CMakeLists.txt` (só `QML_FILES`) |
 | D (fase 2) | `test/QmlUITests/FleetSbcColorsUITest.h`/`.cc`, `FleetToolsUITest.h`/`.cc` (novos), `deploy/beswarm/sbc/beswarm_sbc.py`, `deploy/beswarm/sbc/README.md`, `tools/tests/test_beswarm_sbc.py` (novos) |
 | Onda 5 | só correções em commits `fix(...)`/`style: ...` (Task 6) |
@@ -335,7 +337,7 @@ Tempo estimado: fase 1 ≈ 11 h (Onda 0 ≈ 1 h 30; Onda 1 ≈ 7 h; Onda 2 ≈ 2
 
 | Task | Branch onde nasce | Assunto exato do commit |
 | --- | --- | --- |
-| (antes da Task 0) | `master` | `docs: add phase 2 of the fleet plan: SBC, colors, go/no-go and more` |
+| (antes da Task 0) | `master` | `docs: plan the fleet tlog copy and SBC-recorded bin logs` |
 | 1 | `feat/fleet-multivehicle` | `feat(fleet): add the multi-vehicle fleet interfaces` |
 | B1 | `feat/fleet-multivehicle-core` | `feat(fleet): mute the speech of chosen vehicles` |
 | B2 | `feat/fleet-multivehicle-core` | `feat(fleet): collect and filter the messages of every vehicle` |
@@ -1644,7 +1646,7 @@ Restart All: `Connections { target: FleetRestartController; function onRestartSt
 ### Task 0: Branch e worktrees
 
 - [ ] **Step 1: Conferir o plano no master** — `git -C C:\gits\qgroundcontrol log -1 --format=%s master` deve ser
-  `docs: add phase 2 of the fleet plan: SBC, colors, go/no-go and more`. Se não for, parar e perguntar ao usuário.
+  `docs: plan the fleet tlog copy and SBC-recorded bin logs`. Se não for, parar e perguntar ao usuário.
 - [ ] **Step 2: Conferir estado** — bloco ESTADO; `git status --short` vazio nos três lugares e checkout principal em
   `master`. Worktree com alterações: parar e perguntar (não descartar nada).
 - [ ] **Step 3: Branch de integração** — `git -C C:\gits\qgroundcontrol switch -c feat/fleet-multivehicle`.
@@ -2791,7 +2793,8 @@ public:
 ### C++ — pós-voo
 
 `OnboardLogController` ganha, público e não invocável: `void setVehicle(Vehicle* vehicle);` (deixa de seguir o veículo
-ativo e passa a usar `vehicle`).
+ativo e passa a usar `vehicle`). `MAVLinkProtocol` ganha, público (B13, sem stub na Onda 3):
+`bool copyCurrentLog(const QString& destination, QString* errorString) const;` (regra LG6).
 
 Novo `src/AnalyzeView/OnboardLogs/FleetLogDownloader.h`:
 
@@ -2804,6 +2807,8 @@ class FleetLogDownloader : public QObject
     Q_PROPERTY(QmlObjectListModel* vehicles READ vehicles CONSTANT)  // FleetLogVehicle objects
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString folder READ folder NOTIFY folderChanged)
+    Q_PROPERTY(QString tlogText READ tlogText NOTIFY tlogChanged)  // e.g. "telemetry.tlog · 12 MB" or the reason
+    Q_PROPERTY(bool tlogDone READ tlogDone NOTIFY tlogChanged)
 
 public:
     explicit FleetLogDownloader(QObject* parent = nullptr);
@@ -2815,6 +2820,7 @@ public:
 signals:
     void busyChanged();
     void folderChanged();
+    void tlogChanged();
     void finished();
 };
 
@@ -3033,14 +3039,25 @@ Pós-voo (B13):
 - **LG1** `downloadLatestFlight()`: pasta = `<savePath>/BeSwarm/Flights/<yyyy-MM-dd_HHmm>/` (hora do início do log mais
   recente entre os veículos; sem hora conhecida, a hora atual). Um `FleetLogVehicle` por veículo conectado; cada
   veículo em paralelo, em `Vehicle_<id>/autopilot/` e `Vehicle_<id>/sbc/`.
-- **LG2** Piloto automático: um `OnboardLogController` por veículo com `setVehicle(v)` e `refresh()`; quando
-  `requestingList` volta a `false`, seleciona só a entrada de maior `id` e chama `download(<pasta autopilot>)`.
-  Veículo armado → `Skipped` com texto `tr("armed: land first")`. Progresso pelo `status` das entradas.
-- **LG3** SBC: sem `sbc()->logUrl()` → `Skipped` (`tr("no SBC log address")`). Senão `GET` da URL (página de
-  listagem do `python -m http.server`), links `href="..."` que não terminam em `/` nem começam com `?`, `#` ou `..`;
-  `HEAD` de cada um para `Last-Modified`; baixa os modificados a partir de 5 min antes do início do log do piloto
-  automático (sem essa hora, todos). Cada pedido com `kHttpTimeoutMs`; erro → `Failed` com o motivo.
-- **LG4** No fim de todos: `finished()`, registro do operador `"Fleet logs"` com `tr("%1 of %2 vehicles").arg(ok).arg(total)`.
+- **LG2** Lista do piloto automático: um `OnboardLogController` por veículo com `setVehicle(v)` e `refresh()`; quando
+  `requestingList` volta a `false`, a entrada de maior `id` é "o último voo" (hora = `time` dela, se válida). Veículo
+  armado → `Skipped` com texto `tr("armed: land first")` (e nada do SBC é baixado).
+- **LG3** Lista do SBC, em paralelo com LG2: sem `sbc()->logUrl()` → parte do SBC `Skipped`
+  (`tr("no SBC log address")`). Senão `GET` da URL (página de listagem do `python -m http.server`), links `href="..."`
+  que não terminam em `/` nem começam com `?`, `#` ou `..`; `HEAD` de cada um para `Last-Modified`. Cada pedido com
+  `kHttpTimeoutMs`; erro → parte do SBC `Failed` com o motivo.
+- **LG4** Escolha do `.bin`: com as duas listas prontas, se o SBC tem arquivos `.bin` (sem diferenciar maiúsculas)
+  modificados a partir de 5 min antes da hora do último voo (sem essa hora: o `.bin` mais recente do SBC), eles são
+  baixados por HTTP para `autopilot/`, o `autopilotText` termina em `tr(" · via SBC")` e o download por MAVLink **não**
+  acontece. Senão, `download(<pasta autopilot>)` só da entrada do último voo (progresso pelo `status` das entradas).
+- **LG5** Arquivos do SBC: os outros arquivos (não `.bin`) modificados a partir de 5 min antes da hora do último voo
+  (sem essa hora, todos) vão para `sbc/`.
+- **LG6** tlog: depois que todos os veículos terminam, `MAVLinkProtocol::instance()->copyCurrentLog(<pasta do
+  voo>/telemetry.tlog, &erro)`. Esse método novo (público, B13) faz `flush()` do log temporário aberto e copia o que
+  já foi gravado (um arquivo só, com todos os drones; o original continua aberto e será salvo como hoje); sem log aberto
+  retorna `false` com `tr("no telemetry log is being recorded")`. `tlogText` = `tr("telemetry.tlog · %1 MB")` ou o erro;
+  `tlogDone` = sucesso.
+- **LG7** No fim: `finished()`, registro do operador `"Fleet logs"` com `tr("%1 of %2 vehicles").arg(ok).arg(total)`.
 - **OL1** `FleetOperatorLog`: arquivo `<savePath>/BeSwarm/OperatorLog/<yyyy-MM-dd>.csv`, uma linha por `record()`
   (`hora ISO;ação;ids separados por espaço;resultado`, com aspas quando houver `;`), aberto e fechado a cada linha
   (nada se perde se o programa fechar). O modelo guarda as linhas desta execução, a mais nova no fim.
@@ -3050,7 +3067,7 @@ Pós-voo (B13):
   `FleetParameterController::finished` (`"Set <nome> = <valor>"`); `FleetProfileApplyController` (PA3);
   `FleetRestartController::restartFinished` (`"Restart All"`, `"all vehicles forgotten"`); `FleetGeoController`
   (GF3); `VehicleSbc` (S5); `FleetRtlLayers` (L1/L3: `"RTL layers on"`/`"RTL layers off"`); a janela Go/No-Go ao
-  abrir (`"Go/No-Go"`, `"GO"`/`"CHECK"`/`"NO-GO"` e os veículos NO-GO); `FleetLogDownloader` (LG4).
+  abrir (`"Go/No-Go"`, `"GO"`/`"CHECK"`/`"NO-GO"` e os veículos NO-GO); `FleetLogDownloader` (LG7).
 
 ### QML da fase 2 (C implementa, D testa)
 
@@ -3140,7 +3157,9 @@ telas):
   `fleetLogsCancelButton` `qsTr("Cancel")` (visível com `busy`) e `fleetLogsOpenFolderButton` `qsTr("Open folder")`
   (`Qt.openUrlExternally("file:///" + folder)`, visível com `folder`); tabela com `qsTr("Drone")`,
   `qsTr("Autopilot log")`, estado/progresso, `qsTr("SBC logs")`, estado/progresso por `FleetLogVehicle`
-  (`fleetLogsRow_<id>`); rodapé `qsTr("Saved to %1").arg(folder)`.
+  (`fleetLogsRow_<id>`; o texto do piloto automático mostra " · via SBC" quando o `.bin` veio do SBC); abaixo da
+  tabela, a linha `fleetLogsTlogRow`: `qsTr("Ground station telemetry (all drones)")`, `tlogText` e "✓" quando
+  `tlogDone`; rodapé `qsTr("Saved to %1").arg(folder)`.
 - `src/FlyView/FleetOperatorLogWindow.qml` (C10): `objectName: "fleetOperatorLogWindow"`, título
   `qsTr("Operator log - %1")`, chave `FleetOperatorLogWindowGeometry`, função `mainWindow.showOperatorLog()`. Tabela
   `fleetOperatorLogList` sobre `FleetOperatorLog` (`qsTr("Time")`, `qsTr("Action")`, `qsTr("Drones")`,
@@ -3559,14 +3578,14 @@ Nos comentários, `cell(m, v, key)` = mapa da célula `key` na linha do veículo
 **Files:**
 
 - Modify: `src/AnalyzeView/OnboardLogs/FleetLogDownloader.cc`, `src/AnalyzeView/OnboardLogs/OnboardLogController.cc`
-  (`setVehicle`), `src/Vehicle/FleetOperatorLog.cc` (e privados dos `.h`), as chamadas de OL2 em
+  (`setVehicle`), `src/Comms/MAVLinkProtocol.h` e `.cc` (`copyCurrentLog`), `src/Vehicle/FleetOperatorLog.cc` (e privados dos `.h`), as chamadas de OL2 em
   `FleetCommandController.cc`, `FleetParameterController.cc`, `FleetRestartController.cc`, `FleetGeoController.cc`,
   `VehicleSbc.cc`, `FleetRtlLayers.cc` e `FleetParameterProfiles.cc`, `test/Vehicle/CMakeLists.txt`
 - Create: `test/Vehicle/FleetOperatorLogTest.h`/`.cc`, `test/Vehicle/FleetLogDownloaderTest.h`/`.cc`
 
 **Interfaces:**
 
-- Produces: regras LG1–LG4, OL1 e OL2. Nos testes: `#ifdef QGC_UNITTEST_BUILD
+- Produces: regras LG1–LG7, OL1 e OL2; `MAVLinkProtocol::copyCurrentLog`. Nos testes: `#ifdef QGC_UNITTEST_BUILD
   FleetOperatorLog::setDirectoryForTest(const QString&)` e `FleetLogDownloader::setRootForTest(const QString&)`.
 
 - [ ] **Step 1: Escrever os testes**
@@ -3587,6 +3606,13 @@ Nos comentários, `cell(m, v, key)` = mapa da célula `key` na linha do veículo
   //   o arquivo a.log existe em <raiz>/.../Vehicle_<id>/sbc/ com "x"; "sub/" não foi baixado
   void _testNoSbcAddressIsSkipped();
   //   veículo sem SBC: QTRY sbcState == Skipped
+  void _testBinFromSbcSkipsMavlinkDownload();
+  //   o mesmo servidor local listando "00012.BIN" (Last-Modified atual, corpo "bin") e "a.log"
+  //   QTRY autopilotState == Done; autopilotText termina com " · via SBC"; 00012.BIN em autopilot/ e a.log em sbc/;
+  //   nenhuma entrada do OnboardLogController do veículo foi baixada (status de todas diferente de "Downloaded")
+  void _testTlogWithoutRecording();
+  //   nos testes o MAVLinkProtocol não grava tlog: QTRY finished; !tlogDone; tlogText == "no telemetry log is being
+  //   recorded"
   ```
 
   O download do log do piloto automático depende do MockLink responder `LOG_REQUEST_LIST` (já testado em
@@ -3594,7 +3620,7 @@ Nos comentários, `cell(m, v, key)` = mapa da célula `key` na linha do veículo
   relatório se o MockLink não tiver logs.
 
 - [ ] **Step 2: Build e ver falhar.**
-- [ ] **Step 3: Implementar LG1–LG4, OL1 e OL2.**
+- [ ] **Step 3: Implementar LG1–LG7, OL1 e OL2.**
 - [ ] **Step 4: Ver passar** — Regressão de tudo que B tocou na fase 2:
   `-R "VehicleSbcTest|BeSwarmFleetSettingsTest|FleetDuplicateIdDetectorTest|FleetGoNoGoModelTest|FleetParameterProfilesTest|FleetRtlLayersTest|FleetGeoControllerTest|FleetOperatorLogTest|FleetLogDownloaderTest|FleetCommandControllerTest|FleetParameterControllerTest|FleetRestartControllerTest|OnboardLog"`
   → PASS.
@@ -3820,7 +3846,20 @@ Salvar e restaurar o grupo `QSettings` `"BeSwarmFleet"` em cada teste.
   um arquivo temporário com `"54321\n"` → `54`; arquivo ausente → `None`; `cpu_load_percent((100, 1000), (150, 1100))`
   → `50`; `state_to_mav_state` dos três estados e `ValueError` para outro.
 - [ ] **Step 2: Implementar** o módulo e o `README.md` (como instalar `pymavlink`, exemplo de uso com o script, como
-  servir os logs e o que a estação mostra).
+  servir os logs, o que a estação mostra e a seção "Gravar o .bin no SBC durante o voo" abaixo).
+
+  Seção "Gravar o .bin no SBC durante o voo" do `README.md` (documentação; o módulo não grava o `.bin`):
+
+  1. Em cada drone, `LOG_BACKEND_TYPE = 3` (cartão SD + MAVLink), o que pode ir no perfil de parâmetros da frota.
+  2. No Raspberry Pi, um gravador do protocolo de log remoto do ArduPilot (`REMOTE_LOG_DATA_BLOCK` /
+     `REMOTE_LOG_BLOCK_STATUS`) ligado à serial do piloto automático e gravando **direto na pasta servida na porta
+     25000** (sem subpastas): o `mavlink-router` com `Log=<pasta>` na seção `[General]`, ou o módulo
+     `dataflash_logger` do MAVProxy. O README avisa que isso não foi testado neste projeto e deve ser conferido com as
+     versões do ArduPilot e do gravador em uso.
+  3. Custo: o log ocupa parte da serial entre o piloto automático e o Raspberry durante o voo; com 921600 baud
+     costuma sobrar banda, com 57600 não.
+  4. Resultado: ao pousar, o `.bin` já está no SBC e a estação o baixa por HTTP em segundos ("via SBC"); sem ele, a
+     estação baixa pelo MAVLink, mais devagar (por volta de 90 KB/s numa serial de 921600).
 - [ ] **Step 3: Testar e lint** — `uv run --frozen --project tools --group dev pytest tools/tests/test_beswarm_sbc.py`
   → PASS; LINT-ENV + prek nos 3 arquivos (se o `pyright` reclamar do `pymavlink` ausente, o import fica dentro da função
   com `# type: ignore[import-not-found]`).
@@ -3908,7 +3947,8 @@ Salvar e restaurar o grupo `QSettings` `"BeSwarmFleet"` em cada teste.
       programa mantém as escolhas.
   15. Plan com cerca e 1 rally point → "Fleet fence & rally" → enviar: cada drone recebe a cerca e o seu rally point, a
       2 m do vizinho (conferir no mapa e na aba Rally de cada drone).
-  16. Menu principal → "Fleet Logs" → baixar: aparece a pasta do voo com o `.bin` de cada drone e os arquivos do SBC;
+  16. Menu principal → "Fleet Logs" → baixar: aparece a pasta do voo com o `.bin` de cada drone (" · via SBC" quando o
+      SBC gravou o `.bin`), os arquivos do SBC e `telemetry.tlog` (todos os drones);
       "Operator Log" mostra as ações feitas nos itens acima, e o CSV do dia existe.
 - [ ] **Step 3:** perguntar se pode fazer merge de `feat/fleet-multivehicle` no `master` e `git push`. Os branches
   `feat/fleet-multivehicle-core` e `feat/fleet-multivehicle-uitests` podem ser apagados depois, só com o OK do usuário.
