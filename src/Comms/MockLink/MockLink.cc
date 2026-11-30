@@ -2283,6 +2283,14 @@ void MockLink::_handleCommandLong(const mavlink_message_t &msg)
     uint8_t commandResult = MAV_RESULT_UNSUPPORTED;
 
     switch (request.command) {
+        case MAV_CMD_RUN_PREARM_CHECKS: {
+            commandResult = MAV_RESULT_ACCEPTED;
+            const uint8_t prearmCheck = _prearmCheck;
+            if (((prearmCheck & _prearmCheckEnabled) != 0) && ((prearmCheck & _prearmCheckPassed) == 0)) {
+                sendStatusTextMessage(MAV_SEVERITY_CRITICAL, QStringLiteral("PreArm: Mock check failed"));
+            }
+            break;
+        }
     case MAV_CMD_COMPONENT_ARM_DISARM:
         if (request.param1 == 0.0f) {
             _mavBaseMode &= ~MAV_MODE_FLAG_SAFETY_ARMED;
@@ -2479,6 +2487,14 @@ void MockLink::_handleCommandInt(const mavlink_message_t &msg)
     uint8_t commandResult = MAV_RESULT_UNSUPPORTED;
 
     switch (request.command) {
+        case MAV_CMD_RUN_PREARM_CHECKS: {
+            commandResult = MAV_RESULT_ACCEPTED;
+            const uint8_t prearmCheck = _prearmCheck;
+            if (((prearmCheck & _prearmCheckEnabled) != 0) && ((prearmCheck & _prearmCheckPassed) == 0)) {
+                sendStatusTextMessage(MAV_SEVERITY_CRITICAL, QStringLiteral("PreArm: Mock check failed"));
+            }
+            break;
+        }
     case MAV_CMD_DO_SET_ROI_LOCATION:
         // Unit test support: accept ROI commands so tests can verify Vehicle::guidedModeROI
         commandResult = MAV_RESULT_ACCEPTED;

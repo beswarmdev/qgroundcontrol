@@ -42,6 +42,10 @@ private slots:
     void _testLandReachesVehicleBeingArmed();
     void _testRebootAllIncludingArmed();
     void _testRebootFailsWithoutAck();
+    void _testForceArmChosenVehicles();
+    void _testForceArmWithoutChosenVehicleDoesNothing();
+    void _testForceArmFailsWhenNotArmed();
+    void _testLandReachesVehicleBeingForceArmed();
 
 private:
     MockLink* _startLink(MAV_AUTOPILOT autopilot);
@@ -50,6 +54,7 @@ private:
     void _setAttempts(int attempts);
     void _setInterval(int seconds);
     void _ignoreUnansweredCommandNoise();
+    void _ignoreUnansweredForceArmNoise();
     void _ignorePressureSensorNoise();
     void _disconnectLinks();
 

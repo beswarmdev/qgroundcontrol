@@ -63,6 +63,43 @@ AutoPilotPlugin* APMFirmwarePlugin::autopilotPlugin(Vehicle *vehicle) const
     return new APMAutoPilotPlugin(vehicle, vehicle);
 }
 
+bool APMFirmwarePlugin::fleetFirmwareSupported(const Vehicle* vehicle) const
+{
+    if (!vehicle) {
+        return false;
+    }
+
+    const int major = vehicle->firmwareMajorVersion();
+    if (major == Vehicle::versionNotSetValue) {
+        return true;
+    }
+
+    return (major > 4) || ((major == 4) && (vehicle->firmwareMinorVersion() >= 7));
+}
+
+QString APMFirmwarePlugin::fleetFirmwareName(const Vehicle* vehicle) const
+{
+    if (!vehicle) {
+        return QString();
+    }
+
+    const QGCMAVLink::VehicleClass_t vehicleClass = vehicle->vehicleClass();
+    if (vehicleClass == QGCMAVLink::VehicleClassMultiRotor) {
+        return QStringLiteral("ArduCopter");
+    }
+    if ((vehicleClass == QGCMAVLink::VehicleClassFixedWing) || (vehicleClass == QGCMAVLink::VehicleClassVTOL)) {
+        return QStringLiteral("ArduPlane");
+    }
+    if (vehicleClass == QGCMAVLink::VehicleClassRoverBoat) {
+        return QStringLiteral("ArduRover");
+    }
+    if (vehicleClass == QGCMAVLink::VehicleClassSub) {
+        return QStringLiteral("ArduSub");
+    }
+
+    return vehicle->firmwareTypeString();
+}
+
 bool APMFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const
 {
     uint32_t available = SetFlightModeCapability | PauseVehicleCapability | GuidedModeCapability | ROIModeCapability;

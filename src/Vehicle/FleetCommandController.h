@@ -5,6 +5,7 @@
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
+#include <QtCore/QSet>
 #include <QtCore/QVariantList>
 #include <QtCore/QVariantMap>
 #include <QtQmlIntegration/QtQmlIntegration>
@@ -103,10 +104,10 @@ private:
         TakeoffStep step = TakeoffStep::None;
         QTimer* stepTimer = nullptr;
         QMetaObject::Connection modeConnection;
-        QList<QMetaObject::Connection> takeoffConnections;
+        QList<QMetaObject::Connection> connections;
     };
 
-    void _start(Command command);
+    void _start(Command command, const QSet<quint32>& chosenIds = {});
     VehicleEntry _classify(Command command, Vehicle* vehicle, bool armingSent) const;
     void _begin(quint32 id);
     void _sendAttempt(quint32 id);

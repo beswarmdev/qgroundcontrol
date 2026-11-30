@@ -159,6 +159,19 @@ Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId,
     _prearmErrorTimer.setInterval(_prearmErrorTimeoutMSecs);
     _prearmErrorTimer.setSingleShot(true);
 
+    // Pre-arm reasons expire one by one
+    connect(&_prearmReasonsTimer, &QTimer::timeout, this, &Vehicle::_expirePrearmReasons);
+    _prearmReasonsTimer.setInterval(1000);
+
+    connect(this, &Vehicle::firmwareTypeChanged, this, &Vehicle::firmwareLabelChanged);
+    connect(this, &Vehicle::firmwareVersionChanged, this, &Vehicle::firmwareLabelChanged);
+    connect(this, &Vehicle::vehicleTypeChanged, this, &Vehicle::firmwareLabelChanged);
+    connect(this, &Vehicle::armedChanged, this, [this](bool armed) {
+        if (armed) {
+            _clearPrearmReasons();
+        }
+    });
+
     // Command queue timer is managed by MavCommandQueue itself.
 
     // MAV_TYPE_GENERIC is used by unit test for creating a vehicle which doesn't do the connect sequence. This
@@ -410,6 +423,8 @@ Vehicle::~Vehicle()
     _sendMultipleTimer.disconnect();
     _prearmErrorTimer.stop();
     _prearmErrorTimer.disconnect();
+    _prearmReasonsTimer.stop();
+    _prearmReasonsTimer.disconnect();
 
     delete _missionManager;
     _missionManager = nullptr;
@@ -1510,7 +1525,16 @@ void Vehicle::setAudioMuted(bool muted)
 
 QString Vehicle::firmwareLabel() const
 {
-    return _firmwarePlugin->fleetFirmwareName(this);
+    const QString name = _firmwarePlugin->fleetFirmwareName(this);
+    if (_firmwareMajorVersion == versionNotSetValue) {
+        return name;
+    }
+
+    return QStringLiteral("%1 %2.%3.%4")
+        .arg(name)
+        .arg(_firmwareMajorVersion)
+        .arg(_firmwareMinorVersion)
+        .arg(_firmwarePatchVersion);
 }
 
 bool Vehicle::fleetFirmwareSupported() const
@@ -1520,14 +1544,66 @@ bool Vehicle::fleetFirmwareSupported() const
 
 void Vehicle::runPrearmChecks()
 {
-    qCDebug(VehicleLog) << "not implemented";
+    _clearPrearmReasons();
+    sendMavCommand(defaultComponentId(), MAV_CMD_RUN_PREARM_CHECKS, false /* showError */);
 }
 
-void Vehicle::_addPrearmReason(const QString& /*text*/) {}
+void Vehicle::_addPrearmReason(const QString& text)
+{
+    QString reason = text;
+    if (reason.startsWith(QStringLiteral("PreArm:"))) {
+        reason.remove(0, 7);
+    } else if (reason.startsWith(QStringLiteral("PreArm"))) {
+        reason.remove(0, 6);
+    }
+    reason = reason.trimmed();
+    if (reason.isEmpty()) {
+        return;
+    }
 
-void Vehicle::_expirePrearmReasons() {}
+    if (!_prearmReasons.contains(reason)) {
+        _prearmReasons.append(reason);
+    }
+    _prearmReasonSeenMs.insert(reason, QDateTime::currentMSecsSinceEpoch());
+    _prearmReasonsTime = QDateTime::currentDateTime();
+    if (!_prearmReasonsTimer.isActive()) {
+        _prearmReasonsTimer.start();
+    }
+    emit prearmReasonsChanged();
+}
 
-void Vehicle::_clearPrearmReasons() {}
+void Vehicle::_expirePrearmReasons()
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const qsizetype before = _prearmReasons.size();
+    _prearmReasons.removeIf([this, now](const QString& reason) {
+        if ((now - _prearmReasonSeenMs.value(reason)) <= _prearmReasonTimeoutMs) {
+            return false;
+        }
+        _prearmReasonSeenMs.remove(reason);
+        return true;
+    });
+
+    if (_prearmReasons.size() != before) {
+        emit prearmReasonsChanged();
+    }
+    if (_prearmReasons.isEmpty()) {
+        _prearmReasonsTimer.stop();
+        _prearmReasonsTime = QDateTime();
+    }
+}
+
+void Vehicle::_clearPrearmReasons()
+{
+    const bool hadReasons = !_prearmReasons.isEmpty();
+    _prearmReasons.clear();
+    _prearmReasonSeenMs.clear();
+    _prearmReasonsTime = QDateTime();
+    _prearmReasonsTimer.stop();
+    if (hadReasons) {
+        emit prearmReasonsChanged();
+    }
+}
 
 void Vehicle::forceArm(void)
 {
@@ -3576,6 +3652,8 @@ void Vehicle::_textMessageReceived(MAV_COMPONENT componentid, MAV_SEVERITY sever
             qCDebug(VehicleLog) << "Dropping preflight message (expected as event):" << text;
             return;
         }
+
+        _addPrearmReason(text);
 
         // Limit repeated PreArm message to once every 10 seconds
         if (_noisySpokenPrearmMap.contains(text) && _noisySpokenPrearmMap.value(text).msecsTo(QTime::currentTime()) < (10 * 1000)) {

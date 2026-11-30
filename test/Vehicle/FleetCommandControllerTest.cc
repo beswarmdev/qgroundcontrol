@@ -779,4 +779,131 @@ void FleetCommandControllerTest::_testRebootFailsWithoutAck()
     QCOMPARE(MultiVehicleManager::instance()->vehicles()->count(), 1);
 }
 
+void FleetCommandControllerTest::_ignoreUnansweredForceArmNoise()
+{
+    _ignoreUnansweredCommandNoise();
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
+                                                       "MAV_CMD_COMPONENT_ARM_DISARM")));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
+                     QRegularExpression(QStringLiteral("Vehicle did not respond to command")));
+}
+
+void FleetCommandControllerTest::_testForceArmChosenVehicles()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const linkA = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const a = _connectVehicle(linkA, true);
+    QVERIFY(a);
+    MockLink* const linkB = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const b = _connectVehicle(linkB, false);
+    QVERIFY(b);
+    MockLink* const linkC = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const c = _connectVehicle(linkC, false);
+    QVERIFY(c);
+
+    linkA->clearReceivedMavCommandCounts();
+    linkB->clearReceivedMavCommandCounts();
+    linkC->clearReceivedMavCommandCounts();
+
+    FleetCommandController controller;
+    QSignalSpy finishedSpy(&controller, &FleetCommandController::finished);
+    QVERIFY(finishedSpy.isValid());
+
+    controller.forceArmVehicles({a->id(), b->id()});
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::ForceArm);
+    QCOMPARE(_state(controller, a), int(FleetCommandController::VehicleState::Skipped));
+    QCOMPARE(_attempt(controller, a), 0);
+
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, b), int(FleetCommandController::VehicleState::Succeeded),
+                              FleetCommandController::kForceArmTimeoutMs + TestTimeout::shortMs());
+    QVERIFY(b->armed());
+    QVERIFY(!controller.vehicleStatus().contains(QString::number(c->id())));
+    QVERIFY(!c->armed());
+
+    QCOMPARE(linkB->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 1);
+    QCOMPARE(linkA->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
+    QCOMPARE(linkC->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
+    QVERIFY(!controller.busy());
+    QCOMPARE(finishedSpy.count(), 1);
+    QCOMPARE(finishedSpy[0][0].value<FleetCommandController::Command>(), FleetCommandController::Command::ForceArm);
+}
+
+void FleetCommandControllerTest::_testForceArmWithoutChosenVehicleDoesNothing()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const link = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const vehicle = _connectVehicle(link, false);
+    QVERIFY(vehicle);
+    link->clearReceivedMavCommandCounts();
+
+    FleetCommandController controller;
+    controller.forceArmVehicles({});
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::None);
+    QVERIFY(!controller.busy());
+
+    controller.forceArmVehicles({250});
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::None);
+    QVERIFY(!controller.busy());
+    QCOMPARE(link->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
+}
+
+void FleetCommandControllerTest::_testForceArmFailsWhenNotArmed()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const link = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const vehicle = _connectVehicle(link, false);
+    QVERIFY(vehicle);
+
+    FleetCommandController controller;
+    _ignoreUnansweredForceArmNoise();
+    expectLogMessage(
+        "Vehicle.FleetCommandController", QtWarningMsg,
+        QRegularExpression(
+            QStringLiteral("vehicle: %1 command: .*ForceArm failed: not armed after 5000 ms").arg(vehicle->id())));
+
+    _setCommLost(link, true);
+    controller.forceArmVehicles({vehicle->id()});
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, vehicle), int(FleetCommandController::VehicleState::Failed),
+                              FleetCommandController::kForceArmTimeoutMs + TestTimeout::shortMs());
+    verifyExpectedLogMessage();
+    QVERIFY(!vehicle->armed());
+}
+
+void FleetCommandControllerTest::_testLandReachesVehicleBeingForceArmed()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    _setAttempts(3);
+    MockLink* const link = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const vehicle = _connectVehicle(link, false);
+    QVERIFY(vehicle);
+
+    FleetCommandController controller;
+    _ignoreUnansweredForceArmNoise();
+    _setCommLost(link, true);
+    controller.forceArmVehicles({vehicle->id()});
+    QCOMPARE(_state(controller, vehicle), int(FleetCommandController::VehicleState::Pending));
+
+    // The force arm is on its way, so the vehicle must not be skipped as if it were disarmed
+    controller.landAll();
+    QCOMPARE(_state(controller, vehicle), int(FleetCommandController::VehicleState::Pending));
+
+    _setCommLost(link, false);
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, vehicle), int(FleetCommandController::VehicleState::Succeeded),
+                              4 * _intervalMs() + TestTimeout::longMs());
+    QCOMPARE(vehicle->flightMode(), vehicle->landFlightMode());
+}
+
 UT_REGISTER_TEST(FleetCommandControllerTest, TestLabel::Integration, TestLabel::Vehicle)

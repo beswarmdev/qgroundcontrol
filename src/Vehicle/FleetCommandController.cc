@@ -50,9 +50,23 @@ void FleetCommandController::rebootAll()
     _start(Command::Reboot);
 }
 
-void FleetCommandController::forceArmVehicles(const QVariantList& /*vehicleIds*/)
+void FleetCommandController::forceArmVehicles(const QVariantList& vehicleIds)
 {
-    qCDebug(FleetCommandControllerLog) << "not implemented";
+    const MultiVehicleManager* const manager = MultiVehicleManager::instance();
+    QSet<quint32> chosen;
+    for (const QVariant& vehicleId : vehicleIds) {
+        const quint32 id = vehicleId.toUInt();
+        if (manager->getVehicleById(id)) {
+            chosen.insert(id);
+        }
+    }
+
+    if (chosen.isEmpty()) {
+        qCDebug(FleetCommandControllerLog) << "force arm: no vehicle chosen";
+        return;
+    }
+
+    _start(Command::ForceArm, chosen);
 }
 
 void FleetCommandController::cancel()
@@ -73,12 +87,13 @@ void FleetCommandController::cancel()
     _updateBusy();
 }
 
-void FleetCommandController::_start(Command command)
+void FleetCommandController::_start(Command command, const QSet<quint32>& chosenIds)
 {
     // A takeoff which gets replaced may have sent the arming already, which a still disarmed vehicle does not show yet
     QSet<quint32> arming;
     for (auto it = _entries.cbegin(); it != _entries.cend(); ++it) {
-        const bool armingSent = (it->step == TakeoffStep::Arm) || (it->step == TakeoffStep::Climb);
+        const bool armingSent =
+            (it->step == TakeoffStep::Arm) || (it->step == TakeoffStep::Climb) || (_activeCommand == Command::ForceArm);
         if (armingSent && ((it->state == VehicleState::Pending) || (it->state == VehicleState::Cancelled))) {
             arming.insert(it.key());
         }
@@ -103,7 +118,8 @@ void FleetCommandController::_start(Command command)
     const QmlObjectListModel* const vehicles = MultiVehicleManager::instance()->vehicles();
     for (int i = 0; vehicles && (i < vehicles->count()); i++) {
         Vehicle* const vehicle = vehicles->value<Vehicle*>(i);
-        if (vehicle) {
+        const bool leftOut = (command == Command::ForceArm) && vehicle && !chosenIds.contains(vehicle->id());
+        if (vehicle && !leftOut) {
             _entries.insert(vehicle->id(), _classify(command, vehicle, arming.contains(vehicle->id())));
         }
     }
@@ -146,6 +162,15 @@ FleetCommandController::VehicleEntry FleetCommandController::_classify(Command c
         return entry;
     }
 
+    if (command == Command::ForceArm) {
+        if (vehicle->armed()) {
+            entry.state = VehicleState::Skipped;
+        } else {
+            entry.attempt = 1;
+        }
+        return entry;
+    }
+
     if (command == Command::Takeoff) {
         if (!vehicle->supports()->guidedTakeoffWithAltitude()) {
             entry.state = VehicleState::Unsupported;
@@ -181,12 +206,21 @@ void FleetCommandController::_begin(quint32 id)
         // A vehicle which accepts the reboot closes its links, which removes it from the vehicle list
         vehicle->rebootVehicle();
         _startStepTimer(id, kRebootTimeoutMs);
+    } else if (_activeCommand == Command::ForceArm) {
+        it->connections.append(connect(vehicle, &Vehicle::armedChanged, this, [this, id](bool armed) {
+            if (armed) {
+                _resolve(id, VehicleState::Succeeded);
+                _settle();
+            }
+        }));
+        // Sent once, never retried
+        vehicle->forceArm();
+        _startStepTimer(id, kForceArmTimeoutMs);
     } else if (_activeCommand == Command::Takeoff) {
-        it->takeoffConnections.append(
+        it->connections.append(
             connect(vehicle, &Vehicle::flightModeChanged, this, [this, id]() { _takeoffProgress(id); }));
-        it->takeoffConnections.append(
-            connect(vehicle, &Vehicle::armedChanged, this, [this, id]() { _takeoffProgress(id); }));
-        it->takeoffConnections.append(
+        it->connections.append(connect(vehicle, &Vehicle::armedChanged, this, [this, id]() { _takeoffProgress(id); }));
+        it->connections.append(
             connect(vehicle, &Vehicle::airborneChanged, this, [this, id]() { _takeoffProgress(id); }));
         _enterTakeoffStep(id, TakeoffStep::Mode);
     } else {
@@ -352,6 +386,9 @@ void FleetCommandController::_stepTimedOut(quint32 id)
     if (_activeCommand == Command::Reboot) {
         qCWarning(FleetCommandControllerLog) << "vehicle:" << id << "command:" << _activeCommand
                                              << "failed: still connected after" << kRebootTimeoutMs << "ms";
+    } else if (_activeCommand == Command::ForceArm) {
+        qCWarning(FleetCommandControllerLog) << "vehicle:" << id << "command:" << _activeCommand
+                                             << "failed: not armed after" << kForceArmTimeoutMs << "ms";
     } else {
         qCWarning(FleetCommandControllerLog)
             << "vehicle:" << id << "command:" << _activeCommand << "failed at step" << it->step;
@@ -395,10 +432,10 @@ void FleetCommandController::_resolve(quint32 id, VehicleState state)
 void FleetCommandController::_disconnectEntry(VehicleEntry& entry)
 {
     QObject::disconnect(entry.modeConnection);
-    for (const QMetaObject::Connection& connection : std::as_const(entry.takeoffConnections)) {
+    for (const QMetaObject::Connection& connection : std::as_const(entry.connections)) {
         QObject::disconnect(connection);
     }
-    entry.takeoffConnections.clear();
+    entry.connections.clear();
 
     if (entry.stepTimer) {
         entry.stepTimer->stop();

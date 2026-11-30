@@ -78,6 +78,8 @@ target_sources(
         VehicleGPSFactGroupTest.h
         VehicleLinkManagerTest.cc
         VehicleLinkManagerTest.h
+        VehiclePrearmReasonsTest.cc
+        VehiclePrearmReasonsTest.h
         VehicleReadinessTest.cc
         VehicleReadinessTest.h
 )
@@ -134,6 +136,7 @@ add_qgc_test(VehicleDistanceSensorFactGroupTest LABELS Integration Vehicle)
 add_qgc_test(VehicleFirmwareUpdateTest LABELS Integration Vehicle)
 add_qgc_test(VehicleGPSFactGroupTest LABELS Unit GPS)
 add_qgc_test(VehicleLinkManagerTest LABELS Integration Vehicle SERIAL)
+add_qgc_test(VehiclePrearmReasonsTest LABELS Integration Vehicle)
 add_qgc_test(VehicleReadinessTest LABELS Unit Vehicle)
 add_qgc_test(VehicleReadinessPX4Test LABELS Integration Vehicle)
 add_qgc_test(VehicleReadinessAPMTest LABELS Integration Vehicle)
