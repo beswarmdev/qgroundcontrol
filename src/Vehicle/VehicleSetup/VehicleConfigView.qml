@@ -36,6 +36,7 @@ Rectangle {
     property int    _selectedSectionIndex:   -1
     property string _selectedSpecial:        ""     // "summary", "parameters", "firmware", "opticalflow"
     property bool   _showingPrereqMessage:   false  // Panel area shows prerequisite message instead of selected component
+    property bool   _parametersPanelPending: false  // Parameters panel was open when the vehicle changed; reopen it once its parameters load
     property var    _expandedComponents:     ({})
     property int    _expandedRevision:       0
     property string _searchQuery:            ""
@@ -160,6 +161,7 @@ Rectangle {
 
     function showSummaryPanel() {
         if (mainWindow.allowViewSwitch()) {
+            _parametersPanelPending = false
             _showSummaryPanel()
         }
     }
@@ -183,6 +185,7 @@ Rectangle {
 
     function showPanel(specialName, qmlSource) {
         if (mainWindow.allowViewSwitch()) {
+            _parametersPanelPending = false
             _selectedSpecial = specialName
             _selectedComponentIndex = -1
             _selectedSectionIndex = -1
@@ -199,6 +202,7 @@ Rectangle {
         var vehicleComponent = components[compIndex]
 
         _selectedSpecial = ""
+        _parametersPanelPending = false
 
         // If component opts in and root was clicked, auto-select first section
         if (sectionIndex < 0 && vehicleComponent.showFirstSectionOnRootClick && vehicleComponent.sectionIds.length > 0) {
@@ -261,6 +265,13 @@ Rectangle {
     Connections {
         target: QGroundControl.multiVehicleManager
         function onParameterReadyVehicleAvailableChanged(parametersReady) {
+            if (!parametersReady && _selectedSpecial === "parameters") {
+                _parametersPanelPending = true
+            } else if (parametersReady && _parametersPanelPending) {
+                _parametersPanelPending = false
+                showParametersPanel()
+                return
+            }
             if (parametersReady || _selectedSpecial === "summary" || _selectedSpecial !== "firmware") {
                 _showSummaryPanel()
             }

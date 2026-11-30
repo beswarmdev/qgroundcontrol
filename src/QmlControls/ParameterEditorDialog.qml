@@ -15,6 +15,8 @@ QGCPopupDialog {
 
     property Fact   fact
     property bool   showRCToParam:  false
+    /// FleetParameterController prepared for fact, which copies the saved value to the vehicles the user marks
+    property var    fleetParameterController: null
 
     property real   _editFieldWidth:            ScreenTools.defaultFontPixelWidth * 20
     property bool   _longDescriptionAvailable:  fact.longDescription != ""
@@ -26,6 +28,8 @@ QGCPopupDialog {
     property bool   _allowForceEdit:            fact.readOnly && _allowForceSave
     property real   _rowSpacing:                ScreenTools.defaultFontPixelHeight / 2
     property real   _columnSpacing:             ScreenTools.defaultFontPixelWidth
+    readonly property bool _showFleet:          fleetParameterController !== null && _editingParameter && !_readOnlyDisplay &&
+                                                    fleetParameterController.targets.count > 0
 
     ParameterEditorController { id: controller; }
 
@@ -33,16 +37,20 @@ QGCPopupDialog {
 
     onAccepted: {
         if (_readOnlyDisplay) return
+        var valueAccepted = false
         if (bitmaskColumn.visible && !manualEntry.checked) {
             fact.value = bitmaskValue();
             fact.valueChanged(fact.value)
+            valueAccepted = true
         } else if (factCombo.visible && !manualEntry.checked) {
             fact.enumIndex = factCombo.currentIndex
+            valueAccepted = true
         } else {
             var errorString = fact.validate(valueField.text, forceSave.checked)
             if (errorString === "") {
                 fact.value = valueField.text
                 fact.valueChanged(fact.value)
+                valueAccepted = true
             } else {
                 validationError.text = errorString
                 if (_allowForceSave) {
@@ -50,6 +58,10 @@ QGCPopupDialog {
                 }
                 preventClose = true
             }
+        }
+        // With a validation error nothing goes to the other vehicles
+        if (valueAccepted && _showFleet) {
+            fleetParameterController.applyRawValue(fact.rawValue)
         }
     }
 
@@ -97,6 +109,7 @@ QGCPopupDialog {
 
             QGCTextField {
                 id:                 valueField
+                objectName:         "parameterEditor_valueField"
                 width:              _editFieldWidth
                 unitsLabel:         fact.units
                 showUnits:          fact.units != ""
@@ -210,6 +223,63 @@ QGCPopupDialog {
         QGCLabel {
             visible:    fact.qgcRebootRequired
             text:       qsTr("Application restart required after change")
+        }
+
+        ColumnLayout {
+            objectName:         "parameterEditor_fleetSection"
+            Layout.fillWidth:   true
+            spacing:            _rowSpacing / 2
+            visible:            _showFleet
+
+            RowLayout {
+                Layout.fillWidth:   true
+                spacing:            _columnSpacing
+
+                QGCLabel {
+                    font.bold:  true
+                    text:       qsTr("Also apply to other vehicles")
+                }
+
+                Item { Layout.fillWidth: true }
+
+                QGCButton {
+                    objectName: "parameterEditor_fleetSelectAll"
+                    small:      true
+                    text:       qsTr("Select all")
+                    onClicked:  root.fleetParameterController.selectAllApplicable()
+                }
+            }
+
+            Repeater {
+                model: root._showFleet ? root.fleetParameterController.targets : null
+
+                RowLayout {
+                    id: targetRow
+
+                    required property var object
+
+                    Layout.fillWidth:   true
+                    spacing:            root._columnSpacing
+
+                    QGCCheckBox {
+                        objectName: "parameterEditor_fleetTarget_" + targetRow.object.vehicleId
+                        text:       targetRow.object.vehicleLabel
+                        enabled:    targetRow.object.applicable
+                        checked:    targetRow.object.selected
+                        onClicked:  targetRow.object.selected = checked
+                    }
+
+                    QGCLabel {
+                        objectName:         "parameterEditor_fleetTargetInfo_" + targetRow.object.vehicleId
+                        Layout.fillWidth:   true
+                        wrapMode:           Text.WordWrap
+                        color:              targetRow.object.applicable ? qgcPal.textPrimary : qgcPal.warningText
+                        text:               !targetRow.object.applicable ? targetRow.object.reason
+                                                : targetRow.object.parameterName === root.fact.name ? qsTr("now %1").arg(targetRow.object.valueText)
+                                                                                                : qsTr("now %1 (as %2)").arg(targetRow.object.valueText).arg(targetRow.object.parameterName)
+                    }
+                }
+            }
         }
 
         QGCLabel {

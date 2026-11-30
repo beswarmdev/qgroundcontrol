@@ -9,6 +9,9 @@ import QGroundControl.FactControls
 
 Item {
     id:         _root
+    objectName: "parameterEditor"
+
+    readonly property int vehicleId: controller.vehicle ? controller.vehicle.id : -1
 
     property Fact   _editorDialogFact: Fact { }
     property int    _rowHeight:         ScreenTools.defaultFontPixelHeight * 2
@@ -21,9 +24,82 @@ Item {
     property var    _controller:        controller
     property var    _favorites:         controller.favoriteParameterNames
     property real   _margins:           ScreenTools.defaultFontPixelHeight / 2
+    property var    _vehicles:          QGroundControl.multiVehicleManager.vehicles
+    property bool   _multipleVehicles:  _vehicles.count > 1
+    property var    _vehicleLabels:     _buildVehicleLabels()
+    property int    _vehicleIndex:      _indexOfControllerVehicle()
+    property bool   _compareMode:       false
+
+    function _buildVehicleLabels() {
+        let labels = []
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            labels.push(qsTr("Vehicle %1 · %2").arg(vehicle.id).arg(vehicle.firmwareLabel))
+        }
+        return labels
+    }
+
+    function _indexOfControllerVehicle() {
+        for (let i = 0; i < _vehicles.count; i++) {
+            if (_vehicles.get(i) === controller.vehicle) {
+                return i
+            }
+        }
+        return -1
+    }
+
+    function _openEditorFor(vehicle, paramFact) {
+        if (!vehicle || !paramFact) {
+            return
+        }
+        _editorDialogFact = paramFact
+        fleetParameterController.prepare(vehicle, paramFact)
+        editorDialogFactory.open()
+    }
+
+    function _openEditor(paramFact) {
+        _openEditorFor(controller.vehicle, paramFact)
+    }
+
+    /// Opens the editor for the parameter of the vehicle on screen; false when it has no such parameter
+    function editParameter(paramName) {
+        const paramFact = controller.getParameterFact(-1, paramName, false)
+        if (!paramFact) {
+            return false
+        }
+        _openEditor(paramFact)
+        return true
+    }
+
+    function openSetOnAll(paramFact) {
+        if (!paramFact) {
+            return
+        }
+        setOnAllDialogFactory.open({ fact: paramFact, sourceVehicle: controller.vehicle, fleetController: fleetSetOnAllController })
+    }
 
     ParameterEditorController {
         id: controller
+    }
+
+    // One controller per dialog, so one never cancels the sends of the other
+    FleetParameterController {
+        id: fleetParameterController
+    }
+
+    FleetParameterController {
+        id: fleetSetOnAllController
+    }
+
+    Connections {
+        target: _root._vehicles
+
+        function onCountChanged() {
+            // The compare tab is only there with two or more vehicles
+            if (_root._vehicles.count < 2 && parameterTabs.currentIndex === 3) {
+                parameterTabs.currentIndex = 0
+            }
+        }
     }
 
     Timer {
@@ -124,9 +200,22 @@ Item {
         id: editorDialogComponent
 
         ParameterEditorDialog {
-            fact:           _editorDialogFact
-            showRCToParam:  _showRCToParam
+            fact:                       _editorDialogFact
+            showRCToParam:              _showRCToParam
+            fleetParameterController:   fleetParameterController
         }
+    }
+
+    QGCPopupDialogFactory {
+        id: setOnAllDialogFactory
+
+        dialogComponent: setOnAllDialogComponent
+    }
+
+    Component {
+        id: setOnAllDialogComponent
+
+        FleetSetOnAllDialog { }
     }
 
     QGCPopupDialogFactory {
@@ -152,8 +241,24 @@ Item {
             Layout.alignment:   Qt.AlignLeft
             spacing:            ScreenTools.defaultFontPixelWidth
 
+            QGCLabel {
+                text:       qsTr("Vehicle")
+                visible:    _multipleVehicles
+            }
+
+            QGCComboBox {
+                objectName:     "parameterEditor_vehicleCombo"
+                visible:        _multipleVehicles
+                model:          _vehicleLabels
+                currentIndex:   _vehicleIndex
+                sizeToContents: true
+
+                onActivated: (index) => QGroundControl.multiVehicleManager.activeVehicle = _vehicles.get(index)
+            }
+
             QGCTextField {
                 id:                     searchText
+                objectName:             "parameterEditor_searchField"
                 placeholderText:        qsTr("Search")
                 onDisplayTextChanged:   controller.searchText = displayText
             }
@@ -184,6 +289,7 @@ Item {
     }
 
     QGCGroupBox {
+        id:                 parameterTabs
         anchors.left:       parent.left
         anchors.right:      parent.right
         anchors.top:        header.bottom
@@ -195,11 +301,17 @@ Item {
         onCurrentIndexChanged: {
             controller.showModifiedOnly  = (currentIndex === 1)
             controller.showFavoritesOnly = (currentIndex === 2)
+            _compareMode                 = (currentIndex === 3)
         }
 
         QGCGroupBoxTab { title: qsTr("Full List") }
         QGCGroupBoxTab { title: qsTr("Modified") }
         QGCGroupBoxTab { title: qsTr("Favorites") }
+        QGCGroupBoxTab {
+            title:              qsTr("Compare vehicles")
+            buttonObjectName:   "parameterEditor_compareTab"
+            tabVisible:         _multipleVehicles
+        }
 
         Item {
             Layout.fillWidth:   true
@@ -215,7 +327,7 @@ Item {
                 pixelAligned:       true
                 contentHeight:      groupedViewCategoryColumn.height
                 flickableDirection: Flickable.VerticalFlick
-                visible:            !_searchFilter
+                visible:            !_searchFilter && !_compareMode
 
                 ColumnLayout {
                     id:             groupedViewCategoryColumn
@@ -274,6 +386,7 @@ Item {
                 anchors.top:        parent.top
                 syncView:           tableView
                 clip:               true
+                visible:            !_compareMode
 
                 delegate: Rectangle {
                     implicitWidth:  column === 0 ? ScreenTools.implicitCheckBoxHeight + ScreenTools.defaultFontPixelWidth
@@ -337,6 +450,7 @@ Item {
                 model:              controller.parameters
                 contentWidth:       width
                 clip:               true
+                visible:            !_compareMode
 
                 // Qt is supposed to adjust column widths automatically when larger widths come into view.
                 // But it doesn't work. So we have to do it force a layout manually when we scroll.
@@ -447,12 +561,17 @@ Item {
                     QGCMouseArea {
                         anchors.fill: parent
                         visible:      column !== 0
-                        onClicked: mouse => {
-                            _editorDialogFact = fact
-                            editorDialogFactory.open()
-                        }
+                        onClicked: mouse => _openEditor(fact)
                     }
                 }
+            }
+
+            FleetParameterCompare {
+                anchors.fill:   parent
+                visible:        _compareMode
+                sourceVehicle:  controller.vehicle
+                searchText:     searchText.displayText
+                editor:         _root
             }
         }
     }

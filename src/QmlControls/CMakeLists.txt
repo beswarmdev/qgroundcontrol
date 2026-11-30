@@ -129,6 +129,8 @@ qt_add_qml_module(
         FactSlider.qml
         FileButton.qml
         FixStatusDot.qml
+        FleetParameterCompare.qml
+        FleetSetOnAllDialog.qml
         FlightModeMenu.qml
         HeightIndicator.qml
         HorizontalFactValueGrid.qml
