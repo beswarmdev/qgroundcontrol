@@ -38,6 +38,11 @@ ApplicationWindow {
         window: mainWindow
     }
 
+    FleetMessagesWindow {
+        id: fleetMessagesWindow
+        hostWindow: mainWindow
+    }
+
     QtObject {
         id: firstRunPromptManager
 
@@ -177,6 +182,11 @@ ApplicationWindow {
         if (settingsPage !== "") {
             toolDrawerLoader.item.showSettingsPage(settingsPage)
         }
+    }
+
+    /// Shows the messages of the vehicle with this id, or of every vehicle with -1, in a window of their own
+    function showFleetMessages(vehicleId) {
+        fleetMessagesWindow.showForVehicle(vehicleId)
     }
 
     //-------------------------------------------------------------------------

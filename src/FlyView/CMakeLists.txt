@@ -16,6 +16,7 @@ qt_add_qml_module(
         FixedWingChecklist.qml
         FleetConfirmOverlay.qml
         FleetArmReasonPopup.qml
+        FleetMessagesWindow.qml
         FlyView.qml
         FlyViewAdditionalActionsButton.qml
         FlyViewAdditionalActionsList.qml

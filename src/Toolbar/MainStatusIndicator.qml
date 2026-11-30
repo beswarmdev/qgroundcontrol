@@ -492,7 +492,27 @@ RowLayout {
                         RowLayout {
                             Layout.fillWidth:   true
                             spacing:            ScreenTools.defaultFontPixelWidth / 2
-                            visible:            !vehicleMessageList.noMessages
+
+                            QGCButton {
+                                objectName:     "vehicleMessagesAllVehiclesButton"
+                                small:          true
+                                text:           qsTr("All vehicles…")
+                                onClicked: {
+                                    mainWindow.closeIndicatorDrawer()
+                                    mainWindow.showFleetMessages(-1)
+                                }
+                            }
+
+                            QGCButton {
+                                objectName:     "vehicleMessagesClearAllVehiclesButton"
+                                small:          true
+                                text:           qsTr("Clear all vehicles")
+                                visible:        QGroundControl.multiVehicleManager.vehicles.count > 1
+                                onClicked: {
+                                    QGroundControl.multiVehicleManager.fleetMessages.clearAll()
+                                    mainWindow.closeIndicatorDrawer()
+                                }
+                            }
 
                             Item { Layout.fillWidth: true }
 
@@ -500,7 +520,7 @@ RowLayout {
                                 objectName:     "vehicleMessagesMarkReadButton"
                                 small:          true
                                 text:           qsTr("Mark as Read")
-                                visible:        _activeVehicle && _activeVehicle.hasUnreadMessages
+                                visible:        !vehicleMessageList.noMessages && _activeVehicle && _activeVehicle.hasUnreadMessages
                                 onClicked:      _activeVehicle.markMessagesRead()
                             }
 
@@ -508,6 +528,7 @@ RowLayout {
                                 objectName:     "vehicleMessagesClearButton"
                                 small:          true
                                 text:           qsTr("Clear")
+                                visible:        !vehicleMessageList.noMessages
                                 onClicked: {
                                     _activeVehicle.clearMessages()
                                     mainWindow.closeIndicatorDrawer()
