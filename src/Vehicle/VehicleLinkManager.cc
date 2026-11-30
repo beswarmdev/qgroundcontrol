@@ -3,7 +3,6 @@
 #include "Vehicle.h"
 #include "LinkManager.h"
 #include "AppMessages.h"
-#include "AudioOutput.h"
 #ifndef QGC_NO_SERIAL_LINK
     #include "SerialLink.h"
 #endif
@@ -78,11 +77,11 @@ void VehicleLinkManager::_commRegainedOnLink(LinkInterface *link)
     }
 
     if (!commRegainedMessage.isEmpty()) {
-        AudioOutput::instance()->say(commRegainedMessage.toLower());
+        _vehicle->_say(commRegainedMessage);
     }
 
     if (!primarySwitchMessage.isEmpty()) {
-        AudioOutput::instance()->say(primarySwitchMessage.toLower());
+        _vehicle->_say(primarySwitchMessage);
         QGC::showAppMessage(primarySwitchMessage);
     }
 
@@ -116,7 +115,7 @@ void VehicleLinkManager::_commLostCheck()
             const bool isPrimaryLink = linkInfo.link.get() == _primaryLink.lock().get();
             if (_rgLinkInfo.count() > 1) {
                 const QString msg = tr("%1Communication lost on %2 link.").arg(_vehicle->_vehicleIdSpeech()).arg(isPrimaryLink ? tr("primary") : tr("secondary"));
-                AudioOutput::instance()->say(msg.toLower());
+                _vehicle->_say(msg);
             }
         }
     }
@@ -127,7 +126,7 @@ void VehicleLinkManager::_commLostCheck()
 
     if (_updatePrimaryLink()) {
         QString msg = tr("%1Switching communication to secondary link.").arg(_vehicle->_vehicleIdSpeech());
-        AudioOutput::instance()->say(msg.toLower());
+        _vehicle->_say(msg);
         QGC::showAppMessage(msg);
     }
 
@@ -150,7 +149,7 @@ void VehicleLinkManager::_commLostCheck()
             return;
         }
 
-        AudioOutput::instance()->say(tr("%1Communication lost").arg(_vehicle->_vehicleIdSpeech()).toLower());
+        _vehicle->_say(tr("%1Communication lost").arg(_vehicle->_vehicleIdSpeech()));
 
         _communicationLost = true;
         emit communicationLostChanged(_communicationLost);

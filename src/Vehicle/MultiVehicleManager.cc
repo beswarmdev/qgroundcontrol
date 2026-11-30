@@ -50,24 +50,41 @@ MultiVehicleManager *MultiVehicleManager::instance()
     return _multiVehicleManagerInstance();
 }
 
-bool MultiVehicleManager::vehicleAudioMuted(quint32 /*vehicleId*/) const
+bool MultiVehicleManager::vehicleAudioMuted(quint32 vehicleId) const
 {
-    return false;
+    return _audioMutedVehicleIds.contains(vehicleId);
 }
 
-void MultiVehicleManager::setVehicleAudioMuted(quint32 /*vehicleId*/, bool /*muted*/)
+void MultiVehicleManager::setVehicleAudioMuted(quint32 vehicleId, bool muted)
 {
-    qCDebug(MultiVehicleManagerLog) << "not implemented";
+    const bool changed = (muted != _audioMutedVehicleIds.contains(vehicleId));
+    if (muted) {
+        _audioMutedVehicleIds.insert(vehicleId);
+    } else {
+        _audioMutedVehicleIds.remove(vehicleId);
+    }
+    if (changed) {
+        emit vehicleAudioMutedChanged(vehicleId, muted);
+    }
 }
 
-void MultiVehicleManager::setAllVehiclesAudioMuted(bool /*muted*/)
+void MultiVehicleManager::setAllVehiclesAudioMuted(bool muted)
 {
-    qCDebug(MultiVehicleManagerLog) << "not implemented";
+    for (int i = 0; i < _vehicles->count(); i++) {
+        const Vehicle* const vehicle = _vehicles->value<Vehicle*>(i);
+        if (vehicle) {
+            setVehicleAudioMuted(vehicle->id(), muted);
+        }
+    }
 }
 
 void MultiVehicleManager::clearVehicleAudioMutes()
 {
-    qCDebug(MultiVehicleManagerLog) << "not implemented";
+    QSet<quint32> mutedIds;
+    mutedIds.swap(_audioMutedVehicleIds);
+    for (const quint32 vehicleId : mutedIds) {
+        emit vehicleAudioMutedChanged(vehicleId, false);
+    }
 }
 
 void MultiVehicleManager::init()

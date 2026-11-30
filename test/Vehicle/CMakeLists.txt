@@ -18,6 +18,8 @@ target_sources(
         FirmwarePluginTest.h
         FleetCommandControllerTest.cc
         FleetCommandControllerTest.h
+        FleetTestBase.cc
+        FleetTestBase.h
         FTPManagerTest.cc
         FTPManagerTest.h
         FTPControllerTest.cc
@@ -64,6 +66,8 @@ target_sources(
         TrajectoryPointsTest.h
         VehicleAirborneTest.cc
         VehicleAirborneTest.h
+        VehicleAudioMuteTest.cc
+        VehicleAudioMuteTest.h
         VehicleDistanceSensorFactGroupTest.cc
         VehicleDistanceSensorFactGroupTest.h
         VehicleFirmwareUpdateTest.cc
@@ -122,6 +126,7 @@ add_qgc_test(SetHomeTest LABELS Integration Vehicle)
 add_qgc_test(StandardModesTest LABELS Integration Vehicle)
 add_qgc_test(TrajectoryPointsTest LABELS Unit Vehicle)
 add_qgc_test(VehicleAirborneTest LABELS Integration Vehicle)
+add_qgc_test(VehicleAudioMuteTest LABELS Integration Vehicle)
 add_qgc_test(VehicleDistanceSensorFactGroupTest LABELS Integration Vehicle)
 add_qgc_test(VehicleFirmwareUpdateTest LABELS Integration Vehicle)
 add_qgc_test(VehicleGPSFactGroupTest LABELS Unit GPS)

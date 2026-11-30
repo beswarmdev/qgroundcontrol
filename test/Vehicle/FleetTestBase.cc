@@ -1,0 +1,145 @@
+#include "FleetTestBase.h"
+
+#include <QtCore/QCoreApplication>
+#include <QtCore/QRegularExpression>
+
+#include "FleetMessageModel.h"
+#include "LinkManager.h"
+#include "MockLink.h"
+#include "MultiVehicleManager.h"
+#include "QmlObjectListModel.h"
+#include "Vehicle.h"
+
+void FleetTestBase::init()
+{
+    UnitTest::init();
+
+    // The ArduPilot MockLink rejects the gimbal probe that follows the initial connect, and its retries give up
+    // at a time that depends on how fast the test runs
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
+                                                       "MAV_CMD_REQUEST_MESSAGE message: GIMBAL_MANAGER_INFORMATION")));
+
+    MultiVehicleManager* const manager = MultiVehicleManager::instance();
+    manager->init();
+    manager->clearVehicleAudioMutes();
+    manager->fleetMessages()->reset();
+}
+
+void FleetTestBase::cleanup()
+{
+    dumpFailureContextIfTestFailed(QStringLiteral("before FleetTestBase teardown"));
+    _disconnectLinks();
+
+    MultiVehicleManager* const manager = MultiVehicleManager::instance();
+    manager->clearVehicleAudioMutes();
+    manager->fleetMessages()->reset();
+    UnitTest::cleanup();
+}
+
+Vehicle* FleetTestBase::_connectVehicle(MAV_AUTOPILOT autopilot, bool arm, MAV_TYPE vehicleType)
+{
+    MockLink* link = nullptr;
+    switch (autopilot) {
+        case MAV_AUTOPILOT_PX4:
+            link = MockLink::startPX4MockLink();
+            break;
+        case MAV_AUTOPILOT_ARDUPILOTMEGA:
+            if (vehicleType == MAV_TYPE_QUADROTOR) {
+                link = MockLink::startAPMArduCopterMockLink();
+            } else if (vehicleType == MAV_TYPE_FIXED_WING) {
+                link = MockLink::startAPMArduPlaneMockLink();
+            }
+            break;
+        default:
+            break;
+    }
+
+    if (!link) {
+        return nullptr;
+    }
+
+    MultiVehicleManager* const manager = MultiVehicleManager::instance();
+
+    // Every vehicle after the first announces itself with an app message.
+    const bool additionalVehicle = manager->vehicles()->count() > 0;
+    if (additionalVehicle) {
+        expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
+    }
+
+    _links.append(link);
+    _sharedLinks.append(LinkManager::instance()->sharedLinkInterfacePointerForLink(link));
+
+    const quint32 vehicleId = link->vehicleId();
+    if (!waitForCondition([manager, vehicleId] { return manager->getVehicleById(vehicleId) != nullptr; },
+                          TestTimeout::longMs(), QStringLiteral("vehicle added"))) {
+        return nullptr;
+    }
+    if (additionalVehicle) {
+        verifyExpectedLogMessage();
+    }
+
+    Vehicle* const vehicle = manager->getVehicleById(vehicleId);
+    if (!waitForCondition([vehicle] { return vehicle->isInitialConnectComplete(); }, TestTimeout::longMs(),
+                          QStringLiteral("initial connect complete"))) {
+        return nullptr;
+    }
+
+    if (arm) {
+        vehicle->setArmed(true, false);
+        if (!waitForCondition([vehicle] { return vehicle->armed(); }, TestTimeout::longMs(),
+                              QStringLiteral("vehicle armed"))) {
+            return nullptr;
+        }
+    }
+
+    return vehicle;
+}
+
+MockLink* FleetTestBase::_link(const Vehicle* vehicle) const
+{
+    if (!vehicle) {
+        return nullptr;
+    }
+
+    for (const QPointer<MockLink>& link : _links) {
+        if (link && (link->vehicleId() == vehicle->id())) {
+            return link;
+        }
+    }
+
+    return nullptr;
+}
+
+void FleetTestBase::_setCommLost(const Vehicle* vehicle, bool lost)
+{
+    MockLink* const link = _link(vehicle);
+    if (!link) {
+        return;
+    }
+
+    link->setCommLost(lost);
+    if (lost) {
+        // Deliver what the worker sent before the flag took effect, so no heartbeat arrives after this returns
+        link->waitForWorkerIdle();
+        QCoreApplication::sendPostedEvents();
+    }
+}
+
+void FleetTestBase::_disconnectLinks()
+{
+    for (const QPointer<MockLink>& link : std::as_const(_links)) {
+        if (link) {
+            link->disconnect();
+        }
+    }
+    _links.clear();
+
+    // QSignalSpy::wait returns immediately once the test has failed, so poll
+    MultiVehicleManager* const manager = MultiVehicleManager::instance();
+    const bool vehiclesRemoved =
+        QTest::qWaitFor([manager] { return manager->vehicles()->count() == 0; }, TestTimeout::longMs());
+    _sharedLinks.clear();
+    UnitTest::settleEventLoopForCleanup();
+    QVERIFY2(vehiclesRemoved, "Timeout waiting for the vehicles to disconnect");
+}

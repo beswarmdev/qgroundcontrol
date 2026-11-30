@@ -125,6 +125,12 @@ Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId,
 
     connect(this, &Vehicle::flightModeChanged,          this, &Vehicle::_handleFlightModeChanged);
     connect(this, &Vehicle::armedChanged,               this, &Vehicle::_announceArmedChanged);
+    connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAudioMutedChanged, this,
+            [this](quint32 vehicleId, bool muted) {
+                if (vehicleId == id()) {
+                    emit audioMutedChanged(muted);
+                }
+            });
     connect(this, &Vehicle::airborneChanged, this, [this](bool airborne) {
         if (airborne) {
             setInitialGCSPressure(QGCSensors::QGCPressure::instance()->pressure());
@@ -1803,6 +1809,14 @@ void Vehicle::virtualTabletJoystickValue(double roll, double pitch, double yaw, 
 
 void Vehicle::_say(const QString& text)
 {
+    if (audioMuted()) {
+        qCDebug(VehicleLog) << "speech muted, vehicle:" << id() << "text:" << text;
+        return;
+    }
+
+#ifdef QGC_UNITTEST_BUILD
+    _spokenTextsForTest.append(text.toLower());
+#endif
     AudioOutput::instance()->say(text.toLower());
 }
 
