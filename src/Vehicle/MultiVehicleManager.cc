@@ -2,6 +2,7 @@
 
 #include "AppMessages.h"
 #include "FirmwareUpgradeSettings.h"
+#include "FleetMessageModel.h"
 #include "LinkInterface.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
@@ -29,11 +30,12 @@ QGC_LOGGING_CATEGORY(MultiVehicleManagerLog, "Vehicle.MultiVehicleManager")
 
 Q_APPLICATION_STATIC(MultiVehicleManager, _multiVehicleManagerInstance);
 
-MultiVehicleManager::MultiVehicleManager(QObject *parent)
+MultiVehicleManager::MultiVehicleManager(QObject* parent)
     : QObject(parent)
     , _gcsHeartbeatTimer(new QTimer(this))
     , _vehicles(new QmlObjectListModel(this))
     , _selectedVehicles(new QmlObjectListModel(this))
+    , _fleetMessages(new FleetMessageModel(this))
 {
     qCDebug(MultiVehicleManagerLog) << this;
 }
@@ -46,6 +48,26 @@ MultiVehicleManager::~MultiVehicleManager()
 MultiVehicleManager *MultiVehicleManager::instance()
 {
     return _multiVehicleManagerInstance();
+}
+
+bool MultiVehicleManager::vehicleAudioMuted(quint32 /*vehicleId*/) const
+{
+    return false;
+}
+
+void MultiVehicleManager::setVehicleAudioMuted(quint32 /*vehicleId*/, bool /*muted*/)
+{
+    qCDebug(MultiVehicleManagerLog) << "not implemented";
+}
+
+void MultiVehicleManager::setAllVehiclesAudioMuted(bool /*muted*/)
+{
+    qCDebug(MultiVehicleManagerLog) << "not implemented";
+}
+
+void MultiVehicleManager::clearVehicleAudioMutes()
+{
+    qCDebug(MultiVehicleManagerLog) << "not implemented";
 }
 
 void MultiVehicleManager::init()

@@ -10,6 +10,10 @@ target_sources(
         ColoredSvgImageProvider.h
         FactValueGrid.cc
         FactValueGrid.h
+        FleetParameterCompareModel.cc
+        FleetParameterCompareModel.h
+        FleetParameterController.cc
+        FleetParameterController.h
         FlightPathSegment.cc
         FlightPathSegment.h
         HorizontalFactValueGrid.cc

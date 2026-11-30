@@ -1,8 +1,10 @@
 #pragma once
 
 #include <QtCore/QObject>
+#include <QtCore/QSet>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+class FleetMessageModel;
 class LinkInterface;
 class Vehicle;
 class QmlObjectListModel;
@@ -13,6 +15,7 @@ class MultiVehicleManager : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+    Q_MOC_INCLUDE("FleetMessageModel.h")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("LinkInterface.h")
     Q_MOC_INCLUDE("Vehicle.h")
@@ -22,6 +25,7 @@ class MultiVehicleManager : public QObject
     Q_PROPERTY(QmlObjectListModel   *vehicles                       READ vehicles                                                           CONSTANT)
     Q_PROPERTY(QmlObjectListModel   *selectedVehicles               READ selectedVehicles                                                   CONSTANT)
     Q_PROPERTY(Vehicle              *offlineEditingVehicle          READ offlineEditingVehicle                                              CONSTANT)
+    Q_PROPERTY(FleetMessageModel* fleetMessages READ fleetMessages CONSTANT)
 
 public:
     explicit MultiVehicleManager(QObject *parent = nullptr);
@@ -33,10 +37,22 @@ public:
     Q_INVOKABLE Vehicle* getVehicleById(quint32 vehicleId) const;
     Q_INVOKABLE void selectVehicle(quint32 vehicleId);
     Q_INVOKABLE void deselectVehicle(quint32 vehicleId);
-    Q_INVOKABLE void    deselectAllVehicles();
-    QmlObjectListModel *vehicles() const { return _vehicles; }
-    QmlObjectListModel *selectedVehicles() const { return _selectedVehicles; }
-    Vehicle *offlineEditingVehicle() const { return _offlineEditingVehicle; }
+    Q_INVOKABLE void deselectAllVehicles();
+
+    QmlObjectListModel* vehicles() const { return _vehicles; }
+
+    QmlObjectListModel* selectedVehicles() const { return _selectedVehicles; }
+
+    Vehicle* offlineEditingVehicle() const { return _offlineEditingVehicle; }
+
+    FleetMessageModel* fleetMessages() const { return _fleetMessages; }
+
+    /// Speech of this vehicle id stays muted for the rest of the session, also after the vehicle reconnects
+    Q_INVOKABLE bool vehicleAudioMuted(quint32 vehicleId) const;
+    Q_INVOKABLE void setVehicleAudioMuted(quint32 vehicleId, bool muted);
+    /// Mutes or unmutes the vehicles connected now; vehicles that connect later start unmuted
+    Q_INVOKABLE void setAllVehiclesAudioMuted(bool muted);
+    void clearVehicleAudioMutes();
     Vehicle *activeVehicle() const { return _activeVehicle; }
     void setActiveVehicle(Vehicle *vehicle);
     bool activeVehicleAvailable() const { return _activeVehicleAvailable; }
@@ -48,6 +64,7 @@ signals:
     void activeVehicleAvailableChanged(bool activeVehicleAvailable);
     void parameterReadyVehicleAvailableChanged(bool parameterReadyVehicleAvailable);
     void activeVehicleChanged(Vehicle *activeVehicle);
+    void vehicleAudioMutedChanged(quint32 vehicleId, bool muted);
 
 private slots:
     void _deleteVehiclePhase1(Vehicle *vehicle); /// This slot is connected to the Vehicle::allLinksDestroyed signal such that the Vehicle is deleted and all other right things happen when the Vehicle goes away.
@@ -68,6 +85,8 @@ private:
     QTimer *_gcsHeartbeatTimer = nullptr;           ///< Timer to emit heartbeats
     QmlObjectListModel *_vehicles = nullptr;
     QmlObjectListModel *_selectedVehicles = nullptr;
+    FleetMessageModel* _fleetMessages = nullptr;
+    QSet<quint32> _audioMutedVehicleIds;
     Vehicle *_offlineEditingVehicle = nullptr;      ///< Disconnected vechicle used for offline editing
     bool _activeVehicleAvailable = false;           ///< true: An active vehicle is available
     bool _parameterReadyVehicleAvailable = false;   ///< true: An active vehicle with ready parameters is available

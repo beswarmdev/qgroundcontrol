@@ -50,6 +50,11 @@ void FleetCommandController::rebootAll()
     _start(Command::Reboot);
 }
 
+void FleetCommandController::forceArmVehicles(const QVariantList& /*vehicleIds*/)
+{
+    qCDebug(FleetCommandControllerLog) << "not implemented";
+}
+
 void FleetCommandController::cancel()
 {
     if (!_busy) {

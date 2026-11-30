@@ -10,6 +10,12 @@ target_sources(
         Autotune.h
         FleetCommandController.cc
         FleetCommandController.h
+        FleetMessageFilterModel.cc
+        FleetMessageFilterModel.h
+        FleetMessageModel.cc
+        FleetMessageModel.h
+        FleetRestartController.cc
+        FleetRestartController.h
         FTPController.cc
         FTPController.h
         FTPManager.cc

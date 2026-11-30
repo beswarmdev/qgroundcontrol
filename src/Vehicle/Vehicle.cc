@@ -1492,6 +1492,37 @@ void Vehicle::setArmed(bool armed, bool showError)
                    armed ? 1.0f : 0.0f);
 }
 
+bool Vehicle::audioMuted() const
+{
+    return MultiVehicleManager::instance()->vehicleAudioMuted(id());
+}
+
+void Vehicle::setAudioMuted(bool muted)
+{
+    MultiVehicleManager::instance()->setVehicleAudioMuted(id(), muted);
+}
+
+QString Vehicle::firmwareLabel() const
+{
+    return _firmwarePlugin->fleetFirmwareName(this);
+}
+
+bool Vehicle::fleetFirmwareSupported() const
+{
+    return _firmwarePlugin->fleetFirmwareSupported(this);
+}
+
+void Vehicle::runPrearmChecks()
+{
+    qCDebug(VehicleLog) << "not implemented";
+}
+
+void Vehicle::_addPrearmReason(const QString& /*text*/) {}
+
+void Vehicle::_expirePrearmReasons() {}
+
+void Vehicle::_clearPrearmReasons() {}
+
 void Vehicle::forceArm(void)
 {
     sendMavCommand(_defaultComponentId,

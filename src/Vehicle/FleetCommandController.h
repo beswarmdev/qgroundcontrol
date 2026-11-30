@@ -5,6 +5,7 @@
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
+#include <QtCore/QVariantList>
 #include <QtCore/QVariantMap>
 #include <QtQmlIntegration/QtQmlIntegration>
 
@@ -13,7 +14,7 @@ class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetCommandControllerLog)
 
-/// Sends RTL, Land, Takeoff or Reboot to every connected vehicle and tracks the result per vehicle.
+/// Sends RTL, Land, Takeoff, Reboot or Force Arm to the connected vehicles and tracks the result per vehicle.
 class FleetCommandController : public QObject
 {
     Q_OBJECT
@@ -33,7 +34,8 @@ public:
         RTL,
         Land,
         Takeoff,
-        Reboot
+        Reboot,
+        ForceArm
     };
     Q_ENUM(Command)
 
@@ -62,6 +64,8 @@ public:
     Q_INVOKABLE void landAll();
     Q_INVOKABLE void takeoffAll();
     Q_INVOKABLE void rebootAll();
+    /// Force arms the listed vehicles (ids as numbers); the others are left out of the command
+    Q_INVOKABLE void forceArmVehicles(const QVariantList& vehicleIds);
     Q_INVOKABLE void cancel();
 
     bool busy() const { return _busy; }
@@ -80,6 +84,7 @@ public:
     static constexpr int kTakeoffStepTimeoutMs = 5000;
     static constexpr int kTakeoffClimbTimeoutMs = 15000;
     static constexpr int kRebootTimeoutMs = 6000;
+    static constexpr int kForceArmTimeoutMs = 5000;
 
 signals:
     void busyChanged();

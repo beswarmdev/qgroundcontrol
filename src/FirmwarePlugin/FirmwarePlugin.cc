@@ -416,6 +416,11 @@ void FirmwarePlugin::_versionFileDownloadFinished(const QString& remoteFile, con
     }
 }
 
+QString FirmwarePlugin::fleetFirmwareName(const Vehicle* vehicle) const
+{
+    return vehicle ? vehicle->firmwareTypeString() : QString();
+}
+
 QString FirmwarePlugin::stableFirmwareSettingsKey(const Vehicle* vehicle)
 {
     return QStringLiteral("%1_%2").arg(QString::fromLatin1(QGCMAVLink::firmwareClassToCanonicalString(

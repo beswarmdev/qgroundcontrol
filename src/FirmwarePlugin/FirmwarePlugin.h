@@ -220,6 +220,12 @@ public:
     /// @return The minimum equivalent airspeed setpoint
     virtual double minimumEquivalentAirspeed(Vehicle* /*vehicle*/) const { return NAN; }
 
+    /// True when the BeSwarm fleet supports this vehicle's firmware and version
+    virtual bool fleetFirmwareSupported(const Vehicle* /*vehicle*/) const { return false; }
+
+    /// Firmware name the fleet shows for the vehicle, e.g. "ArduCopter"
+    virtual QString fleetFirmwareName(const Vehicle* vehicle) const;
+
     /// @return Return true if the GCS has enabled Grip_enable option
     virtual bool hasGripper(const Vehicle* /*vehicle*/) const { return false; }
 

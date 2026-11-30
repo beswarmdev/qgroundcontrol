@@ -1,10 +1,14 @@
 #pragma once
 
+#include <array>
+#include <atomic>
 #include <functional>
 #include <memory>
 
+#include <QtCore/QDateTime>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
+#include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QSharedPointer>
@@ -13,9 +17,6 @@
 #include <QtCore/QVariantList>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
-
-#include <array>
-#include <atomic>
 
 #include "QGCMAVLink.h"
 #include "VehicleFactGroup.h"
@@ -207,6 +208,11 @@ public:
     Q_PROPERTY(CheckList            checkListState              READ checkListState             WRITE setCheckListState             NOTIFY checkListStateChanged)
     Q_PROPERTY(bool                 readyToFlyAvailable         READ readyToFlyAvailable                                            NOTIFY readyToFlyAvailableChanged)  ///< true: readyToFly signalling is available on this vehicle
     Q_PROPERTY(bool                 readyToFly                  READ readyToFly                                                     NOTIFY readyToFlyChanged)
+    Q_PROPERTY(bool audioMuted READ audioMuted WRITE setAudioMuted NOTIFY audioMutedChanged)
+    Q_PROPERTY(QString firmwareLabel READ firmwareLabel NOTIFY firmwareLabelChanged)
+    Q_PROPERTY(bool fleetFirmwareSupported READ fleetFirmwareSupported NOTIFY firmwareLabelChanged)
+    Q_PROPERTY(QStringList prearmReasons READ prearmReasons NOTIFY prearmReasonsChanged)
+    Q_PROPERTY(QDateTime prearmReasonsTime READ prearmReasonsTime NOTIFY prearmReasonsChanged)
     Q_PROPERTY(QObject*             sysStatusSensorInfo         READ sysStatusSensorInfo                                            CONSTANT)
     Q_PROPERTY(bool                 allSensorsHealthy           READ allSensorsHealthy                                              NOTIFY allSensorsHealthyChanged)    //< true: all sensors in SYS_STATUS reported as healthy
     Q_PROPERTY(bool                 requiresGpsFix              READ requiresGpsFix                                                 NOTIFY requiresGpsFixChanged)
@@ -550,11 +556,38 @@ public:
     double          defaultHoverSpeed           () const { return _defaultHoverSpeed; }
     QString         firmwareTypeString          () const;
     QString         vehicleTypeString           () const;
-    bool            autoDisarm                  ();
-    bool            orbitActive                 () const { return _orbitActive; }
-    QGCMapCircle*   orbitMapCircle              () { return _orbitMapCircle.get(); }
-    bool            readyToFlyAvailable         () const{ return _readyToFlyAvailable; }
-    bool            readyToFly                  () const{ return _readyToFly; }
+    bool autoDisarm();
+
+    bool orbitActive() const { return _orbitActive; }
+
+    QGCMapCircle* orbitMapCircle() { return _orbitMapCircle.get(); }
+
+    bool readyToFlyAvailable() const { return _readyToFlyAvailable; }
+
+    bool readyToFly() const { return _readyToFly; }
+
+    /// Speech from this vehicle is muted for the session (MultiVehicleManager keeps it per vehicle id)
+    bool audioMuted() const;
+    void setAudioMuted(bool muted);
+    /// Firmware name and version, e.g. "ArduCopter 4.7.0"; only the name while the version is unknown
+    QString firmwareLabel() const;
+    /// True when the BeSwarm fleet supports this vehicle's firmware (ArduPilot 4.7 or newer)
+    bool fleetFirmwareSupported() const;
+
+    /// Pre-arm failures reported in the last 35 s, without the "PreArm:" prefix, in order of arrival
+    QStringList prearmReasons() const { return _prearmReasons; }
+
+    /// When the newest pre-arm failure arrived; invalid when there is none
+    QDateTime prearmReasonsTime() const { return _prearmReasonsTime; }
+
+    /// Forgets the reasons and asks the vehicle to run its pre-arm checks, which reports the failures again
+    Q_INVOKABLE void runPrearmChecks();
+#ifdef QGC_UNITTEST_BUILD
+    /// Lowercase texts that _say() handed to AudioOutput, oldest first
+    QStringList spokenTextsForTest() const { return _spokenTextsForTest; }
+
+    void setPrearmReasonTimeoutForTest(int msecs) { _prearmReasonTimeoutMs = msecs; }
+#endif
     bool            allSensorsHealthy           () const{ return _allSensorsHealthy; }
     QObject*        sysStatusSensorInfo         ();
     bool            requiresGpsFix              () const { return static_cast<bool>(_onboardControlSensorsPresent & MAV_SYS_STATUS_SENSOR_GPS); }
@@ -813,6 +846,11 @@ signals:
     void orbitActiveChanged             (bool orbitActive);
     void readyToFlyAvailableChanged     (bool readyToFlyAvailable);
     void readyToFlyChanged              (bool readyToFy);
+    void audioMutedChanged(bool audioMuted);
+    void firmwareLabelChanged();
+    /// Every message the vehicle message list stores, events included, HTML escaped like that list
+    void statusTextLogged(int componentId, int severity, const QString& htmlText);
+    void prearmReasonsChanged();
     void allSensorsHealthyChanged       (bool allSensorsHealthy);
     void requiresGpsFixChanged          ();
     void rebootRequiredChanged          ();
@@ -993,6 +1031,18 @@ private:
     CheckList       _checkListState                         = CheckListNotSetup;
     bool            _readyToFlyAvailable                    = false;
     bool            _readyToFly                             = false;
+    void _addPrearmReason(const QString& text);
+    void _expirePrearmReasons();
+    void _clearPrearmReasons();
+
+    QStringList _prearmReasons;
+    QHash<QString, qint64> _prearmReasonSeenMs;  ///< Reason → QDateTime::currentMSecsSinceEpoch() of its last arrival
+    QDateTime _prearmReasonsTime;
+    QTimer _prearmReasonsTimer;                  ///< 1 s, runs while there is a reason
+    int _prearmReasonTimeoutMs = _prearmErrorTimeoutMSecs;
+#ifdef QGC_UNITTEST_BUILD
+    QStringList _spokenTextsForTest;
+#endif
     bool            _allSensorsHealthy                      = true;
     bool            _rebootRequired                         = false;
     QString         _newStableFirmwareVersion;
