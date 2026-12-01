@@ -118,6 +118,8 @@ private:
         bool confirmed = false;
         TakeoffStep step = TakeoffStep::None;
         QTimer* stepTimer = nullptr;
+        QTimer* startTimer = nullptr;   ///< Staggered commands: starts this vehicle later
+        QTimer* resendTimer = nullptr;  ///< Staggered Land: resends counted from the start of this vehicle
         QMetaObject::Connection modeConnection;
         QList<QMetaObject::Connection> connections;
     };
@@ -127,6 +129,9 @@ private:
     void _begin(quint32 id);
     void _sendAttempt(quint32 id);
     void _attemptWindowElapsed();
+    void _attemptElapsedFor(quint32 id);
+    void _beginStaggered(quint32 id);
+    QSet<quint32> _targetIds() const;
     void _flightModeChanged(quint32 id, const QString& mode);
     void _takeoffProgress(quint32 id);
     void _enterTakeoffStep(quint32 id, TakeoffStep step);
@@ -148,4 +153,5 @@ private:
     QMap<quint32, VehicleEntry> _entries;
     QTimer* _attemptTimer = nullptr;
     int _maxAttempts = 0;
+    bool _staggered = false;
 };

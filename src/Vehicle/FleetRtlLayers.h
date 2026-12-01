@@ -1,11 +1,15 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
+#include <QtCore/QMap>
 #include <QtCore/QObject>
+#include <QtCore/QStringList>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 class QJSEngine;
 class QQmlEngine;
+class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetRtlLayersLog)
 
@@ -24,12 +28,17 @@ public:
 
     bool enabled() const { return _enabled; }
 
-    bool busy() const { return _busy; }
+    bool busy() const { return _pending > 0; }
 
     Q_INVOKABLE void enable(double baseM, double stepM);
     Q_INVOKABLE void disable();
     /// Layer altitude of the vehicle in metres; NaN when it has none
     Q_INVOKABLE double layerFor(int sysId) const;
+
+#ifdef QGC_UNITTEST_BUILD
+    /// Forgets the layers without touching any vehicle
+    void resetForTest();
+#endif
 
     static constexpr int kWriteTimeoutMs = 5000;
 
@@ -42,6 +51,26 @@ signals:
 private:
     explicit FleetRtlLayers(QObject* parent = nullptr);
 
+    struct Job
+    {
+        int sysId = 0;
+        double meters = 0;
+        bool restore = false;  ///< Puts the stored altitude back instead of setting a layer
+    };
+
+    void _vehicleAdded(Vehicle* vehicle);
+    void _vehicleReady(Vehicle* vehicle);
+    void _run(const QList<Job>& jobs);
+    void _write(const Job& job);
+    void _jobFinished(const Job& job, bool succeeded, const QString& reason);
+    void _setEnabled(bool enabled);
+
     bool _enabled = false;
-    bool _busy = false;
+    int _pending = 0;
+    int _succeeded = 0;
+    int _failed = 0;
+    QStringList _failures;
+    double _baseM = 20;
+    double _stepM = 5;
+    QMap<int, int> _indexes;  ///< Layer index of each vehicle id, this session
 };

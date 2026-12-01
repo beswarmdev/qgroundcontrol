@@ -1,6 +1,7 @@
 #include "FleetCommandControllerTest.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
 #include <QtTest/QSignalSpy>
 
@@ -904,6 +905,104 @@ void FleetCommandControllerTest::_testLandReachesVehicleBeingForceArmed()
     QTRY_COMPARE_WITH_TIMEOUT(_state(controller, vehicle), int(FleetCommandController::VehicleState::Succeeded),
                               4 * _intervalMs() + TestTimeout::longMs());
     QCOMPARE(vehicle->flightMode(), vehicle->landFlightMode());
+}
+
+void FleetCommandControllerTest::_testTargetLimitsTheCommand()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    _ignorePressureSensorNoise();
+    Vehicle* const a = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), true);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), true);
+    QVERIFY(b);
+    Vehicle* const c = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), true);
+    QVERIFY(c);
+    const QString modeOfB = b->flightMode();
+
+    FleetCommandController controller;
+    controller.setTargetVehicleIds({QVariant::fromValue(a->id()), QVariant::fromValue(c->id())});
+    controller.rtlAll();
+
+    const QVariantMap status = controller.vehicleStatus();
+    QVERIFY(status.contains(QString::number(a->id())));
+    QVERIFY(status.contains(QString::number(c->id())));
+    QVERIFY(!status.contains(QString::number(b->id())));
+
+    QTRY_COMPARE_WITH_TIMEOUT(a->flightMode(), a->rtlFlightMode(), TestTimeout::longMs());
+    QTRY_COMPARE_WITH_TIMEOUT(c->flightMode(), c->rtlFlightMode(), TestTimeout::longMs());
+    QCOMPARE(b->flightMode(), modeOfB);
+}
+
+void FleetCommandControllerTest::_testStaggeredTakeoff()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    _ignorePressureSensorNoise();
+    Vehicle* const a = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(b);
+    Vehicle* const first = (a->id() < b->id()) ? a : b;
+    Vehicle* const second = (first == a) ? b : a;
+
+    QElapsedTimer clock;
+    qint64 firstArmedAt = -1;
+    qint64 secondArmedAt = -1;
+    (void) connect(first, &Vehicle::armedChanged, this, [&](bool armed) {
+        if (armed && (firstArmedAt < 0)) {
+            firstArmedAt = clock.elapsed();
+        }
+    });
+    (void) connect(second, &Vehicle::armedChanged, this, [&](bool armed) {
+        if (armed && (secondArmedAt < 0)) {
+            secondArmedAt = clock.elapsed();
+        }
+    });
+
+    FleetCommandController controller;
+    controller.setStaggerIntervalMs(3000);
+    clock.start();
+    controller.takeoffAll();
+
+    QCOMPARE(_state(controller, first), int(FleetCommandController::VehicleState::Pending));
+    QVERIFY(_attempt(controller, first) >= 1);
+    QCOMPARE(_state(controller, second), int(FleetCommandController::VehicleState::Pending));
+    QCOMPARE(_attempt(controller, second), 0);
+
+    const int timeoutMs =
+        2 * FleetCommandController::kTakeoffStepTimeoutMs + FleetCommandController::kTakeoffClimbTimeoutMs + 3000;
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, first), int(FleetCommandController::VehicleState::Succeeded),
+                              2 * timeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, second), int(FleetCommandController::VehicleState::Succeeded),
+                              2 * timeoutMs);
+    QVERIFY(_attempt(controller, second) >= 1);
+    QVERIFY((firstArmedAt >= 0) && (secondArmedAt >= 0));
+    QVERIFY2((secondArmedAt - firstArmedAt) >= 2500, qPrintable(QString::number(secondArmedAt - firstArmedAt)));
+}
+
+void FleetCommandControllerTest::_testRtlIsNeverStaggered()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    _ignorePressureSensorNoise();
+    Vehicle* const a = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), true);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), true);
+    QVERIFY(b);
+
+    FleetCommandController controller;
+    controller.setStaggerIntervalMs(3000);
+    controller.rtlAll();
+
+    QVERIFY(_attempt(controller, a) >= 1);
+    QVERIFY(_attempt(controller, b) >= 1);
 }
 
 UT_REGISTER_TEST(FleetCommandControllerTest, TestLabel::Integration, TestLabel::Vehicle)

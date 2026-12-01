@@ -46,6 +46,9 @@ private slots:
     void _testForceArmWithoutChosenVehicleDoesNothing();
     void _testForceArmFailsWhenNotArmed();
     void _testLandReachesVehicleBeingForceArmed();
+    void _testTargetLimitsTheCommand();
+    void _testStaggeredTakeoff();
+    void _testRtlIsNeverStaggered();
 
 private:
     MockLink* _startLink(MAV_AUTOPILOT autopilot);

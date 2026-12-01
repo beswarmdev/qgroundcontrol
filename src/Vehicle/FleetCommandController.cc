@@ -131,11 +131,13 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
         _attemptTimer->setInterval(intervalSec * 1000);
     }
 
+    const QSet<quint32> targets = _targetIds();
     const QmlObjectListModel* const vehicles = MultiVehicleManager::instance()->vehicles();
     for (int i = 0; vehicles && (i < vehicles->count()); i++) {
         Vehicle* const vehicle = vehicles->value<Vehicle*>(i);
         const bool leftOut = (command == Command::ForceArm) && vehicle && !chosenIds.contains(vehicle->id());
-        if (vehicle && !leftOut) {
+        const bool notTargeted = vehicle && !targets.isEmpty() && !targets.contains(vehicle->id());
+        if (vehicle && !leftOut && !notTargeted) {
             _entries.insert(vehicle->id(), _classify(command, vehicle, arming.contains(vehicle->id())));
         }
     }
@@ -143,12 +145,27 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
     const bool commandChanged = (_activeCommand != command);
     _activeCommand = command;
 
+    // Only Takeoff and Land go one vehicle after the other; the first one starts at once
+    _staggered = (_staggerIntervalMs > 0) && ((command == Command::Takeoff) || (command == Command::Land));
+
+    int position = 0;
     const QList<quint32> ids = _entries.keys();
     for (const quint32 id : ids) {
-        const auto it = _entries.constFind(id);
-        if ((it != _entries.constEnd()) && (it->state == VehicleState::Pending)) {
+        const auto it = _entries.find(id);
+        if ((it == _entries.end()) || (it->state != VehicleState::Pending)) {
+            continue;
+        }
+
+        if (_staggered && (position > 0)) {
+            it->attempt = 0;
+            it->startTimer = new QTimer(this);
+            it->startTimer->setSingleShot(true);
+            (void) connect(it->startTimer, &QTimer::timeout, this, [this, id]() { _beginStaggered(id); });
+            it->startTimer->start(position * _staggerIntervalMs);
+        } else {
             _begin(id);
         }
+        position++;
     }
 
     _publish();
@@ -158,7 +175,7 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
     _updateBusy();
 
     if (_busy) {
-        if (resends) {
+        if (resends && !_staggered) {
             _attemptTimer->start();
         }
     } else {
@@ -261,35 +278,75 @@ void FleetCommandController::_sendAttempt(quint32 id)
     if (vehicle) {
         vehicle->setFlightMode(it->targetMode);
     }
+
+    if (_staggered) {
+        if (!it->resendTimer) {
+            it->resendTimer = new QTimer(this);
+            it->resendTimer->setSingleShot(true);
+            (void) connect(it->resendTimer, &QTimer::timeout, this, [this, id]() {
+                _attemptElapsedFor(id);
+                _settle();
+            });
+        }
+        it->resendTimer->start(_attemptTimer->interval());
+    }
+}
+
+void FleetCommandController::_beginStaggered(quint32 id)
+{
+    const auto it = _entries.find(id);
+    if ((it == _entries.end()) || (it->state != VehicleState::Pending)) {
+        return;
+    }
+
+    if (_activeCommand == Command::Takeoff) {
+        it->attempt = 1;
+    }
+    _begin(id);
+    _publish();
+}
+
+QSet<quint32> FleetCommandController::_targetIds() const
+{
+    QSet<quint32> targets;
+    for (const QVariant& vehicleId : _targetVehicleIds) {
+        targets.insert(vehicleId.toUInt());
+    }
+    return targets;
 }
 
 void FleetCommandController::_attemptWindowElapsed()
 {
     const QList<quint32> ids = _entries.keys();
     for (const quint32 id : ids) {
-        const auto it = _entries.find(id);
-        if ((it == _entries.end()) || (it->state != VehicleState::Pending)) {
-            continue;
-        }
-
-        if (!it->vehicle) {
-            _entries.erase(it);
-            continue;
-        }
-
-        it->confirmed = (it->vehicle->flightMode() == it->targetMode);
-        if (it->attempt < _maxAttempts) {
-            _sendAttempt(id);
-        } else if (it->confirmed) {
-            _resolve(id, VehicleState::Succeeded);
-        } else {
-            qCWarning(FleetCommandControllerLog)
-                << "vehicle:" << id << "command:" << _activeCommand << "failed after" << it->attempt << "attempts";
-            _resolve(id, VehicleState::Failed);
-        }
+        _attemptElapsedFor(id);
     }
 
     _settle();
+}
+
+void FleetCommandController::_attemptElapsedFor(quint32 id)
+{
+    const auto it = _entries.find(id);
+    if ((it == _entries.end()) || (it->state != VehicleState::Pending)) {
+        return;
+    }
+
+    if (!it->vehicle) {
+        _entries.erase(it);
+        return;
+    }
+
+    it->confirmed = (it->vehicle->flightMode() == it->targetMode);
+    if (it->attempt < _maxAttempts) {
+        _sendAttempt(id);
+    } else if (it->confirmed) {
+        _resolve(id, VehicleState::Succeeded);
+    } else {
+        qCWarning(FleetCommandControllerLog)
+            << "vehicle:" << id << "command:" << _activeCommand << "failed after" << it->attempt << "attempts";
+        _resolve(id, VehicleState::Failed);
+    }
 }
 
 void FleetCommandController::_flightModeChanged(quint32 id, const QString& mode)
@@ -453,10 +510,12 @@ void FleetCommandController::_disconnectEntry(VehicleEntry& entry)
     }
     entry.connections.clear();
 
-    if (entry.stepTimer) {
-        entry.stepTimer->stop();
-        entry.stepTimer->deleteLater();
-        entry.stepTimer = nullptr;
+    for (QTimer** timer : {&entry.stepTimer, &entry.startTimer, &entry.resendTimer}) {
+        if (*timer) {
+            (*timer)->stop();
+            (*timer)->deleteLater();
+            *timer = nullptr;
+        }
     }
 }
 
@@ -472,7 +531,8 @@ void FleetCommandController::_settle()
         if (wasBusy) {
             emit finished(_activeCommand);
         }
-    } else if (((_activeCommand == Command::RTL) || (_activeCommand == Command::Land)) && !_attemptTimer->isActive()) {
+    } else if (((_activeCommand == Command::RTL) || (_activeCommand == Command::Land)) && !_staggered &&
+               !_attemptTimer->isActive()) {
         _attemptTimer->start();
     }
 }

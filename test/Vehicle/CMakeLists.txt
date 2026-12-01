@@ -34,6 +34,8 @@ target_sources(
         FleetParameterProfilesTest.h
         FleetRestartControllerTest.cc
         FleetRestartControllerTest.h
+        FleetRtlLayersTest.cc
+        FleetRtlLayersTest.h
         FleetTestBase.cc
         FleetTestBase.h
         FTPManagerTest.cc
@@ -121,6 +123,7 @@ add_qgc_test(FleetParameterCompareModelTest LABELS Integration Vehicle TIMEOUT 2
 add_qgc_test(FleetParameterControllerTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetParameterProfilesTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetRestartControllerTest LABELS Integration Vehicle TIMEOUT 240)
+add_qgc_test(FleetRtlLayersTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FTPControllerTest LABELS Integration Vehicle RESOURCE_LOCK TempFiles)
 add_qgc_test(FTPManagerTest LABELS Integration Vehicle)
 if(NOT QGC_NO_SERIAL_LINK)

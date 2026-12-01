@@ -4,6 +4,7 @@
 #include "FirmwareUpgradeSettings.h"
 #include "FleetDuplicateIdDetector.h"
 #include "FleetMessageModel.h"
+#include "FleetRtlLayers.h"
 #include "LinkInterface.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
@@ -103,6 +104,9 @@ void MultiVehicleManager::init()
     _gcsHeartbeatTimer->setSingleShot(false);
     (void) connect(_gcsHeartbeatTimer, &QTimer::timeout, this, &MultiVehicleManager::_sendGCSHeartbeat);
     _gcsHeartbeatTimer->start();
+
+    // Alive before the first vehicle connects, so the RTL altitude layers follow every vehicle that comes
+    (void) FleetRtlLayers::instance();
 
     _initialized = true;
 }
