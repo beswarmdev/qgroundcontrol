@@ -110,7 +110,6 @@ FleetGoNoGoModel::FleetGoNoGoModel(QObject* parent)
 
     _timer->setInterval(kRefreshIntervalMs);
     (void) connect(_timer, &QTimer::timeout, this, &FleetGoNoGoModel::refresh);
-    _timer->start();
 
     _rebuild();
 }
@@ -162,6 +161,22 @@ QStringList FleetGoNoGoModel::checkKeys() const
         QStringLiteral("gps"),  QStringLiteral("battery"), QStringLiteral("sensors"),  QStringLiteral("arming"),
         QStringLiteral("home"), QStringLiteral("params"),  QStringLiteral("fence"),    QStringLiteral("rally"),
     };
+}
+
+void FleetGoNoGoModel::setActive(bool active)
+{
+    if (_active == active) {
+        return;
+    }
+
+    _active = active;
+    if (_active) {
+        refresh();
+        _timer->start();
+    } else {
+        _timer->stop();
+    }
+    emit activeChanged();
 }
 
 void FleetGoNoGoModel::_rebuild()

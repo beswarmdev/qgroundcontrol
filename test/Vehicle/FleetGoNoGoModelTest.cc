@@ -2,6 +2,7 @@
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QVariantMap>
+#include <QtTest/QSignalSpy>
 
 #include "BeSwarmFleetSettings.h"
 #include "FleetGoNoGoModel.h"
@@ -80,6 +81,7 @@ void FleetGoNoGoModelTest::_testOneRowPerVehicle()
     QVERIFY(b);
 
     FleetGoNoGoModel model;
+    model.setActive(true);
     model.refresh();
 
     QCOMPARE(model.rowCount(), 2);
@@ -101,6 +103,7 @@ void FleetGoNoGoModelTest::_testNotReadyIsNoGo()
     Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
     QVERIFY(a);
     FleetGoNoGoModel model;
+    model.setActive(true);
 
     _link(a)->setPrearmCheck(true, false);
     _link(a)->sendStatusTextMessage(MAV_SEVERITY_CRITICAL, QStringLiteral("PreArm: Compass not calibrated"));
@@ -124,6 +127,7 @@ void FleetGoNoGoModelTest::_testCommLostIsNoGoWithUnknowns()
     Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
     QVERIFY(a);
     FleetGoNoGoModel model;
+    model.setActive(true);
 
     _setCommLost(a, true);
 
@@ -143,6 +147,7 @@ void FleetGoNoGoModelTest::_testArmedIsInFlight()
     Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, true);
     QVERIFY(a);
     FleetGoNoGoModel model;
+    model.setActive(true);
     model.refresh();
 
     QCOMPARE(resultOf(model, a), Result::InFlight);
@@ -159,6 +164,7 @@ void FleetGoNoGoModelTest::_testThresholdsComeFromSettings()
     Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
     QVERIFY(a);
     FleetGoNoGoModel model;
+    model.setActive(true);
 
     BeSwarmFleetSettings::instance()->setMinSatellites(99);
     QTRY_VERIFY_WITH_TIMEOUT((stateOf(model, a, QStringLiteral("gps")) == CheckState::Warn) ||
@@ -175,6 +181,7 @@ void FleetGoNoGoModelTest::_testSbcAndFirmware()
     Vehicle* const a = _connectVehicleWithSbc();
     QVERIFY(a);
     FleetGoNoGoModel model;
+    model.setActive(true);
 
     QTRY_COMPARE_WITH_TIMEOUT(stateOf(model, a, QStringLiteral("sbc")), CheckState::Ok, TestTimeout::longMs());
     _link(a)->setSbcSystemStatus(MAV_STATE_CRITICAL);
@@ -195,6 +202,7 @@ void FleetGoNoGoModelTest::_testDuplicateIdIsNoGo()
                                        MockConfiguration::OptionNone, 0, 0x1111);
     QVERIFY(a);
     FleetGoNoGoModel model;
+    model.setActive(true);
 
     expectAppMessage(QRegularExpression(QStringLiteral("Two vehicles are using MAV_SYSID %1\\.").arg(a->id())));
     QVERIFY(_connectExtraLink(a->id(), 0x2222));
@@ -203,6 +211,30 @@ void FleetGoNoGoModelTest::_testDuplicateIdIsNoGo()
     QCOMPARE(cell(model, a, QStringLiteral("id")).value(QStringLiteral("text")).toString(),
              QStringLiteral("duplicate"));
     verifyExpectedLogMessage();
+}
+
+void FleetGoNoGoModelTest::_testRefreshesOnlyWhileActive()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    QVERIFY(_connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA));
+
+    FleetGoNoGoModel model;
+    QVERIFY(!model.active());
+    QSignalSpy results(&model, &FleetGoNoGoModel::resultsChanged);
+
+    // The window is hidden: nothing is evaluated, however long it stays hidden
+    QVERIFY(!results.wait(2 * FleetGoNoGoModel::kRefreshIntervalMs + 500));
+
+    model.setActive(true);
+    QCOMPARE(results.count(), 1);
+    QVERIFY(results.wait(2 * FleetGoNoGoModel::kRefreshIntervalMs));
+
+    model.setActive(false);
+    results.clear();
+    QVERIFY(!results.wait(2 * FleetGoNoGoModel::kRefreshIntervalMs + 500));
 }
 
 UT_REGISTER_TEST(FleetGoNoGoModelTest, TestLabel::Integration, TestLabel::Vehicle)

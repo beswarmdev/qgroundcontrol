@@ -8,6 +8,7 @@
 
 #include "Fact.h"
 #include "FleetParameterCompareModel.h"
+#include "FleetParameterController.h"
 #include "FleetParameterProfiles.h"
 #include "ParameterManager.h"
 #include "QmlObjectListModel.h"
@@ -273,9 +274,96 @@ void FleetParameterProfilesTest::_testCompareWithProfile()
     QCOMPARE(columns.at(bColumn).toMap().value(QStringLiteral("differences")).toInt(), 1);
     QCOMPARE(columns.at(aColumn).toMap().value(QStringLiteral("differences")).toInt(), 0);
 
+    // Against a profile every vehicle is a column, the one on screen too
+    QCOMPARE(model.fact(wpSpdRow, static_cast<int>(a->id())), _parameter(a, QStringLiteral("WP_SPD")));
+    QCOMPARE(model.fact(wpSpdRow, static_cast<int>(b->id())), _parameter(b, QStringLiteral("WP_SPD")));
+
     const QVariantList cells = model.data(model.index(wpSpdRow, 0), FleetParameterCompareModel::CellsRole).toList();
     QCOMPARE(cells.at(bColumn).toMap().value(QStringLiteral("state")).toInt(), static_cast<int>(CellState::Different));
     QCOMPARE(cells.at(aColumn).toMap().value(QStringLiteral("state")).toInt(), static_cast<int>(CellState::Same));
+}
+
+void FleetParameterProfilesTest::_testImportedOldNamesAreNotApplied()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(a);
+
+    // A file from an ArduCopter 4.6: the speeds and RTL_ALT are in centimeters there, and a .params file says nothing
+    // about units
+    const QString oldFile = _directory.filePath(QStringLiteral("old.param"));
+    {
+        QFile file(oldFile);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+        QTextStream stream(&file);
+        stream << "RTL_ALT,1500\nWPNAV_SPEED,1500\nWP_ACC,3\n";
+    }
+    FleetParameterProfiles* const profiles = FleetParameterProfiles::instance();
+    QCOMPARE(profiles->importParamsFile(QStringLiteral("Old"), oldFile), QString());
+
+    const QList<FleetParameterProfiles::Entry> entries = profiles->entries(QStringLiteral("Old"), 1);
+    QCOMPARE(entries.size(), 3);
+    for (const FleetParameterProfiles::Entry& entry : entries) {
+        const QString vehicleName = FleetParameterController::resolveParameterName(a, 1, entry.name);
+        const FleetParameterProfiles::Resolution resolution = FleetParameterProfiles::resolveEntry(a, entry);
+        if (entry.name == QStringLiteral("RTL_ALT")) {
+            // RTL_ALT_M is excluded, and the old name must not get around that
+            QCOMPARE(vehicleName, QStringLiteral("RTL_ALT_M"));
+            QCOMPARE(resolution.status, FleetParameterProfiles::Resolution::Status::NotApplicable);
+            QCOMPARE(resolution.reason, QStringLiteral("Excluded from profiles"));
+        } else if (entry.name == QStringLiteral("WPNAV_SPEED")) {
+            QCOMPARE(vehicleName, QStringLiteral("WP_SPD"));
+            QCOMPARE(resolution.status, FleetParameterProfiles::Resolution::Status::NotApplicable);
+            QCOMPARE(resolution.reason, QStringLiteral("Renamed parameter with unknown units"));
+        } else {
+            QCOMPARE(vehicleName, entry.name);
+            QVERIFY(resolution.status != FleetParameterProfiles::Resolution::Status::NotApplicable);
+        }
+    }
+
+    FleetProfileApplyController controller;
+    controller.prepare(QStringLiteral("Old"));
+    FleetProfileApplyVehicle* const apply = applyVehicleAt(controller, 0);
+    QVERIFY(apply);
+    for (const QVariant& change : apply->changes()) {
+        const QString name = change.toMap().value(QStringLiteral("name")).toString();
+        QVERIFY2((name != QStringLiteral("RTL_ALT_M")) && (name != QStringLiteral("WP_SPD")), qPrintable(name));
+    }
+    QCOMPARE(apply->notApplicable().size(), 2);
+}
+
+void FleetParameterProfilesTest::_testProfileIsReadOnce()
+{
+    FleetParameterProfiles* const profiles = FleetParameterProfiles::instance();
+    const QString file = _directory.filePath(QStringLiteral("p.params"));
+    {
+        QFile out(file);
+        QVERIFY(out.open(QIODevice::WriteOnly | QIODevice::Text));
+        QTextStream stream(&out);
+        stream << "WP_SPD,7\n";
+    }
+    QCOMPARE(profiles->importParamsFile(QStringLiteral("P"), file), QString());
+    QCOMPARE(entryValue(profiles->entries(QStringLiteral("P"), 1), QStringLiteral("WP_SPD")).toDouble(), 7.0);
+
+    // The analysed profile stays in memory: what changes on disk behind the program's back is not read again
+    const QString path = _directory.filePath(QStringLiteral("P.json"));
+    QFile json(path);
+    QVERIFY(json.open(QIODevice::ReadOnly));
+    const QByteArray content = json.readAll();
+    json.close();
+    QVERIFY(json.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    json.write(QByteArray(content).replace("7", "9"));
+    json.close();
+    QCOMPARE(entryValue(profiles->entries(QStringLiteral("P"), 1), QStringLiteral("WP_SPD")).toDouble(), 7.0);
+
+    // Renaming (and creating, importing and removing) makes the profiles load again
+    QCOMPARE(profiles->rename(QStringLiteral("P"), QStringLiteral("Q")), QString());
+    QCOMPARE(entryValue(profiles->entries(QStringLiteral("Q"), 1), QStringLiteral("WP_SPD")).toDouble(), 9.0);
+    profiles->remove(QStringLiteral("Q"));
+    QVERIFY(profiles->entries(QStringLiteral("Q"), 1).isEmpty());
 }
 
 UT_REGISTER_TEST(FleetParameterProfilesTest, TestLabel::Integration, TestLabel::Vehicle)

@@ -126,6 +126,7 @@ void FleetParameterProfiles::_reload()
     }
     names.sort(Qt::CaseInsensitive);
 
+    _cache.clear();
     if (names != _profiles) {
         _profiles = names;
         emit profilesChanged();
@@ -369,69 +370,74 @@ void FleetParameterProfiles::remove(const QString& name)
 
 QVariantMap FleetParameterProfiles::info(const QString& name) const
 {
+    return _parsed(name).info;
+}
+
+const FleetParameterProfiles::Parsed& FleetParameterProfiles::_parsed(const QString& name) const
+{
+    const auto cached = _cache.constFind(name);
+    if (cached != _cache.constEnd()) {
+        return *cached;
+    }
+
+    Parsed parsed;
     QJsonObject profile;
-    if (!_read(name, &profile)) {
-        return {};
-    }
-
-    int autopilotCount = 0;
-    int sbcCount = 0;
-    const QJsonArray parameters = profile.value(QStringLiteral("parameters")).toArray();
-    for (const QJsonValue& value : parameters) {
-        if (value.toObject().value(QStringLiteral("componentId")).toInt(1) == kProfileSbcComponentId) {
-            sbcCount++;
-        } else {
-            autopilotCount++;
+    if (_read(name, &profile)) {
+        parsed.valid = true;
+        int autopilotCount = 0;
+        int sbcCount = 0;
+        const QJsonArray parameters = profile.value(QStringLiteral("parameters")).toArray();
+        for (const QJsonValue& value : parameters) {
+            const QJsonObject parameter = value.toObject();
+            Entry entry;
+            entry.componentId = parameter.value(QStringLiteral("componentId")).toInt(1);
+            entry.name = parameter.value(QStringLiteral("name")).toString();
+            entry.rawValue = parameter.value(QStringLiteral("rawValue")).toVariant();
+            entry.mavType = parameter.value(QStringLiteral("mavType")).toInt();
+            entry.rawUnits = parameter.value(QStringLiteral("rawUnits")).toString();
+            parsed.entriesByComponent[entry.componentId].append(entry);
+            if (entry.componentId == kProfileSbcComponentId) {
+                sbcCount++;
+            } else {
+                autopilotCount++;
+            }
         }
+
+        parsed.info = {
+            {QStringLiteral("firmware"), profile.value(QStringLiteral("firmware")).toString()},
+            {QStringLiteral("vehicleClass"), profile.value(QStringLiteral("vehicleClass")).toString()},
+            {QStringLiteral("created"), profile.value(QStringLiteral("created")).toString()},
+            {QStringLiteral("source"), profile.value(QStringLiteral("source")).toString()},
+            {QStringLiteral("autopilotCount"), autopilotCount},
+            {QStringLiteral("sbcCount"), sbcCount},
+        };
     }
 
-    return {
-        {QStringLiteral("firmware"), profile.value(QStringLiteral("firmware")).toString()},
-        {QStringLiteral("vehicleClass"), profile.value(QStringLiteral("vehicleClass")).toString()},
-        {QStringLiteral("created"), profile.value(QStringLiteral("created")).toString()},
-        {QStringLiteral("source"), profile.value(QStringLiteral("source")).toString()},
-        {QStringLiteral("autopilotCount"), autopilotCount},
-        {QStringLiteral("sbcCount"), sbcCount},
-    };
+    return *_cache.insert(name, parsed);
 }
 
 bool FleetParameterProfiles::isExcluded(const QString& parameterName) const
 {
+    // The patterns are compiled again only when the list in the settings has changed
     const QStringList patterns = BeSwarmFleetSettings::instance()->profileExclusions();
-    for (const QString& pattern : patterns) {
-        const QRegularExpression expression(
-            QRegularExpression::anchoredPattern(QRegularExpression::wildcardToRegularExpression(pattern)),
-            QRegularExpression::CaseInsensitiveOption);
-        if (expression.match(parameterName).hasMatch()) {
-            return true;
+    if (patterns != _exclusionPatterns) {
+        _exclusionPatterns = patterns;
+        _exclusionExpressions.clear();
+        for (const QString& pattern : std::as_const(_exclusionPatterns)) {
+            _exclusionExpressions.append(QRegularExpression(
+                QRegularExpression::anchoredPattern(QRegularExpression::wildcardToRegularExpression(pattern)),
+                QRegularExpression::CaseInsensitiveOption));
         }
     }
-    return false;
+
+    return std::any_of(
+        _exclusionExpressions.cbegin(), _exclusionExpressions.cend(),
+        [&parameterName](const QRegularExpression& expression) { return expression.match(parameterName).hasMatch(); });
 }
 
 QList<FleetParameterProfiles::Entry> FleetParameterProfiles::entries(const QString& name, int componentId) const
 {
-    QJsonObject profile;
-    if (!_read(name, &profile)) {
-        return {};
-    }
-
-    QList<Entry> entries;
-    const QJsonArray parameters = profile.value(QStringLiteral("parameters")).toArray();
-    for (const QJsonValue& value : parameters) {
-        const QJsonObject parameter = value.toObject();
-        Entry entry;
-        entry.componentId = parameter.value(QStringLiteral("componentId")).toInt(1);
-        if (entry.componentId != componentId) {
-            continue;
-        }
-        entry.name = parameter.value(QStringLiteral("name")).toString();
-        entry.rawValue = parameter.value(QStringLiteral("rawValue")).toVariant();
-        entry.mavType = parameter.value(QStringLiteral("mavType")).toInt();
-        entry.rawUnits = parameter.value(QStringLiteral("rawUnits")).toString();
-        entries.append(entry);
-    }
-    return entries;
+    return _parsed(name).entriesByComponent.value(componentId);
 }
 
 bool FleetParameterProfiles::profileFitsVehicle(const QString& name, Vehicle* vehicle) const
@@ -445,7 +451,7 @@ QString FleetParameterProfiles::vehicleBlockedReason(const QString& name, Vehicl
         return tr("Vehicle disconnected");
     }
 
-    const QString profileClass = info(name).value(QStringLiteral("vehicleClass")).toString();
+    const QString profileClass = _parsed(name).info.value(QStringLiteral("vehicleClass")).toString();
     if (!profileClass.isEmpty() && (profileClass != profileVehicleClassName(vehicle))) {
         return tr("Different vehicle type");
     }
@@ -491,12 +497,24 @@ FleetParameterProfiles::Resolution FleetParameterProfiles::resolveEntry(Vehicle*
     resolution.parameterName = resolvedName;
     resolution.readOnly = fact->readOnly();
 
+    // The exclusions name what the vehicle has, so a profile written for an older firmware cannot reach them
+    // through the name the parameter had back then
+    if (instance()->isExcluded(resolvedName)) {
+        resolution.reason = tr("Excluded from profiles");
+        return resolution;
+    }
+
     if (!entry.rawUnits.isEmpty()) {
         const QString unitsReason = FleetParameterController::unitsMismatchReason(entry.rawUnits, fact->rawUnits());
         if (!unitsReason.isEmpty()) {
             resolution.reason = unitsReason;
             return resolution;
         }
+    } else if (resolvedName != entry.name) {
+        // A renamed parameter may also have changed its unit (RTL_ALT in cm became RTL_ALT_M in m), and a
+        // .params file does not say which one the value is in
+        resolution.reason = tr("Renamed parameter with unknown units");
+        return resolution;
     }
 
     QString error;
@@ -574,6 +592,7 @@ void FleetProfileApplyController::_updateSelection()
 void FleetProfileApplyController::prepare(const QString& profileName)
 {
     if (_busy) {
+        qCDebug(FleetProfilesLog) << "prepare ignored: the previous values are still being written";
         return;
     }
 
@@ -642,6 +661,7 @@ void FleetProfileApplyController::prepare(const QString& profileName)
 void FleetProfileApplyController::apply()
 {
     if (_busy) {
+        qCDebug(FleetProfilesLog) << "apply ignored: the previous values are still being written";
         return;
     }
 

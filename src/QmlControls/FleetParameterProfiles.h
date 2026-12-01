@@ -1,8 +1,10 @@
 #pragma once
 
+#include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QObject>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QVariant>
@@ -94,7 +96,16 @@ signals:
 private:
     explicit FleetParameterProfiles(QObject* parent = nullptr);
 
+    /// A profile file read and analysed once; kept until a profile is created, imported, renamed or removed
+    struct Parsed
+    {
+        bool valid = false;
+        QVariantMap info;
+        QHash<int, QList<Entry>> entriesByComponent;
+    };
+
     void _reload();
+    const Parsed& _parsed(const QString& name) const;
     QString _filePath(const QString& name) const;
     QString _validateNewName(const QString& name) const;
     bool _read(const QString& name, QJsonObject* profile) const;
@@ -102,6 +113,9 @@ private:
 
     QStringList _profiles;
     QString _directoryOverride;
+    mutable QHash<QString, Parsed> _cache;
+    mutable QStringList _exclusionPatterns;  ///< The patterns _exclusionExpressions were compiled from
+    mutable QList<QRegularExpression> _exclusionExpressions;
 };
 
 /// One vehicle in "Apply profile"

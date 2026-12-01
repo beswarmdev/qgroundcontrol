@@ -50,6 +50,7 @@ Item {
 
     FleetParameterCompareModel {
         id: compareModel
+        active: root.visible
         sourceVehicle: root.sourceVehicle
         searchText: root.searchText
         onlyDifferences: onlyDifferencesCheck.checked
@@ -291,6 +292,7 @@ Item {
 
                         QGCMouseArea {
                             anchors.fill: parent
+                            enabled: !root._profileMode
                             onClicked: root.editor._openEditorFor(root.sourceVehicle, compareModel.fact(rowDelegate.index, root._sourceId))
                         }
                     }
@@ -358,6 +360,7 @@ Item {
                         objectName: "parameterEditor_setOnAll_" + rowDelegate.name
                         Layout.preferredWidth: root._buttonWidth
                         Layout.alignment: Qt.AlignTop
+                        visible: !root._profileMode
                         small: true
                         text: qsTr("Set on all…")
                         onClicked: root.editor.openSetOnAll(compareModel.fact(rowDelegate.index, root._sourceId))

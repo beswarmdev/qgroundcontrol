@@ -186,7 +186,10 @@ Window {
 
     QGCPalette { id: qgcPal }
 
-    FleetGoNoGoModel { id: board }
+    FleetGoNoGoModel {
+        id: board
+        active: root.visible
+    }
 
     QGCPopupDialogFactory {
         id: thresholdsDialogFactory

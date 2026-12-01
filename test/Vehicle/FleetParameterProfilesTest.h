@@ -20,6 +20,8 @@ private slots:
     void _testDifferenceCount();
     void _testApplyProfile();
     void _testCompareWithProfile();
+    void _testImportedOldNamesAreNotApplied();
+    void _testProfileIsReadOnce();
 
 private:
     static Fact* _parameter(Vehicle* vehicle, const QString& name);

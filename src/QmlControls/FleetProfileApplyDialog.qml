@@ -12,7 +12,8 @@ QGCPopupDialog {
     objectName: "parameterEditor_profileApplyDialog"
     title: qsTr("Apply profile \"%1\"").arg(profileName)
     buttons: Dialog.Save | Dialog.Cancel
-    acceptButtonEnabled: applyController.selectedChanges > 0
+    // The values of a previous Save may still be on their way: the list below is prepared again when they are done
+    acceptButtonEnabled: !applyController.busy && applyController.selectedChanges > 0
 
     property string profileName
     /// FleetProfileApplyController of the editor, which outlives this dialog while the values are written
@@ -26,9 +27,28 @@ QGCPopupDialog {
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
+    Connections {
+        target: root.applyController
+
+        function onBusyChanged() {
+            if (!root.applyController.busy) {
+                root.applyController.prepare(root.profileName)
+            }
+        }
+    }
+
     ColumnLayout {
         width: Math.min(mainWindow.width * 0.75, ScreenTools.defaultFontPixelWidth * 80)
         spacing: root._rowSpacing
+
+        QGCLabel {
+            objectName: "parameterEditor_profileApplyBusy"
+            Layout.fillWidth: true
+            visible: root.applyController.busy
+            wrapMode: Text.WordWrap
+            color: qgcPal.warningText
+            text: qsTr("Applying… the previous values are still being written. Save is available when they are done.")
+        }
 
         QGCLabel {
             Layout.fillWidth: true

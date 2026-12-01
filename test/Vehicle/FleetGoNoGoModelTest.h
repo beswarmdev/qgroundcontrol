@@ -18,6 +18,7 @@ private slots:
     void _testThresholdsComeFromSettings();
     void _testSbcAndFirmware();
     void _testDuplicateIdIsNoGo();
+    void _testRefreshesOnlyWhileActive();
 
 private:
     int _savedMinSatellites = 0;

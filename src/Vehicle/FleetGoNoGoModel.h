@@ -24,6 +24,8 @@ class FleetGoNoGoModel : public QAbstractListModel
     Q_PROPERTY(int inFlightCount READ inFlightCount NOTIFY resultsChanged)
     Q_PROPERTY(QStringList checkKeys READ checkKeys CONSTANT)
     Q_PROPERTY(QDateTime updated READ updated NOTIFY resultsChanged)
+    /// The model refreshes every second only while this is on (the window that shows it is visible)
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
 
 public:
     enum class Result
@@ -72,12 +74,17 @@ public:
 
     QDateTime updated() const { return _updated; }
 
+    bool active() const { return _active; }
+
+    void setActive(bool active);
+
     Q_INVOKABLE void refresh();
 
     static constexpr int kRefreshIntervalMs = 1000;
 
 signals:
     void resultsChanged();
+    void activeChanged();
 
 private:
     struct Row
@@ -93,6 +100,7 @@ private:
 
     QList<Row> _rows;
     QTimer* _timer = nullptr;
+    bool _active = false;
     Result _fleetResult = Result::Go;
     int _goCount = 0;
     int _checkCount = 0;

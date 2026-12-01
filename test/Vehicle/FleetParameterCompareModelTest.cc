@@ -1,5 +1,7 @@
 #include "FleetParameterCompareModelTest.h"
 
+#include <QtTest/QSignalSpy>
+
 #include "Fact.h"
 #include "FleetParameterCompareModel.h"
 #include "MockLink.h"
@@ -185,6 +187,64 @@ void FleetParameterCompareModelTest::_testColumnsFollowVehicles()
     _link(b)->disconnect();
     QTRY_COMPARE_WITH_TIMEOUT(m.columns().size(), 1, TestTimeout::longMs());
     QCOMPARE(m.columns().first().toMap().value(QStringLiteral("vehicleId")).toUInt(), e->id());
+}
+
+void FleetParameterCompareModelTest::_testChangedValueUpdatesOnlyItsRow()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(b);
+
+    FleetParameterCompareModel m;
+    _compareWith(m, a, QStringLiteral("WP_"));
+    const int row = _rowOf(m, QStringLiteral("WP_SPD"));
+    QVERIFY(row >= 0);
+    QVERIFY(m.count() > 1);
+    QCOMPARE(m.columns().first().toMap().value(QStringLiteral("differences")).toInt(), 0);
+
+    QSignalSpy reset(&m, &QAbstractItemModel::modelReset);
+    QSignalSpy changed(&m, &QAbstractItemModel::dataChanged);
+    Fact* const factB = _wpSpd(b);
+    factB->setRawValue(12.0);
+
+    // Only the row of the parameter that changed is rebuilt, not the whole table
+    QTRY_VERIFY_WITH_TIMEOUT(changed.count() >= 1, TestTimeout::longMs());
+    QCOMPARE(reset.count(), 0);
+    for (const QList<QVariant>& arguments : changed) {
+        QCOMPARE(arguments.at(0).value<QModelIndex>().row(), row);
+    }
+    QCOMPARE(_cellState(_cells(m, row), 0), int(CellState::Different));
+    QCOMPARE(m.columns().first().toMap().value(QStringLiteral("differences")).toInt(), 1);
+}
+
+void FleetParameterCompareModelTest::_testInactiveModelBuildsNothing()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(b);
+
+    FleetParameterCompareModel m;
+    m.setActive(false);
+    m.setSourceVehicle(a);
+    m.setSearchText(QStringLiteral("WP_SPD"));
+    QSignalSpy reset(&m, &QAbstractItemModel::modelReset);
+    QVERIFY(!reset.wait(2 * FleetParameterCompareModel::kRefreshDelayMs + 500));
+    QCOMPARE(m.count(), 0);
+
+    // What happened while the tab was hidden is shown when it comes back
+    m.setActive(true);
+    QTRY_VERIFY_WITH_TIMEOUT(m.count() > 0, TestTimeout::longMs());
+    QVERIFY(_rowOf(m, QStringLiteral("WP_SPD")) >= 0);
 }
 
 UT_REGISTER_TEST(FleetParameterCompareModelTest, TestLabel::Integration, TestLabel::Vehicle)

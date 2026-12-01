@@ -16,6 +16,8 @@ private slots:
     void _testNotComparableCells();
     void _testFactForCell();
     void _testColumnsFollowVehicles();
+    void _testChangedValueUpdatesOnlyItsRow();
+    void _testInactiveModelBuildsNothing();
 
 private:
     /// Points the model at source, filters the rows by search and waits for them

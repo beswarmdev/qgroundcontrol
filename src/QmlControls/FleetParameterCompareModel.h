@@ -3,6 +3,7 @@
 #include <QtCore/QAbstractListModel>
 #include <QtCore/QList>
 #include <QtCore/QPointer>
+#include <QtCore/QSet>
 #include <QtCore/QTimer>
 #include <QtCore/QVariantList>
 #include <QtQmlIntegration/QtQmlIntegration>
@@ -28,6 +29,8 @@ class FleetParameterCompareModel : public QAbstractListModel
     /// 1 = default component of the autopilot, 191 = SBC
     Q_PROPERTY(int componentId READ componentId WRITE setComponentId NOTIFY componentIdChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    /// Off while the tab that shows the model is hidden: nothing is built or kept up to date then
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
 
 public:
     enum Roles
@@ -67,6 +70,10 @@ public:
 
     void setProfileName(const QString& profileName);
 
+    bool active() const { return _active; }
+
+    void setActive(bool active);
+
     int componentId() const { return _componentId; }
 
     void setComponentId(int componentId);
@@ -91,6 +98,7 @@ signals:
     void componentIdChanged();
     void columnsChanged();
     void countChanged();
+    void activeChanged();
 
 private:
     struct Cell
@@ -109,14 +117,23 @@ private:
         QPointer<Fact> sourceFact;
         QString sourceValueText;
         QList<Cell> cells;
+        FleetParameterProfiles::Entry entry;  ///< Profile mode: what the row compares the vehicles with
     };
 
     void _scheduleRefresh();
+    void _rowFactChanged(int row);
+    void _updateChangedRows();
     void _watchParametersReady();
+    void _watchFacts();
+    QList<QPointer<Vehicle>> _targets() const;
+    QStringList _blockedReasons(const QList<QPointer<Vehicle>>& targets) const;
+    void _fillRow(Row* row, Vehicle* source, const QList<QPointer<Vehicle>>& targets, const QStringList& blocked) const;
+    QVariantList _makeColumns(const QList<QPointer<Vehicle>>& targets, const QList<Row>& rows) const;
     Cell _makeCell(Vehicle* source, Fact* sourceFact, Vehicle* target, const QString& rowName) const;
-    Cell _makeProfileCell(Vehicle* target, const FleetParameterProfiles::Entry& entry) const;
+    Cell _makeProfileCell(Vehicle* target, const FleetParameterProfiles::Entry& entry, const QString& blocked) const;
     QList<Row> _buildRows(Vehicle* source, const QList<QPointer<Vehicle>>& targets) const;
     QList<Row> _buildProfileRows(const QList<QPointer<Vehicle>>& targets) const;
+    static bool _hasDifference(const Row& row);
 
     QPointer<Vehicle> _sourceVehicle;
     QString _searchText;
@@ -126,6 +143,10 @@ private:
     QVariantList _columns;
     QList<Row> _rows;
     QTimer _refreshTimer;
+    QTimer _rowsTimer;
+    QSet<int> _changedRows;
+    bool _active = true;
+    bool _stale = false;  ///< Something changed while the model was not active
     QList<QMetaObject::Connection> _factConnections;
     QList<QMetaObject::Connection> _readyConnections;
 };

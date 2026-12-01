@@ -41,6 +41,9 @@ FleetParameterCompareModel::FleetParameterCompareModel(QObject* parent)
     _refreshTimer.setSingleShot(true);
     _refreshTimer.setInterval(kRefreshDelayMs);
     (void) connect(&_refreshTimer, &QTimer::timeout, this, &FleetParameterCompareModel::refresh);
+    _rowsTimer.setSingleShot(true);
+    _rowsTimer.setInterval(kRefreshDelayMs);
+    (void) connect(&_rowsTimer, &QTimer::timeout, this, &FleetParameterCompareModel::_updateChangedRows);
 
     MultiVehicleManager* const manager = MultiVehicleManager::instance();
     (void) connect(manager, &MultiVehicleManager::vehicleAdded, this, &FleetParameterCompareModel::_scheduleRefresh);
@@ -141,14 +144,38 @@ void FleetParameterCompareModel::setOnlyDifferences(bool onlyDifferences)
     }
 }
 
+void FleetParameterCompareModel::setActive(bool active)
+{
+    if (_active == active) {
+        return;
+    }
+
+    _active = active;
+    if (!_active) {
+        _refreshTimer.stop();
+        _rowsTimer.stop();
+        _changedRows.clear();
+        for (const QMetaObject::Connection& connection : std::as_const(_factConnections)) {
+            QObject::disconnect(connection);
+        }
+        _factConnections.clear();
+        _stale = true;
+    }
+    emit activeChanged();
+    if (_active && _stale) {
+        refresh();
+    }
+}
+
 Fact* FleetParameterCompareModel::fact(int row, int vehicleId) const
 {
     if ((row < 0) || (row >= _rows.size())) {
         return nullptr;
     }
 
+    // Against a profile the vehicle on screen is a column like any other: the first column has no vehicle's fact
     const Row& rowData = _rows.at(row);
-    if (_sourceVehicle && (static_cast<int>(_sourceVehicle->id()) == vehicleId)) {
+    if (_profileName.isEmpty() && _sourceVehicle && (static_cast<int>(_sourceVehicle->id()) == vehicleId)) {
         return rowData.sourceFact;
     }
 
@@ -222,14 +249,11 @@ FleetParameterCompareModel::Cell FleetParameterCompareModel::_makeCell(Vehicle* 
 }
 
 FleetParameterCompareModel::Cell FleetParameterCompareModel::_makeProfileCell(
-    Vehicle* target, const FleetParameterProfiles::Entry& entry) const
+    Vehicle* target, const FleetParameterProfiles::Entry& entry, const QString& blocked) const
 {
-    FleetParameterProfiles* const profiles = FleetParameterProfiles::instance();
-
     Cell cell;
     cell.vehicleId = static_cast<int>(target->id());
 
-    const QString blocked = profiles->vehicleBlockedReason(_profileName, target);
     if (!blocked.isEmpty()) {
         cell.note = blocked.toLower();
         return cell;
@@ -286,17 +310,10 @@ QList<FleetParameterCompareModel::Row> FleetParameterCompareModel::_buildRows(
             continue;
         }
 
-        Fact* const sourceFact = sourceParameters->getParameter(parameterComponent, QStringLiteral("noremap.") + name);
         Row row;
         row.name = name;
-        row.sourceFact = sourceFact;
-        row.sourceValueText = compareValueText(sourceFact);
-
-        for (const QPointer<Vehicle>& target : std::as_const(targets)) {
-            if (target) {
-                row.cells.append(_makeCell(source, sourceFact, target, name));
-            }
-        }
+        row.sourceFact = sourceParameters->getParameter(parameterComponent, QStringLiteral("noremap.") + name);
+        _fillRow(&row, source, targets, {});
         rows.append(row);
     }
 
@@ -313,6 +330,7 @@ QList<FleetParameterCompareModel::Row> FleetParameterCompareModel::_buildProfile
         entries.begin(), entries.end(),
         [](const FleetParameterProfiles::Entry& a, const FleetParameterProfiles::Entry& b) { return a.name < b.name; });
 
+    const QStringList blocked = _blockedReasons(targets);
     QList<Row> rows;
     for (const FleetParameterProfiles::Entry& entry : std::as_const(entries)) {
         if (profiles->isExcluded(entry.name) ||
@@ -322,28 +340,52 @@ QList<FleetParameterCompareModel::Row> FleetParameterCompareModel::_buildProfile
 
         Row row;
         row.name = entry.name;
-        row.sourceValueText = entry.rawUnits.isEmpty()
-                                  ? entry.rawValue.toString()
-                                  : (entry.rawValue.toString() + QStringLiteral(" ") + entry.rawUnits);
-        for (const QPointer<Vehicle>& target : std::as_const(targets)) {
-            if (target) {
-                row.cells.append(_makeProfileCell(target, entry));
-            }
-        }
+        row.entry = entry;
+        _fillRow(&row, nullptr, targets, blocked);
         rows.append(row);
     }
 
     return rows;
 }
 
-void FleetParameterCompareModel::refresh()
+QStringList FleetParameterCompareModel::_blockedReasons(const QList<QPointer<Vehicle>>& targets) const
 {
-    _refreshTimer.stop();
-    for (const QMetaObject::Connection& connection : std::as_const(_factConnections)) {
-        QObject::disconnect(connection);
+    QStringList blocked;
+    if (!_profileName.isEmpty()) {
+        FleetParameterProfiles* const profiles = FleetParameterProfiles::instance();
+        for (const QPointer<Vehicle>& target : targets) {
+            blocked.append(target ? profiles->vehicleBlockedReason(_profileName, target) : QString());
+        }
     }
-    _factConnections.clear();
+    return blocked;
+}
 
+void FleetParameterCompareModel::_fillRow(Row* row, Vehicle* source, const QList<QPointer<Vehicle>>& targets,
+                                          const QStringList& blocked) const
+{
+    row->cells.clear();
+    if (_profileName.isEmpty()) {
+        row->sourceValueText = compareValueText(row->sourceFact);
+        for (const QPointer<Vehicle>& target : targets) {
+            if (target) {
+                row->cells.append(_makeCell(source, row->sourceFact, target, row->name));
+            }
+        }
+        return;
+    }
+
+    row->sourceValueText = row->entry.rawUnits.isEmpty()
+                               ? row->entry.rawValue.toString()
+                               : (row->entry.rawValue.toString() + QStringLiteral(" ") + row->entry.rawUnits);
+    for (qsizetype i = 0; i < targets.size(); i++) {
+        if (targets.at(i)) {
+            row->cells.append(_makeProfileCell(targets.at(i), row->entry, blocked.value(i)));
+        }
+    }
+}
+
+QList<QPointer<Vehicle>> FleetParameterCompareModel::_targets() const
+{
     const bool profileMode = !_profileName.isEmpty();
 
     QList<QPointer<Vehicle>> targets;
@@ -354,13 +396,22 @@ void FleetParameterCompareModel::refresh()
             targets.append(vehicle);
         }
     }
+    return targets;
+}
 
-    QList<Row> allRows = profileMode ? _buildProfileRows(targets) : _buildRows(_sourceVehicle, targets);
+bool FleetParameterCompareModel::_hasDifference(const Row& row)
+{
+    return std::any_of(row.cells.cbegin(), row.cells.cend(),
+                       [](const Cell& cell) { return cell.state == CellState::Different; });
+}
 
+QVariantList FleetParameterCompareModel::_makeColumns(const QList<QPointer<Vehicle>>& targets,
+                                                      const QList<Row>& rows) const
+{
     QVariantList columns;
     for (qsizetype column = 0; column < targets.size(); column++) {
         int differences = 0;
-        for (const Row& row : std::as_const(allRows)) {
+        for (const Row& row : rows) {
             if ((column < row.cells.size()) && (row.cells.at(column).state == CellState::Different)) {
                 differences++;
             }
@@ -371,12 +422,33 @@ void FleetParameterCompareModel::refresh()
             {QStringLiteral("differences"), differences},
         });
     }
+    return columns;
+}
+
+void FleetParameterCompareModel::refresh()
+{
+    _refreshTimer.stop();
+    _rowsTimer.stop();
+    _changedRows.clear();
+    for (const QMetaObject::Connection& connection : std::as_const(_factConnections)) {
+        QObject::disconnect(connection);
+    }
+    _factConnections.clear();
+
+    if (!_active) {
+        _stale = true;
+        return;
+    }
+    _stale = false;
+
+    const bool profileMode = !_profileName.isEmpty();
+    const QList<QPointer<Vehicle>> targets = _targets();
+    const QList<Row> allRows = profileMode ? _buildProfileRows(targets) : _buildRows(_sourceVehicle, targets);
+    const QVariantList columns = _makeColumns(targets, allRows);
 
     QList<Row> rows;
-    for (const Row& row : std::as_const(allRows)) {
-        const bool hasDifference = std::any_of(row.cells.cbegin(), row.cells.cend(),
-                                               [](const Cell& cell) { return cell.state == CellState::Different; });
-        if (!_onlyDifferences || hasDifference) {
+    for (const Row& row : allRows) {
+        if (!_onlyDifferences || _hasDifference(row)) {
             rows.append(row);
         }
     }
@@ -388,19 +460,7 @@ void FleetParameterCompareModel::refresh()
     _columns = columns;
     endResetModel();
 
-    for (const Row& row : std::as_const(_rows)) {
-        if (row.sourceFact) {
-            _factConnections.append(
-                connect(row.sourceFact, &Fact::rawValueChanged, this, [this]() { _scheduleRefresh(); }));
-        }
-        for (const Cell& cell : row.cells) {
-            if (cell.fact) {
-                _factConnections.append(
-                    connect(cell.fact, &Fact::rawValueChanged, this, [this]() { _scheduleRefresh(); }));
-            }
-        }
-    }
-
+    _watchFacts();
     _watchParametersReady();
 
     if (columnsChange) {
@@ -409,7 +469,74 @@ void FleetParameterCompareModel::refresh()
     emit countChanged();
 }
 
+void FleetParameterCompareModel::_watchFacts()
+{
+    for (int r = 0; r < _rows.size(); r++) {
+        const Row& row = _rows.at(r);
+        if (row.sourceFact) {
+            _factConnections.append(
+                connect(row.sourceFact, &Fact::rawValueChanged, this, [this, r]() { _rowFactChanged(r); }));
+        }
+        for (const Cell& cell : row.cells) {
+            if (cell.fact) {
+                _factConnections.append(
+                    connect(cell.fact, &Fact::rawValueChanged, this, [this, r]() { _rowFactChanged(r); }));
+            }
+        }
+    }
+}
+
+void FleetParameterCompareModel::_rowFactChanged(int row)
+{
+    _changedRows.insert(row);
+    _rowsTimer.start();
+}
+
+void FleetParameterCompareModel::_updateChangedRows()
+{
+    const QSet<int> changed = _changedRows;
+    _changedRows.clear();
+
+    const QList<QPointer<Vehicle>> targets = _targets();
+    if (targets.size() != _columns.size()) {
+        refresh();
+        return;
+    }
+
+    // Only the rows of the facts that changed are rebuilt; the rest of the table stays as it is
+    const QStringList blocked = _blockedReasons(targets);
+    bool differenceChanged = false;
+    for (const int r : changed) {
+        if ((r < 0) || (r >= _rows.size())) {
+            continue;
+        }
+
+        Row& row = _rows[r];
+        const bool hadDifference = _hasDifference(row);
+        _fillRow(&row, _sourceVehicle, targets, blocked);
+        differenceChanged = differenceChanged || (hadDifference != _hasDifference(row));
+        emit dataChanged(index(r, 0), index(r, 0));
+    }
+
+    if (_onlyDifferences && differenceChanged) {
+        // A row has to appear or disappear
+        refresh();
+        return;
+    }
+
+    const QVariantList columns = _makeColumns(targets, _rows);
+    if (columns != _columns) {
+        _columns = columns;
+        emit columnsChanged();
+    }
+}
+
 void FleetParameterCompareModel::_scheduleRefresh()
 {
+    if (!_active) {
+        _stale = true;
+        return;
+    }
+
     _refreshTimer.start();
 }
