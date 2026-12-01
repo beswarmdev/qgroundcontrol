@@ -88,6 +88,8 @@ target_sources(
         VehiclePrearmReasonsTest.h
         VehicleReadinessTest.cc
         VehicleReadinessTest.h
+        VehicleSbcTest.cc
+        VehicleSbcTest.h
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -149,3 +151,4 @@ add_qgc_test(VehiclePrearmReasonsTest LABELS Integration Vehicle)
 add_qgc_test(VehicleReadinessTest LABELS Unit Vehicle)
 add_qgc_test(VehicleReadinessPX4Test LABELS Integration Vehicle)
 add_qgc_test(VehicleReadinessAPMTest LABELS Integration Vehicle)
+add_qgc_test(VehicleSbcTest LABELS Integration Vehicle TIMEOUT 240)

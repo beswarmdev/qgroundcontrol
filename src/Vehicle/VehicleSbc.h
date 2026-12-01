@@ -8,7 +8,9 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "QGCMAVLink.h"
+#include "VehicleTypes.h"
 
+class QTimer;
 class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(VehicleSbcLog)
@@ -88,7 +90,35 @@ signals:
     void commandFinished(const QString& command, bool accepted);
 
 private:
+    enum CommandKind
+    {
+        CommandStart,
+        CommandStop,
+        CommandRestart,
+        CommandReboot,
+        CommandCount
+    };
+
+    struct CommandContext
+    {
+        VehicleSbc* sbc;
+        const char* name;
+    };
+
+    void _handleHeartbeat(const mavlink_message_t& message);
+    void _handleComputerStatus(const mavlink_message_t& message);
+    void _handleComponentInformation(const mavlink_message_t& message);
+    void _updateLogUrl();
+    void _setState(State state);
+    void _sendCommand(CommandKind kind, MAV_CMD command, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f);
+    void _commandFinished(const QString& command, bool accepted);
+    static void _commandResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack,
+                                      VehicleTypes::MavCmdResultFailureCode_t failureCode);
+
     Vehicle* _vehicle = nullptr;
+    QTimer* _lostTimer = nullptr;
+    CommandContext _commandContexts[CommandCount] = {
+        {this, "start"}, {this, "stop"}, {this, "restart"}, {this, "reboot"}};
     State _state = State::None;
     double _cpuTemperatureC = std::nan("");
     int _cpuLoadPct = -1;

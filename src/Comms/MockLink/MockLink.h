@@ -99,6 +99,21 @@ public:
     MockLinkFTP *mockLinkFTP() const;
     MockLinkGimbal *mockLinkGimbal() const { return _mockLinkGimbal; }
 
+    /// Test API: system status the simulated onboard SBC (component 191) reports in its heartbeat
+    void setSbcSystemStatus(MAV_STATE state) { _sbcSystemStatus = static_cast<uint8_t>(state); }
+
+    /// Test API: the simulated SBC stops sending its heartbeat
+    void setSbcSilent(bool silent) { _sbcSilent = silent; }
+
+    /// Test API: the simulated SBC sends ONBOARD_COMPUTER_STATUS with the given core temperature and CPU load
+    void sendSbcStatus(int cpuTemperatureC, int cpuLoadPct);
+
+    /// Test API: the simulated SBC sends COMPONENT_INFORMATION_BASIC with these texts
+    void sendSbcInfo(const QString& version, const QString& hostname, const QString& serial);
+
+    /// Test API: the simulated SBC sends a STATUSTEXT
+    void sendSbcStatusText(const QString& text);
+
     /// Test API: pins the simulated vehicle attitude (degrees) in place of the default sinusoid.
     /// Heading reported by Vehicle::heading() is truncated to whole degrees, so pass integral yaw.
     void setVehicleAttitudeOverrideDeg(float rollDeg, float pitchDeg, float yawDeg);
@@ -352,6 +367,7 @@ private:
     bool _hasNonDefaultParamComponent() const;
     void _handleFTP(const mavlink_message_t &msg);
     void _handleCommandLong(const mavlink_message_t &msg);
+    void _handleSbcCommand(const mavlink_command_long_t& request);
     void _handleCommandInt(const mavlink_message_t &msg);
     void _handleInProgressCommandLong(const mavlink_command_long_t &request);
     void _handleCommandLongSetMessageInterval(const mavlink_command_long_t &request, bool &acccepted);
@@ -438,6 +454,9 @@ private:
     const bool _ftpCapability = false;  ///< Test-only: advertise MAV_PROTOCOL_CAPABILITY_FTP
     const bool _sendRadioStatusEnabled = true; ///< Stream RADIO_STATUS at 1Hz (marks the link as a radio link)
     const bool _companionParams = _mockConfig->companionParams();  ///< Test-only: companion param component
+    std::atomic<uint8_t> _sbcSystemStatus = MAV_STATE_ACTIVE;
+    std::atomic<bool> _sbcSilent = false;
+    std::atomic<qint64> _sbcSilentUntilMs = 0;  ///< A reboot of the simulated SBC silences its heartbeat for a while
     const quint32 _vehicleSystemId = 0;
     const QGeoCoordinate _homeCoordinate = MockConfiguration::homeCoordinate(_mockConfig->homeLocationEnum());
     const double _defaultVehicleLatitude = _homeCoordinate.latitude();

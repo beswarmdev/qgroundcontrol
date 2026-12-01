@@ -5,6 +5,7 @@
 
 #include "LinkInterface.h"
 #include "MAVLinkLib.h"
+#include "MockConfiguration.h"
 #include "UnitTest.h"
 
 class MockLink;
@@ -22,7 +23,10 @@ protected slots:
 protected:
     /// PX4 → startPX4MockLink; ArduPilot + MAV_TYPE_QUADROTOR → startAPMArduCopterMockLink;
     /// ArduPilot + MAV_TYPE_FIXED_WING → startAPMArduPlaneMockLink; anything else → nullptr
-    Vehicle* _connectVehicle(MAV_AUTOPILOT autopilot, bool arm = false, MAV_TYPE vehicleType = MAV_TYPE_QUADROTOR);
+    Vehicle* _connectVehicle(MAV_AUTOPILOT autopilot, bool arm = false, MAV_TYPE vehicleType = MAV_TYPE_QUADROTOR,
+                             MockConfiguration::Options options = MockConfiguration::OptionNone);
+    /// ArduCopter whose MockLink also simulates the onboard SBC (component 191)
+    Vehicle* _connectVehicleWithSbc(bool arm = false);
     MockLink* _link(const Vehicle* vehicle) const;
     void _setCommLost(const Vehicle* vehicle, bool lost);
     void _disconnectLinks();

@@ -1,36 +1,37 @@
 #include "MockLink.h"
-#include "MAVLinkLib.h"
-#include "LinkManager.h"
-#include "MAVLinkProtocol.h"
-#include "MAVLinkSigning.h"
-#include "SecureMemory.h"
-#include "MockLinkCamera.h"
-#include "MockLinkFTP.h"
-#include "MockLinkGimbal.h"
-#include "MockLinkWorker.h"
-#include "QGCLoggingCategory.h"
-#include "FirmwarePlugin.h"
-#include "FactMetaData.h"
-#include "ParameterManager.h"
-#include "AppMessages.h"
-#include "QGCMath.h"
 
-#include "MockVideoStreamServer.h"
+#include <cmath>
+#include <cstring>
 
+#include <QtCore/QDateTime>
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QLatin1StringView>
 #include <QtCore/QMutexLocker>
-#include <QtCore/QSet>
 #include <QtCore/QRandomGenerator>
+#include <QtCore/QSet>
 #include <QtCore/QTemporaryFile>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 
-#include <cmath>
-#include <cstring>
+#include "AppMessages.h"
+#include "FactMetaData.h"
+#include "FirmwarePlugin.h"
+#include "LinkManager.h"
+#include "MAVLinkLib.h"
+#include "MAVLinkProtocol.h"
+#include "MAVLinkSigning.h"
+#include "MockLinkCamera.h"
+#include "MockLinkFTP.h"
+#include "MockLinkGimbal.h"
+#include "MockLinkWorker.h"
+#include "MockVideoStreamServer.h"
+#include "ParameterManager.h"
+#include "QGCLoggingCategory.h"
+#include "QGCMath.h"
+#include "SecureMemory.h"
 
 QGC_LOGGING_CATEGORY(MockLinkLog, "Comms.MockLink.MockLink")
 QGC_LOGGING_CATEGORY(MockLinkVerboseLog, "Comms.MockLink.MockLink:verbose")
@@ -893,10 +894,108 @@ void MockLink::_sendHeartBeat()
 
 void MockLink::_sendCompanionHeartBeat()
 {
+    if (_sbcSilent || (QDateTime::currentMSecsSinceEpoch() < _sbcSilentUntilMs)) {
+        return;
+    }
+
     mavlink_message_t msg{};
     (void) mavlink_msg_heartbeat_pack_chan(_vehicleSystemId, _companionComponentId, _outgoingMavlinkChannel, &msg,
-                                           MAV_TYPE_ONBOARD_CONTROLLER, MAV_AUTOPILOT_INVALID, 0, 0, MAV_STATE_ACTIVE);
+                                           MAV_TYPE_ONBOARD_CONTROLLER, MAV_AUTOPILOT_INVALID, 0, 0, _sbcSystemStatus);
     respondWithMavlinkMessage(msg);
+}
+
+void MockLink::sendSbcStatus(int cpuTemperatureC, int cpuLoadPct)
+{
+    uint8_t cpuCores[8];
+    std::memset(cpuCores, UINT8_MAX, sizeof(cpuCores));
+    cpuCores[0] = static_cast<uint8_t>(cpuLoadPct);
+    int8_t temperatureCore[8];
+    std::memset(temperatureCore, INT8_MAX, sizeof(temperatureCore));
+    temperatureCore[0] = static_cast<int8_t>(cpuTemperatureC);
+
+    const uint8_t cpuCombined[10] = {};
+    const uint8_t gpuCores[4] = {};
+    const uint8_t gpuCombined[10] = {};
+    const int16_t fanSpeed[4] = {};
+    const uint32_t storageType[4] = {};
+    uint32_t storageUsage[4] = {};
+    uint32_t storageTotal[4] = {};
+    storageUsage[0] = 25;
+    storageTotal[0] = 100;
+    const uint32_t link[6] = {};
+
+    mavlink_message_t msg{};
+    (void) mavlink_msg_onboard_computer_status_pack_chan(
+        _vehicleSystemId, _companionComponentId, _outgoingMavlinkChannel, &msg,
+        0,         // time_usec
+        120000,    // uptime (ms)
+        0,         // type
+        cpuCores, cpuCombined, gpuCores, gpuCombined,
+        INT8_MAX,  // temperature_board
+        temperatureCore, fanSpeed,
+        512,       // ram_usage (MiB)
+        1024,      // ram_total (MiB)
+        storageType, storageUsage, storageTotal, link, link, link, link, link,
+        0          // status_flags
+    );
+    respondWithMavlinkMessage(msg);
+}
+
+void MockLink::sendSbcInfo(const QString& version, const QString& hostname, const QString& serial)
+{
+    char versionText[24] = {};
+    char hostnameText[32] = {};
+    char serialText[32] = {};
+    (void) std::strncpy(versionText, version.toLatin1().constData(), sizeof(versionText) - 1);
+    (void) std::strncpy(hostnameText, hostname.toLatin1().constData(), sizeof(hostnameText) - 1);
+    (void) std::strncpy(serialText, serial.toLatin1().constData(), sizeof(serialText) - 1);
+
+    mavlink_message_t msg{};
+    (void) mavlink_msg_component_information_basic_pack_chan(_vehicleSystemId, _companionComponentId,
+                                                             _outgoingMavlinkChannel, &msg, 0, 0, 0, "", hostnameText,
+                                                             versionText, "", serialText);
+    respondWithMavlinkMessage(msg);
+}
+
+void MockLink::sendSbcStatusText(const QString& text)
+{
+    char statusText[MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN] = {};
+    (void) std::strncpy(statusText, text.toUtf8().constData(), sizeof(statusText) - 1);
+
+    mavlink_message_t msg{};
+    (void) mavlink_msg_statustext_pack_chan(_vehicleSystemId, _companionComponentId, _outgoingMavlinkChannel, &msg,
+                                            MAV_SEVERITY_INFO, statusText, 0, 0);
+    respondWithMavlinkMessage(msg);
+}
+
+void MockLink::_handleSbcCommand(const mavlink_command_long_t& request)
+{
+    uint8_t commandResult = MAV_RESULT_ACCEPTED;
+
+    switch (request.command) {
+        case MAV_CMD_USER_1:
+        case MAV_CMD_USER_3:
+            _sbcSystemStatus = MAV_STATE_ACTIVE;
+            break;
+        case MAV_CMD_USER_2:
+            _sbcSystemStatus = MAV_STATE_STANDBY;
+            break;
+        case MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN:
+            if (request.param3 == 1.0f) {
+                _sbcSilentUntilMs = QDateTime::currentMSecsSinceEpoch() + 2000;
+            } else {
+                commandResult = MAV_RESULT_UNSUPPORTED;
+            }
+            break;
+        default:
+            commandResult = MAV_RESULT_UNSUPPORTED;
+            break;
+    }
+
+    mavlink_message_t commandAck{};
+    (void) mavlink_msg_command_ack_pack_chan(_vehicleSystemId, _companionComponentId, _outgoingMavlinkChannel,
+                                             &commandAck, request.command, commandResult, 0, 0, 0, 0);
+    respondWithMavlinkMessage(commandAck);
 }
 
 void MockLink::_sendHighLatency2()
@@ -2274,6 +2373,11 @@ void MockLink::_handleCommandLong(const mavlink_message_t &msg)
 
     mavlink_command_long_t request{};
     mavlink_msg_command_long_decode(&msg, &request);
+
+    if (_companionParams && (request.target_component == _companionComponentId)) {
+        _handleSbcCommand(request);
+        return;
+    }
 
     // Ignore commands for other components: QGC would match an ack from the autopilot to a pending autopilot command
     if ((request.target_component != _vehicleComponentId) && (request.target_component != MAV_COMP_ID_ALL)) {

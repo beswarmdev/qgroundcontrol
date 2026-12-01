@@ -575,6 +575,10 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
     // We give the link manager first whack since it it reponsible for adding new links
     _vehicleLinkManager->mavlinkMessageReceived(link, message);
 
+    if (_sbc && (message.compid == MAV_COMP_ID_ONBOARD_COMPUTER)) {
+        _sbc->handleMessage(message);
+    }
+
     //-- Check link status
     _messagesReceived++;
     emit messagesReceivedChanged();
@@ -3633,6 +3637,10 @@ void Vehicle::_onStatusTextFromEvent(uint8_t compid, int severity, const QString
 
 void Vehicle::_textMessageReceived(MAV_COMPONENT componentid, MAV_SEVERITY severity, QString text, QString description)
 {
+    if (_sbc && (componentid == MAV_COMP_ID_ONBOARD_COMPUTER)) {
+        _sbc->setLastMessage(text);
+    }
+
     // PX4 backwards compatibility: messages sent out ending with a tab are also sent as event
     if (px4Firmware() && text.endsWith('\t')) {
         qCDebug(VehicleLog) << "Dropping message (expected as event):" << text;

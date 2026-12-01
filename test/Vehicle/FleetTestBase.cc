@@ -37,7 +37,8 @@ void FleetTestBase::cleanup()
     UnitTest::cleanup();
 }
 
-Vehicle* FleetTestBase::_connectVehicle(MAV_AUTOPILOT autopilot, bool arm, MAV_TYPE vehicleType)
+Vehicle* FleetTestBase::_connectVehicle(MAV_AUTOPILOT autopilot, bool arm, MAV_TYPE vehicleType,
+                                        MockConfiguration::Options options)
 {
     MockLink* link = nullptr;
     switch (autopilot) {
@@ -46,9 +47,9 @@ Vehicle* FleetTestBase::_connectVehicle(MAV_AUTOPILOT autopilot, bool arm, MAV_T
             break;
         case MAV_AUTOPILOT_ARDUPILOTMEGA:
             if (vehicleType == MAV_TYPE_QUADROTOR) {
-                link = MockLink::startAPMArduCopterMockLink();
+                link = MockLink::startAPMArduCopterMockLink(options);
             } else if (vehicleType == MAV_TYPE_FIXED_WING) {
-                link = MockLink::startAPMArduPlaneMockLink();
+                link = MockLink::startAPMArduPlaneMockLink(options);
             }
             break;
         default:
@@ -94,6 +95,12 @@ Vehicle* FleetTestBase::_connectVehicle(MAV_AUTOPILOT autopilot, bool arm, MAV_T
     }
 
     return vehicle;
+}
+
+Vehicle* FleetTestBase::_connectVehicleWithSbc(bool arm)
+{
+    return _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, arm, MAV_TYPE_QUADROTOR,
+                           MockConfiguration::OptionCompanionParams);
 }
 
 MockLink* FleetTestBase::_link(const Vehicle* vehicle) const
