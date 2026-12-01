@@ -53,6 +53,9 @@ public:
     /// The oldest heartbeat of the window must be at least this old: a few early ones, with a stalled event loop in
     /// between, say nothing about the rate
     static constexpr int kMinObservedMs = 4000;
+    /// Two autopilots at 1 Hz never leave a longer silence than this between heartbeats; a stream with a longer gap
+    /// (a fast source whose link or event loop stalled) is not a steady 1 Hz pair
+    static constexpr int kMaxGapMs = 1200;
 
 signals:
     void duplicateIdsChanged();

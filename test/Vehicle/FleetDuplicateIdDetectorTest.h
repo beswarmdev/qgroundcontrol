@@ -12,6 +12,7 @@ private slots:
     void _testCounterTwoVehicles();
     void _testCounterRepeatedPackets();
     void _testCounterIgnoresFastSources();
+    void _testCounterIgnoresStalledStream();
     void _testSameIdAcrossLinks();
     void _testRedundantLinkIsNotDuplicate();
 };

@@ -48,6 +48,20 @@ void FleetDuplicateIdDetectorTest::_testCounterIgnoresFastSources()
     }
 }
 
+void FleetDuplicateIdDetectorTest::_testCounterIgnoresStalledStream()
+{
+    // A 10 Hz source whose link or event loop stalls twice: bursts and long silences, 17 of them in 5 s
+    static constexpr int kGapsMs[] = {110, 108, 109, 111, 108, 1642, 319, 1, 0, 27, 347, 2, 1, 421, 0, 1, 1, 1629};
+    FleetDuplicateIdDetector::HeartbeatCounter counter;
+    qint64 now = 0;
+    quint8 sequence = 0;
+    QVERIFY(!counter.add(sequence++, now));
+    for (const int gap : kGapsMs) {
+        now += gap;
+        QVERIFY(!counter.add(sequence++, now));
+    }
+}
+
 void FleetDuplicateIdDetectorTest::_testSameIdAcrossLinks()
 {
     if (!apmFirmwareSupported()) {

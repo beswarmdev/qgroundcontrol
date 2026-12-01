@@ -61,6 +61,12 @@ bool FleetDuplicateIdDetector::HeartbeatCounter::add(quint8 sequence, qint64 mse
         return false;
     }
 
+    for (qsizetype i = 1; i < _seen.size(); i++) {
+        if ((_seen[i].first - _seen[i - 1].first) > kMaxGapMs) {
+            return false;
+        }
+    }
+
     const qint64 span = _seen.last().first - _seen.first().first;
     return (span >= kMinObservedMs) && (span >= ((_seen.size() - 1) * kMinMeanIntervalMs));
 }
