@@ -4,6 +4,7 @@ import QtLocation
 import QtPositioning
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Shapes
 
 import QGroundControl
 import QGroundControl.Controls
@@ -207,6 +208,78 @@ FlightMap {
             coordinate:     object.coordinate
             map:            _root
             z:              QGroundControl.zOrderVehicles
+        }
+    }
+
+    // Fleet proximity alert: a dashed red circle around each pair of vehicles that are too close, with their distance
+    MapItemView {
+        model: FleetProximityMonitor.alertPairs
+
+        delegate: MapQuickItem {
+            id: proximityPair
+            objectName: "fleetProximityMapItem_" + proximityPair.modelData.vehicleA + "_" + proximityPair.modelData.vehicleB
+
+            required property var modelData
+
+            readonly property var _vehicleA: QGroundControl.multiVehicleManager.getVehicleById(proximityPair.modelData.vehicleA)
+            readonly property var _vehicleB: QGroundControl.multiVehicleManager.getVehicleById(proximityPair.modelData.vehicleB)
+            readonly property real _radiusMeters: proximityPair.modelData.distance / 2 + 1
+            // Map pixels per metre around the middle of the map, which follows zoom and panning
+            readonly property real _pixelsPerMeter: {
+                _root.zoomLevel
+                _root.center
+                const middle = Qt.point(_root.width / 2, _root.height / 2)
+                const metres = _root.toCoordinate(middle, false).distanceTo(_root.toCoordinate(Qt.point(middle.x + 100, middle.y), false))
+                return isFinite(metres) && metres > 0 ? 100 / metres : 0
+            }
+            // Kept to a few map sizes so that a deep zoom does not make a huge item; the rim is off screen then
+            readonly property real _diameter: Math.min(_radiusMeters * 2 * _pixelsPerMeter, Math.max(_root.width, _root.height) * 4)
+
+            coordinate: {
+                if (!_vehicleA || !_vehicleB || !_vehicleA.coordinate.isValid || !_vehicleB.coordinate.isValid) {
+                    return QtPositioning.coordinate()
+                }
+                const from = _vehicleA.coordinate
+                return from.atDistanceAndAzimuth(from.distanceTo(_vehicleB.coordinate) / 2, from.azimuthTo(_vehicleB.coordinate))
+            }
+            visible: coordinate.isValid
+            anchorPoint.x: sourceItem.width / 2
+            anchorPoint.y: sourceItem.height / 2
+            z: QGroundControl.zOrderVehicles - 1
+
+            sourceItem: Item {
+                width: proximityPair._diameter
+                height: width
+
+                Shape {
+                    anchors.fill: parent
+
+                    ShapePath {
+                        strokeColor: QGroundControl.globalPalette.colorRed
+                        strokeWidth: ScreenTools.defaultFontPixelHeight / 6
+                        strokeStyle: ShapePath.DashLine
+                        dashPattern: [ 4, 3 ]
+                        fillColor: "transparent"
+
+                        PathAngleArc {
+                            centerX: proximityPair._diameter / 2
+                            centerY: proximityPair._diameter / 2
+                            radiusX: proximityPair._diameter / 2
+                            radiusY: proximityPair._diameter / 2
+                            startAngle: 0
+                            sweepAngle: 360
+                        }
+                    }
+                }
+
+                QGCLabel {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.top
+                    font.bold: true
+                    color: QGroundControl.globalPalette.colorRed
+                    text: qsTr("%1 m").arg(Number(proximityPair.modelData.distance).toFixed(1))
+                }
+            }
         }
     }
     // Add ADSB vehicles to the map
