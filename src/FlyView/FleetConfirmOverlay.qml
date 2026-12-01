@@ -42,7 +42,8 @@ Item {
     /// outcomeBold, selectable }), vehicleColumns (4 titles) and selectedCountText. Every vehicle that can be selected
     /// starts checked, onAccepted receives selectedVehicleIds, and %1 in the texts of every step is their count.
     /// With listOnly: true the vehicles are only shown, under 3 column titles: no check box, the rows that are not
-    /// selectable are dimmed, and the texts are used as they are.
+    /// selectable are dimmed, and the texts are used as they are. A list-only step also gives rebuild, a function that
+    /// shows the confirmation again for the current target; it runs when the target no longer matches the rows.
     function show(steps, onAccepted) {
         unlockTimer.stop()
         _acceptEnabled = true
@@ -64,6 +65,12 @@ Item {
     }
 
     function _accept() {
+        // A list-only step shows the vehicles the command goes to: when the target changed meanwhile, the list is
+        // built again and needs a new click
+        if (_listIsStale()) {
+            _rebuildList()
+            return
+        }
         if (_currentStep < _steps.length) {
             // A double tap must not go through both steps
             _acceptEnabled = false
@@ -94,6 +101,29 @@ Item {
             }
         }
         return targets.sort((a, b) => a.id - b.id)
+    }
+
+    function _listIsStale() {
+        if (_currentStep === 0 || !_listOnly || !_steps[0].rebuild) {
+            return false
+        }
+        const listed = _vehicleRows.map(row => row.vehicleId).sort((a, b) => a - b)
+        const targets = _fleetTargetVehicles().map(vehicle => vehicle.id)
+        return listed.join(",") !== targets.join(",")
+    }
+
+    function _rebuildList() {
+        const rebuild = _steps[0].rebuild
+        rebuild()
+        // A click meant for the old list must not accept the new one
+        _acceptEnabled = false
+        unlockTimer.restart()
+    }
+
+    function _rebuildIfStale() {
+        if (QGroundControl.multiVehicleManager.vehicles.count > 0 && _listIsStale()) {
+            _rebuildList()
+        }
     }
 
     function confirmLand() {
@@ -128,8 +158,9 @@ Item {
         return row
     }
 
-    function _sendOnceRow(row) {
-        row.outcome = qsTr("Sent once, may not arrive")
+    // Hold and mode changes go out every attempt, but a vehicle without a link may not get any of them
+    function _commLostRow(row) {
+        row.outcome = qsTr("May not arrive (comm lost)")
         row.outcomeColor = qgcPal.warningText
         return row
     }
@@ -152,7 +183,7 @@ Item {
             return _skipRow(row, qsTr("Skipped (not flying)"))
         }
         if (vehicle.vehicleLinkManager.communicationLost) {
-            return _sendOnceRow(row)
+            return _commLostRow(row)
         }
         row.outcome = _leaveMissionText(vehicle, holdMode)
         row.outcomeBold = true
@@ -168,7 +199,7 @@ Item {
             return _skipRow(row, qsTr("Skipped (already in %1)").arg(mode))
         }
         if (vehicle.vehicleLinkManager.communicationLost) {
-            return _sendOnceRow(row)
+            return _commLostRow(row)
         }
         row.outcome = _leaveMissionText(vehicle, mode)
         row.outcomeBold = true
@@ -178,11 +209,12 @@ Item {
     /// position: place of the vehicle among the ones that start, which delays it in a one by one start
     function _startMissionRow(vehicle, position) {
         let row = _modeCommandRow(vehicle)
-        if (vehicle.missionFlightMode === "") {
-            return _skipRow(row, qsTr("Not supported (no mission mode)"))
+        // FleetCommandController: a vehicle has a mission when it has at least 2 items (item 0 is home)
+        if (mainWindow.fleetController.missionItemCount(vehicle.id) < 2) {
+            return _skipRow(row, qsTr("Skipped (no mission)"))
         }
         if (vehicle.vehicleLinkManager.communicationLost) {
-            return _sendOnceRow(row)
+            return _skipRow(row, qsTr("Skipped (comm lost)"))
         }
         row.outcomeBold = true
         if (vehicle.underway) {
@@ -210,6 +242,7 @@ Item {
         step.message = qsTr("Every flying vehicle stops where it is until you send another command.")
         step.confirmText = qsTr("HOLD %1").arg(mainWindow.fleetTargetWord)
         step.accentColor = qgcPal.colorBlue
+        step.rebuild = () => root.confirmHold()
         show([step], function() { mainWindow.fleetController.holdAll() })
     }
 
@@ -223,6 +256,7 @@ Item {
         step.message = qsTr("%1 vehicles will switch to %2.").arg(rows.filter(row => row.selectable).length).arg(mode)
         step.confirmText = qsTr("%1 %2").arg(mode.toUpperCase()).arg(mainWindow.fleetTargetWord)
         step.accentColor = qgcPal.colorBlue
+        step.rebuild = () => root.confirmSetMode(mode)
         show([step], function() { mainWindow.fleetController.setModeAll(mode) })
     }
 
@@ -246,6 +280,7 @@ Item {
         step.message = message
         step.confirmText = qsTr("START MISSION %1").arg(count)
         step.accentColor = qgcPal.colorGreen
+        step.rebuild = () => root.confirmStartMission()
         show([step], function() { mainWindow.fleetController.startMissionAll() })
     }
 
@@ -267,6 +302,26 @@ Item {
         id: unlockTimer
         interval: root.secondStepDelayMs
         onTriggered: root._acceptEnabled = true
+    }
+
+    Connections {
+        target: mainWindow
+
+        function onFleetTargetIdsChanged() {
+            root._rebuildIfStale()
+        }
+
+        function onFleetRestrictToTargetsChanged() {
+            root._rebuildIfStale()
+        }
+    }
+
+    Connections {
+        target: QGroundControl.multiVehicleManager.vehicles
+
+        function onCountChanged() {
+            root._rebuildIfStale()
+        }
     }
 
     Rectangle {

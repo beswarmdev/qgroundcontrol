@@ -126,11 +126,14 @@ Item {
             return battery ? _timeText(battery.timeRemaining.rawValue) : _unknown
         case "gps":
             return qsTr("%1 · %2").arg(_number(vehicle.gps.count.rawValue, 0)).arg(_number(vehicle.gps.hdop.rawValue, 1))
-        case "waypoint":
-            // QML knows the item the vehicle flies to, not how many items its mission has
-            return vehicle.missionFlightMode !== "" && vehicle.flightMode === vehicle.missionFlightMode
-                    ? String(vehicle.missionItemIndex.rawValue)
-                    : _unknown
+        case "waypoint": {
+            // The size of the mission is no property: read again with the clock, every second
+            _nowMs
+            const count = mainWindow.fleetController.missionItemCount(vehicle.id)
+            const inMission = vehicle.missionFlightMode !== "" && vehicle.flightMode === vehicle.missionFlightMode
+            // Item 0 is home, so a mission of count items has count - 1 waypoints
+            return inMission && count >= 2 ? qsTr("%1 / %2").arg(vehicle.missionItemIndex.rawValue).arg(count - 1) : _unknown
+        }
         case "link":
         case "linkLoss":
             if (vehicle.vehicleLinkManager.communicationLost) {
