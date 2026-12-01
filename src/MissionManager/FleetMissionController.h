@@ -12,6 +12,8 @@
 class MissionItem;
 class PlanMasterController;
 class QmlObjectListModel;
+class QTimer;
+class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetMissionControllerLog)
 
@@ -131,9 +133,45 @@ signals:
     void finished(int done, int total);
 
 private:
-    PlanMasterController* _plan = nullptr;
+    /// Marks rows, checks, profile and paths out of date; QML hears about it a moment later, C++ getters at once
+    void _invalidate();
+    void _invalidatePlan();
+    void _recalculate() const;
+    void _recalculateIfNeeded() const;
+    QList<int> _targetIds() const;
+    bool _planHasMission() const;
+    QList<MissionItem*> _planItems(QObject* parent) const;
+    void _connectVehicle(Vehicle* vehicle);
+    void _connectFence();
+    void _start(const QList<FleetMissionResult*>& results);
+    void _send(FleetMissionResult* result);
+    void _vehicleDone();
+    void _finish();
+    void _setBusy(bool busy);
+    FleetMissionResult* _resultFor(int vehicleId) const;
+
+    PlanMasterController* _plan = nullptr;  ///< Set back to nullptr when the plan is destroyed
     QVariantList _targetVehicleIds;
     bool _restrictToTargets = false;
     QmlObjectListModel* _results = nullptr;
     bool _busy = false;
+    QTimer* _notifyTimer = nullptr;
+    QList<QMetaObject::Connection> _planConnections;
+    QList<QMetaObject::Connection> _fenceConnections;
+    QObject* _sentItemsParent = nullptr;  ///< The plan as converted by the last sendToFleet, kept for retry()
+    QList<MissionItem*> _sentItems;
+    QList<int> _running;                  ///< Vehicles of the send or retry in progress
+    int _pending = 0;
+
+    mutable bool _dirty = true;
+    mutable bool _planDirty = true;
+    mutable QObject* _planItemsParent = nullptr;
+    mutable QList<MissionItem*> _planItemsCache;
+    mutable QVariantList _rows;
+    mutable QVariantList _checks;
+    mutable QVariantList _profile;
+    mutable QVariantList _movedPaths;
+    mutable bool _blocked = false;
+    mutable bool _hasMission = false;
+    mutable int _sendCount = 0;
 };

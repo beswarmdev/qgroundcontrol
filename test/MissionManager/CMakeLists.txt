@@ -18,6 +18,8 @@ target_sources(
         FWLandingPatternTest.h
         FleetGeoControllerTest.cc
         FleetGeoControllerTest.h
+        FleetMissionControllerTest.cc
+        FleetMissionControllerTest.h
         LandingComplexItemTest.cc
         LandingComplexItemTest.h
         MissionCommandTreeEditorTest.cc
@@ -137,6 +139,7 @@ add_qgc_test(CameraSpecTest LABELS Unit MissionManager)
 add_qgc_test(CorridorScanComplexItemTest LABELS Unit MissionManager RESOURCE_LOCK PlanViewSettings)
 add_qgc_test(FWLandingPatternTest LABELS Unit MissionManager)
 add_qgc_test(FleetGeoControllerTest LABELS Integration MissionManager TIMEOUT 240)
+add_qgc_test(FleetMissionControllerTest LABELS Integration MissionManager TIMEOUT 240)
 add_qgc_test(LandingComplexItemTest LABELS Unit MissionManager)
 add_qgc_test(MissionCommandTreeEditorTest LABELS Integration MissionManager TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})
 add_qgc_test(MissionCommandTreeTest LABELS Unit MissionManager)
