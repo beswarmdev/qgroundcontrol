@@ -7,13 +7,15 @@
 #include "QmlUITestBase.h"
 
 class MockLink;
+class QGeoCoordinate;
 class QQuickItem;
 class Vehicle;
 
 /// UI test for the Fly View fleet panel: vehicle list with link status, readiness pill and reason balloon, mute
-/// buttons, firmware labels, persisted collapse state, RTL ALL and TAKEOFF ALL sending at once, LAND ALL and
-/// REBOOT ALL waiting for the confirmation overlay in the middle of the screen, FORCE ARM ALL choosing its
-/// vehicles, the editable resend fields, and the layout next to the multi-vehicle panel.
+/// buttons, firmware labels, persisted collapse state, the order and texts of the command rows, RTL ALL and TAKEOFF ALL
+/// sending at once, LAND ALL, REBOOT ALL, HOLD ALL, Mode for ALL and START MISSION ALL waiting for the confirmation
+/// overlay in the middle of the screen, FORCE ARM ALL choosing its vehicles, the editable resend fields, the Cards and
+/// Table layouts, the shortcut to the Fleet view, and the layout next to the multi-vehicle panel.
 class FlyViewFleetPanelUITest : public QmlUITestBase
 {
     Q_OBJECT
@@ -34,7 +36,12 @@ private slots:
     void _testFleetPanelStaysBelowCameraControls();
     void _testActionButtonsStayPutWhileRetrying();
     void _testPanelIsScaledUp();
-    void _testButtonRowsOrder();
+    void _testCommandRows();
+    void _testHoldConfirm();
+    void _testModeRow();
+    void _testStartMissionConfirm();
+    void _testTableLayout();
+    void _testOpenFleetView();
     void _testArmablePillFollowsReadiness();
     void _testArmReasonBalloon();
     void _testMuteButtonsMuteChosenVehicles();
@@ -67,6 +74,12 @@ private:
 
     /// Takeoff makes the vehicle airborne, which creates QGCPressure and warns on hosts without a pressure backend.
     void _ignorePressureSensorNoise();
+
+    /// Uploads a takeoff and one waypoint near \a home to \a vehicle and waits until the vehicle has them.
+    void _writeMission(Vehicle* vehicle, const QGeoCoordinate& home);
+
+    /// The confirmation overlay shows \a outcome in the row of \a vehicle.
+    bool _confirmRowSays(const Vehicle* vehicle, const QString& outcome);
 
     QVariant _savedAttempts;
     QVariant _savedInterval;

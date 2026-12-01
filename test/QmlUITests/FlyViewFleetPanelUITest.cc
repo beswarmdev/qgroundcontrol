@@ -1,5 +1,7 @@
 #include "FlyViewFleetPanelUITest.h"
 
+#include <algorithm>
+
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
@@ -7,8 +9,10 @@
 #include <QtCore/QVariant>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QWindow>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
@@ -16,6 +20,8 @@
 #include "FleetCommandController.h"
 #include "FlyViewSettings.h"
 #include "LinkManager.h"
+#include "MissionItem.h"
+#include "MissionManager.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QmlObjectListModel.h"
@@ -35,6 +41,7 @@ constexpr int kFleetPanelCameraControlsMinHeight = 100;
 // Where QGroundControl.saveBoolGlobalSetting() keeps the panel's expanded state (QGroundControlQmlGlobal, private)
 constexpr const char* kFleetPanelSettingsGroup = "QGCQml";
 constexpr const char* kFleetPanelExpandedKey = "FlyViewFleetPanelExpanded";
+constexpr const char* kFleetPanelTableLayoutKey = "FleetPanelTableLayout";
 
 /// Raw stored value: invalid while the panel never saved its state.
 QVariant fleetPanelStoredExpanded()
@@ -114,6 +121,23 @@ QRectF fleetPanelPopupRect(const QObject* popup)
     return QRectF(topLeft, QSizeF(popup->property("width").toReal(), popup->property("height").toReal()));
 }
 
+/// The first visible item at or below \a root whose text is \a text.
+QQuickItem* fleetPanelItemWithText(QQuickItem* root, const QString& text)
+{
+    if (!root->isVisible()) {
+        return nullptr;
+    }
+    if (root->property("text").toString() == text) {
+        return root;
+    }
+    for (QQuickItem* const child : root->childItems()) {
+        if (QQuickItem* const found = fleetPanelItemWithText(child, text)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 QString FlyViewFleetPanelUITest::_visibleItemText(const QString& objectName)
@@ -180,6 +204,50 @@ void FlyViewFleetPanelUITest::_ignorePressureSensorNoise()
                      QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
     ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+}
+
+void FlyViewFleetPanelUITest::_writeMission(Vehicle* vehicle, const QGeoCoordinate& home)
+{
+    const auto makeItem = [](int sequenceNumber, MAV_CMD command, MAV_FRAME frame, const QGeoCoordinate& coordinate,
+                             double altitude) {
+        auto* const item = new MissionItem();
+        item->setSequenceNumber(sequenceNumber);
+        item->setCommand(command);
+        item->setFrame(frame);
+        item->setParam5(coordinate.latitude());
+        item->setParam6(coordinate.longitude());
+        item->setParam7(altitude);
+        return item;
+    };
+
+    MissionManager* const missionManager = vehicle->missionManager();
+    // The mission read at connection must be over before a write starts
+    QTRY_VERIFY_WITH_TIMEOUT(!missionManager->inProgress(), TestTimeout::mediumMs());
+    QSignalSpy sendCompleteSpy(missionManager, &MissionManager::sendComplete);
+    QVERIFY(sendCompleteSpy.isValid());
+    // Sequence 0 is the home position; the manager takes the items
+    missionManager->writeMissionItems(
+        {makeItem(0, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, home, home.altitude()),
+         makeItem(1, MAV_CMD_NAV_TAKEOFF, MAV_FRAME_GLOBAL_RELATIVE_ALT, home, 10.0),
+         makeItem(2, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, home.atDistanceAndAzimuth(50.0, 0.0), 10.0)});
+    QTRY_COMPARE_WITH_TIMEOUT(sendCompleteSpy.count(), 1, TestTimeout::mediumMs());
+    QVERIFY2(!sendCompleteSpy.at(0).at(0).toBool(), "The mission upload failed");
+    QVERIFY(missionManager->missionItems().count() >= 2);
+}
+
+bool FlyViewFleetPanelUITest::_confirmRowSays(const Vehicle* vehicle, const QString& outcome)
+{
+    QQuickItem* const list = findVisibleItem(_rootItem, QStringLiteral("fleetConfirmVehicleList"), 0);
+    if (!list) {
+        return false;
+    }
+    QQuickItem* const name = fleetPanelItemWithText(list, QStringLiteral("Vehicle %1").arg(vehicle->id()));
+    QQuickItem* const text = fleetPanelItemWithText(list, outcome);
+    if (!name || !text) {
+        return false;
+    }
+    // The cells of one row share their vertical middle
+    return qAbs(fleetPanelSceneRect(name).center().y() - fleetPanelSceneRect(text).center().y()) < name->height() / 2;
 }
 
 void FlyViewFleetPanelUITest::init()
@@ -628,9 +696,11 @@ void FlyViewFleetPanelUITest::_testActionButtonsStayPutWhileRetrying()
 
             QList<QQuickItem*> buttons;
             QList<qreal> tops;
-            for (const QString& name : {QStringLiteral("fleetTakeoffAllButton"), QStringLiteral("fleetRebootAllButton"),
-                                        QStringLiteral("fleetForceArmAllButton"), QStringLiteral("fleetRtlAllButton"),
-                                        QStringLiteral("fleetLandAllButton")}) {
+            for (const QString& name :
+                 {QStringLiteral("fleetTakeoffAllButton"), QStringLiteral("fleetStartMissionAllButton"),
+                  QStringLiteral("fleetRebootAllButton"), QStringLiteral("fleetForceArmAllButton"),
+                  QStringLiteral("fleetHoldAllButton"), QStringLiteral("fleetRtlAllButton"),
+                  QStringLiteral("fleetLandAllButton")}) {
                 QQuickItem* const button = findVisibleItem(_rootItem, name, TestTimeout::longMs());
                 QVERIFY2(button, qPrintable(name + QStringLiteral(" not visible")));
                 buttons.append(button);
@@ -700,7 +770,7 @@ void FlyViewFleetPanelUITest::_testPanelIsScaledUp()
                     });
 }
 
-void FlyViewFleetPanelUITest::_testButtonRowsOrder()
+void FlyViewFleetPanelUITest::_testCommandRows()
 {
     if (!apmFirmwareSupported()) {
         QSKIP("ArduPilot firmware not supported");
@@ -709,35 +779,271 @@ void FlyViewFleetPanelUITest::_testButtonRowsOrder()
     runWithMockLink(
         [] { return MockLink::startAPMArduCopterMockLink(); },
         [this](QPointer<MockLink>, Vehicle*) {
-            const auto button = [this](const char* objectName) {
-                return findVisibleItem(_rootItem, QLatin1String(objectName), TestTimeout::longMs());
+            // Rows from top to bottom, each followed by its controls from left to right
+            const QList<QStringList> rows = {
+                {QStringLiteral("fleetStopRow"), QStringLiteral("fleetHoldAllButton"),
+                 QStringLiteral("fleetRtlAllButton"), QStringLiteral("fleetLandAllButton")},
+                {QStringLiteral("fleetModeRow"), QStringLiteral("fleetModeCombo"),
+                 QStringLiteral("fleetModeSetButton")},
+                {QStringLiteral("fleetTakeoffMissionRow"), QStringLiteral("fleetTakeoffAllButton"),
+                 QStringLiteral("fleetStartMissionAllButton")},
+                {QStringLiteral("fleetForceArmRow"), QStringLiteral("fleetForceArmAllButton"),
+                 QStringLiteral("fleetRebootAllButton")},
+                {QStringLiteral("fleetResendRow")}};
+
+            // The layout rounds fractional sizes, which moves an item by half a pixel at most
+            qreal previousBottom = -1.0;
+            for (const QStringList& names : rows) {
+                QQuickItem* const row = findVisibleItem(_rootItem, names.first(), TestTimeout::longMs());
+                QVERIFY2(row, qPrintable(names.first() + QStringLiteral(" not visible")));
+                const QRectF rowRect = fleetPanelSceneRect(row);
+                QVERIFY2(rowRect.top() >= previousBottom - 1.0,
+                         qPrintable(names.first() + QStringLiteral(" is not below the row before it")));
+                previousBottom = rowRect.bottom();
+
+                qreal previousRight = -1.0;
+                for (const QString& name : names.mid(1)) {
+                    QQuickItem* const item = findVisibleItem(_rootItem, name, 0);
+                    QVERIFY2(item && row->isAncestorOf(item),
+                             qPrintable(QStringLiteral("%1 is not in %2").arg(name, names.first())));
+                    const QRectF itemRect = fleetPanelSceneRect(item);
+                    QVERIFY2(itemRect.left() >= previousRight - 1.0,
+                             qPrintable(name + QStringLiteral(" is not right of the control before it")));
+                    previousRight = itemRect.right();
+                }
+            }
+            for (const QString& oldRow : {QStringLiteral("fleetRtlRow"), QStringLiteral("fleetTakeoffLandRow")}) {
+                QVERIFY2(!findItem(_rootItem, oldRow), qPrintable(oldRow + QStringLiteral(" still exists")));
+            }
+
+            const QList<QPair<QString, QString>> buttonTexts = {
+                {QStringLiteral("fleetHoldAllButton"), QStringLiteral("HOLD ALL")},
+                {QStringLiteral("fleetRtlAllButton"), QStringLiteral("RTL ALL")},
+                {QStringLiteral("fleetLandAllButton"), QStringLiteral("LAND ALL")},
+                {QStringLiteral("fleetModeSetButton"), QStringLiteral("SET")},
+                {QStringLiteral("fleetTakeoffAllButton"), QStringLiteral("TAKEOFF ALL 5 m")},
+                {QStringLiteral("fleetStartMissionAllButton"), QStringLiteral("START MISSION ALL")},
+                {QStringLiteral("fleetForceArmAllButton"), QStringLiteral("FORCE ARM ALL")},
+                {QStringLiteral("fleetRebootAllButton"), QStringLiteral("REBOOT ALL")}};
+            for (const auto& [name, text] : buttonTexts) {
+                QCOMPARE(_visibleItemText(name), text);
+            }
+            const QQuickItem* const modeRow = findVisibleItem(_rootItem, QStringLiteral("fleetModeRow"), 0);
+            QVERIFY(modeRow);
+            const QStringList modeRowTexts = _descendantTexts(modeRow);
+            QVERIFY2(modeRowTexts.contains(QStringLiteral("Mode for ALL")),
+                     qPrintable(modeRowTexts.join(QStringLiteral(" | "))));
+        });
+}
+
+void FlyViewFleetPanelUITest::_testHoldConfirm()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink>, Vehicle* vehicle) {
+            QVERIFY(!vehicle->armed());
+            const QString modeBefore = vehicle->flightMode();
+
+            QVERIFY(clickButton(QStringLiteral("fleetHoldAllButton")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), TestTimeout::mediumMs()),
+                     "HOLD ALL did not open the confirmation overlay");
+            QCOMPARE(_visibleItemText(QStringLiteral("fleetConfirmTitle")), QStringLiteral("HOLD ALL VEHICLES"));
+            QCOMPARE(_visibleItemText(QStringLiteral("fleetConfirmMessage")),
+                     QStringLiteral("Every flying vehicle stops where it is until you send another command."));
+
+            QQuickItem* const list =
+                findVisibleItem(_rootItem, QStringLiteral("fleetConfirmVehicleList"), TestTimeout::shortMs());
+            QVERIFY2(list, "The confirmation does not list the vehicles");
+            const QStringList texts = _descendantTexts(list);
+            for (const QString& column :
+                 {QStringLiteral("Vehicle"), QStringLiteral("Now"), QStringLiteral("Will be")}) {
+                QVERIFY2(texts.contains(column), qPrintable(texts.join(QStringLiteral(" | "))));
+            }
+            QVERIFY2(_confirmRowSays(vehicle, QStringLiteral("Skipped (not flying)")),
+                     qPrintable(texts.join(QStringLiteral(" | "))));
+
+            QVERIFY(clickButton(QStringLiteral("fleetConfirmCancelButton")));
+            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), 0),
+                                     TestTimeout::shortMs());
+            QCOMPARE(vehicle->flightMode(), modeBefore);
+        });
+}
+
+void FlyViewFleetPanelUITest::_testModeRow()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink>, Vehicle* vehicle) {
+            const QString loiter = QStringLiteral("Loiter");
+            QVERIFY(vehicle->flightMode() != loiter);
+
+            QQuickItem* const combo =
+                findVisibleItem(_rootItem, QStringLiteral("fleetModeCombo"), TestTimeout::longMs());
+            QVERIFY2(combo, "Mode combo not visible");
+            int loiterIndex = -1;
+            const auto findLoiter = [combo, &loiter, &loiterIndex] {
+                return QMetaObject::invokeMethod(combo, "find", Q_RETURN_ARG(int, loiterIndex),
+                                                 Q_ARG(QString, loiter)) &&
+                       loiterIndex >= 0;
             };
-            QQuickItem* const rtl = button("fleetRtlAllButton");
-            QQuickItem* const takeoff = button("fleetTakeoffAllButton");
-            QQuickItem* const land = button("fleetLandAllButton");
-            QQuickItem* const forceArm = button("fleetForceArmAllButton");
-            QQuickItem* const reboot = button("fleetRebootAllButton");
-            QQuickItem* const resend = button("fleetResendRow");
-            QVERIFY2(rtl && takeoff && land && forceArm && reboot && resend, "A panel button is not visible");
+            QTRY_VERIFY2_WITH_TIMEOUT(findLoiter(), "Loiter is not one of the modes for all", TestTimeout::mediumMs());
+            QVERIFY(combo->setProperty("currentIndex", loiterIndex));
+            QVERIFY(QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, loiterIndex)));
 
-            // The layout rounds fractional heights, which moves an item by half a pixel at most
-            const qreal rtlTop = fleetPanelSceneRect(rtl).top();
-            const qreal takeoffTop = fleetPanelSceneRect(takeoff).top();
-            const qreal landTop = fleetPanelSceneRect(land).top();
-            const qreal forceArmTop = fleetPanelSceneRect(forceArm).top();
-            const qreal rebootTop = fleetPanelSceneRect(reboot).top();
-            const qreal resendTop = fleetPanelSceneRect(resend).top();
-            QVERIFY2(rtlTop < takeoffTop, "RTL ALL is not above TAKEOFF ALL");
-            QVERIFY2(qAbs(takeoffTop - landTop) <= 1.0, "TAKEOFF ALL and LAND ALL are not in the same row");
-            QVERIFY2(takeoffTop < forceArmTop, "TAKEOFF ALL is not above FORCE ARM ALL");
-            QVERIFY2(qAbs(forceArmTop - rebootTop) <= 1.0, "FORCE ARM ALL and REBOOT ALL are not in the same row");
-            QVERIFY2(forceArmTop < resendTop, "FORCE ARM ALL is not above the resend row");
+            QVERIFY(clickButton(QStringLiteral("fleetModeSetButton")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), TestTimeout::mediumMs()),
+                     "SET did not open the confirmation overlay");
+            QCOMPARE(_visibleItemText(QStringLiteral("fleetConfirmTitle")), QStringLiteral("LOITER FOR ALL VEHICLES"));
+            QVERIFY2(_visibleItemText(QStringLiteral("fleetConfirmMessage"))
+                         .contains(QStringLiteral("will switch to Loiter")),
+                     qPrintable(_visibleItemText(QStringLiteral("fleetConfirmMessage"))));
 
-            QVERIFY2(rtl->width() >= takeoff->width() + land->width(),
-                     qPrintable(QStringLiteral("RTL ALL is %1 wide, narrower than TAKEOFF ALL (%2) plus LAND ALL (%3)")
-                                    .arg(rtl->width())
-                                    .arg(takeoff->width())
-                                    .arg(land->width())));
+            QVERIFY(clickButton(QStringLiteral("fleetConfirmAcceptButton")));
+            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), 0),
+                                     TestTimeout::shortMs());
+            QTRY_COMPARE_WITH_TIMEOUT(vehicle->flightMode(), loiter, TestTimeout::longMs());
+        });
+}
+
+void FlyViewFleetPanelUITest::_testStartMissionConfirm()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink> firstLink, Vehicle* vehicleA) {
+            QPointer<MockLink> secondLink;
+            Vehicle* vehicleB = nullptr;
+            _connectSecondArduCopter(secondLink, vehicleB);
+            if (QTest::currentTestFailed()) {
+                return;
+            }
+            const auto disconnectSecondLink =
+                qScopeGuard([this, secondLink] { _disconnectSecondArduCopter(secondLink); });
+
+            // Only vehicle A has a mission
+            _writeMission(vehicleA, firstLink->homeCoordinate());
+            if (QTest::currentTestFailed()) {
+                return;
+            }
+            QVERIFY(vehicleB->missionManager()->missionItems().count() < 2);
+
+            QVERIFY(clickButton(QStringLiteral("fleetStartMissionAllButton")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), TestTimeout::mediumMs()),
+                     "START MISSION ALL did not open the confirmation overlay");
+            QCOMPARE(_visibleItemText(QStringLiteral("fleetConfirmTitle")), QStringLiteral("START MISSION ALL"));
+            QVERIFY2(_visibleItemText(QStringLiteral("fleetConfirmMessage"))
+                         .contains(QStringLiteral("will arm, take off and fly their mission.")),
+                     qPrintable(_visibleItemText(QStringLiteral("fleetConfirmMessage"))));
+
+            QQuickItem* const list =
+                findVisibleItem(_rootItem, QStringLiteral("fleetConfirmVehicleList"), TestTimeout::shortMs());
+            QVERIFY2(list, "The confirmation does not list the vehicles");
+            const QString texts = _descendantTexts(list).join(QStringLiteral(" | "));
+            QVERIFY2(_confirmRowSays(vehicleA, QStringLiteral("Take off and fly it")), qPrintable(texts));
+            QVERIFY2(_confirmRowSays(vehicleB, QStringLiteral("Skipped (no mission)")), qPrintable(texts));
+
+            QVERIFY(clickButton(QStringLiteral("fleetConfirmCancelButton")));
+            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), 0),
+                                     TestTimeout::shortMs());
+            QVERIFY(!vehicleA->armed());
+        });
+}
+
+void FlyViewFleetPanelUITest::_testTableLayout()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    // The panel starts with the cards when nothing was saved; leave the stored layout as found
+    const QVariant savedLayout = fleetPanelStoredGlobal(kFleetPanelTableLayoutKey);
+    const auto restoreLayout =
+        qScopeGuard([savedLayout] { fleetPanelStoreGlobal(kFleetPanelTableLayoutKey, savedLayout); });
+    fleetPanelStoreGlobal(kFleetPanelTableLayoutKey, QVariant());
+    const auto storedTableLayout = [] { return fleetPanelStoredGlobal(kFleetPanelTableLayoutKey).toBool(); };
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this, &storedTableLayout](QPointer<MockLink>, Vehicle* vehicle) {
+            const QString cardName = _vehicleObjectName(QStringLiteral("fleetVehicleRow_"), vehicle);
+            const QString tableRowName = _vehicleObjectName(QStringLiteral("fleetPanel_tableRow_"), vehicle);
+            QQuickItem* const panel =
+                findVisibleItem(_rootItem, QStringLiteral("flyViewFleetPanel"), TestTimeout::longMs());
+            QVERIFY2(panel, "Fleet panel not visible");
+            QVERIFY2(findVisibleItem(_rootItem, cardName, TestTimeout::longMs()), "Vehicle card not shown");
+            QVERIFY(!findVisibleItem(_rootItem, tableRowName, 0));
+            const qreal cardsWidth = panel->width();
+
+            QVERIFY(clickButton(QStringLiteral("fleetPanel_layoutTable")));
+            QVERIFY2(findVisibleItem(_rootItem, tableRowName, TestTimeout::shortMs()), "Table row not shown");
+            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, cardName, 0), TestTimeout::shortMs());
+            QTRY_VERIFY_WITH_TIMEOUT(storedTableLayout(), TestTimeout::shortMs());
+            QTRY_VERIFY2_WITH_TIMEOUT(
+                panel->width() > cardsWidth,
+                qPrintable(
+                    QStringLiteral("Panel %1 wide in table layout, %2 with cards").arg(panel->width()).arg(cardsWidth)),
+                TestTimeout::shortMs());
+
+            // Every column of the compact table has a header
+            const QQuickItem* const table = findVisibleItem(_rootItem, QStringLiteral("fleetPanel_table"), 0);
+            QVERIFY2(table, "Table not shown");
+            const QStringList tableTexts = _descendantTexts(table);
+            for (const QString& column :
+                 {QStringLiteral("Vehicle"), QStringLiteral("Mode"), QStringLiteral("Alt"), QStringLiteral("Battery"),
+                  QStringLiteral("Nearest"), QStringLiteral("Link")}) {
+                const bool found = std::any_of(tableTexts.cbegin(), tableTexts.cend(),
+                                               [&column](const QString& text) { return text.startsWith(column); });
+                QVERIFY2(found, qPrintable(column + QStringLiteral(" missing from ") +
+                                           tableTexts.join(QStringLiteral(" | "))));
+            }
+
+            QVERIFY(clickButton(QStringLiteral("fleetPanel_layoutCards")));
+            QVERIFY2(findVisibleItem(_rootItem, cardName, TestTimeout::shortMs()), "Vehicle card not shown again");
+            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, tableRowName, 0), TestTimeout::shortMs());
+            QTRY_VERIFY_WITH_TIMEOUT(!storedTableLayout(), TestTimeout::shortMs());
+
+            QVERIFY(clickButton(QStringLiteral("fleetPanel_layoutTable")));
+            QTRY_VERIFY_WITH_TIMEOUT(storedTableLayout(), TestTimeout::shortMs());
+        });
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    // A new panel comes back in the layout chosen last
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink>, Vehicle* vehicle) {
+            QVERIFY2(findVisibleItem(_rootItem, _vehicleObjectName(QStringLiteral("fleetPanel_tableRow_"), vehicle),
+                                     TestTimeout::longMs()),
+                     "The table layout was not remembered");
+        });
+}
+
+void FlyViewFleetPanelUITest::_testOpenFleetView()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink>, Vehicle*) {
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetPanel_openFleetView"), TestTimeout::longMs()),
+                     "Fleet view shortcut not shown");
+            QVERIFY(clickButton(QStringLiteral("fleetPanel_openFleetView")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetView_flightStatusPage"), TestTimeout::mediumMs()),
+                     "The shortcut did not open the Flight status page of the Fleet view");
         });
 }
 
