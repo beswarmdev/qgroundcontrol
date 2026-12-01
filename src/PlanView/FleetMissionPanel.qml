@@ -43,9 +43,15 @@ Rectangle {
         return value === undefined || value === null || isNaN(value) ? "—" : String(Math.round(value * 10) / 10)
     }
 
+    /// A number typed with a dot or a comma ("1.5", "1,5", "-3"); NaN for anything else
+    function _parseMetres(text) {
+        const normalized = text.trim().replace(",", ".")
+        return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(normalized) ? Number(normalized) : NaN
+    }
+
     function _setStep(axis, text) {
-        const value = Number(text)
-        if (text === "" || isNaN(value)) {
+        const value = _parseMetres(text)
+        if (isNaN(value)) {
             return
         }
         switch (axis) {
@@ -61,8 +67,8 @@ Rectangle {
     }
 
     function _setOffset(vehicleId, axis, text) {
-        const value = Number(text)
-        if (text === "" || isNaN(value)) {
+        const value = _parseMetres(text)
+        if (isNaN(value)) {
             return
         }
         let offset = BeSwarmFleetSettings.missionOffset(vehicleId)
@@ -329,7 +335,8 @@ Rectangle {
                             text: String(stepField._value)
                             onEditingFinished: {
                                 root._setStep(stepField.modelData.axis, text)
-                                text = String(stepField._value)
+                                // Shows the stored value again, which also turns down what was not a number
+                                text = Qt.binding(() => String(stepField._value))
                             }
                         }
                     }
@@ -424,7 +431,11 @@ Rectangle {
                                 enabled: root._perVehicle
                                 numericValuesOnly: true
                                 text: root._metres(tableRow.modelData[offsetField.modelData])
-                                onEditingFinished: root._setOffset(tableRow.modelData.vehicleId, offsetField.modelData, text)
+                                onEditingFinished: {
+                                    root._setOffset(tableRow.modelData.vehicleId, offsetField.modelData, text)
+                                    // Shows the stored value again, which also turns down what was not a number
+                                    text = Qt.binding(() => root._metres(tableRow.modelData[offsetField.modelData]))
+                                }
                             }
                         }
 

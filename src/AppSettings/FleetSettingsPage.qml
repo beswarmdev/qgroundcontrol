@@ -373,20 +373,16 @@ Rectangle {
                     showUnits: true
                     unitsLabel: qsTr("m")
                     text: String(BeSwarmFleetSettings.proximityRadiusM)
-                    // BeSwarmFleetSettings::kMinProximityRadiusM and kMaxProximityRadiusM, which QML cannot read
-                    validator: DoubleValidator {
-                        bottom: 0.5
-                        top: 100
-                        decimals: 1
-                        notation: DoubleValidator.StandardNotation
-                        // parseFloat below reads a dot
-                        locale: "C"
-                    }
                     onEditingFinished: {
-                        const radius = parseFloat(text)
-                        if (!isNaN(radius)) {
+                        // "1,5" and "1.5" both mean 1.5 m
+                        const normalized = text.trim().replace(",", ".")
+                        const radius = /^\d+\.?\d*$|^\.\d+$/.test(normalized) ? Number(normalized) : NaN
+                        // BeSwarmFleetSettings::kMinProximityRadiusM and kMaxProximityRadiusM, which QML cannot read
+                        if (radius >= 0.5 && radius <= 100) {
                             BeSwarmFleetSettings.proximityRadiusM = radius
                         }
+                        // Shows the stored value again, which also turns down what was not a radius
+                        text = Qt.binding(() => String(BeSwarmFleetSettings.proximityRadiusM))
                     }
                 }
             }
