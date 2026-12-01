@@ -29,6 +29,8 @@ Item {
     property var    _vehicleLabels:     _buildVehicleLabels()
     property int    _vehicleIndex:      _indexOfControllerVehicle()
     property bool   _compareMode:       false
+    property bool   _compareOpened:     false   // The compare tab was shown once, so its content exists
+    readonly property string _searchDisplayText: searchText.displayText
 
     function _buildVehicleLabels() {
         let labels = []
@@ -302,6 +304,7 @@ Item {
             controller.showModifiedOnly  = (currentIndex === 1)
             controller.showFavoritesOnly = (currentIndex === 2)
             _compareMode                 = (currentIndex === 3)
+            _compareOpened               = _compareOpened || _compareMode
         }
 
         QGCGroupBoxTab { title: qsTr("Full List") }
@@ -566,12 +569,17 @@ Item {
                 }
             }
 
-            FleetParameterCompare {
+            // Built when the tab is first opened, so the other tabs do not pay for it
+            Loader {
                 anchors.fill:   parent
+                active:         _compareOpened
                 visible:        _compareMode
-                sourceVehicle:  controller.vehicle
-                searchText:     searchText.displayText
-                editor:         _root
+
+                sourceComponent: FleetParameterCompare {
+                    sourceVehicle:  controller.vehicle
+                    searchText:     _root._searchDisplayText
+                    editor:         _root
+                }
             }
         }
     }
