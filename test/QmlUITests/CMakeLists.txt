@@ -63,6 +63,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/FleetMultiVehicleUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/FleetSbcColorsUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/FleetSbcColorsUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/FleetToolsUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/FleetToolsUITest.h
         # Manual perf benchmark: standalone-registered, deliberately NOT added
         # via add_qgc_test so no ctest/CI sweep ever runs it
         ${CMAKE_CURRENT_SOURCE_DIR}/GeoMapPerfUITest.cc
@@ -119,6 +121,7 @@ add_qgc_test(FlyViewROIAPMUITest LABELS Integration NoSanitizer TIMEOUT 120)
 add_qgc_test(FlyViewFleetPanelUITest LABELS Integration NoSanitizer TIMEOUT 180)
 add_qgc_test(FleetMultiVehicleUITest LABELS Integration NoSanitizer TIMEOUT 300)
 add_qgc_test(FleetSbcColorsUITest LABELS Integration NoSanitizer TIMEOUT 300)
+add_qgc_test(FleetToolsUITest LABELS Integration NoSanitizer TIMEOUT 300)
 add_qgc_test(NTRIPSettingsUITest LABELS Integration NoSanitizer TIMEOUT 120)
 add_qgc_test(OnboardLogUITest LABELS Integration NoSanitizer TIMEOUT 180)
 add_qgc_test(ParameterDiffDialogUITest LABELS Integration NoSanitizer TIMEOUT 180)
