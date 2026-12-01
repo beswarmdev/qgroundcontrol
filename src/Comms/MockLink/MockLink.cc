@@ -1,37 +1,36 @@
 #include "MockLink.h"
+#include "MAVLinkLib.h"
+#include "LinkManager.h"
+#include "MAVLinkProtocol.h"
+#include "MAVLinkSigning.h"
+#include "SecureMemory.h"
+#include "MockLinkCamera.h"
+#include "MockLinkFTP.h"
+#include "MockLinkGimbal.h"
+#include "MockLinkWorker.h"
+#include "QGCLoggingCategory.h"
+#include "FirmwarePlugin.h"
+#include "FactMetaData.h"
+#include "ParameterManager.h"
+#include "AppMessages.h"
+#include "QGCMath.h"
 
-#include <cmath>
-#include <cstring>
+#include "MockVideoStreamServer.h"
 
-#include <QtCore/QDateTime>
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QLatin1StringView>
 #include <QtCore/QMutexLocker>
-#include <QtCore/QRandomGenerator>
 #include <QtCore/QSet>
+#include <QtCore/QRandomGenerator>
 #include <QtCore/QTemporaryFile>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 
-#include "AppMessages.h"
-#include "FactMetaData.h"
-#include "FirmwarePlugin.h"
-#include "LinkManager.h"
-#include "MAVLinkLib.h"
-#include "MAVLinkProtocol.h"
-#include "MAVLinkSigning.h"
-#include "MockLinkCamera.h"
-#include "MockLinkFTP.h"
-#include "MockLinkGimbal.h"
-#include "MockLinkWorker.h"
-#include "MockVideoStreamServer.h"
-#include "ParameterManager.h"
-#include "QGCLoggingCategory.h"
-#include "QGCMath.h"
-#include "SecureMemory.h"
+#include <cmath>
+#include <cstring>
 
 QGC_LOGGING_CATEGORY(MockLinkLog, "Comms.MockLink.MockLink")
 QGC_LOGGING_CATEGORY(MockLinkVerboseLog, "Comms.MockLink.MockLink:verbose")
@@ -875,16 +874,19 @@ void MockLink::_sendHeartBeat()
 {
     // Like real firmware: ACTIVE while airborne, STANDBY on the ground (same condition as
     // EXTENDED_SYS_STATE landed state, and what ArduPilot's flying detection in QGC keys off)
-    const uint8_t mavState =
-        (_vehicleAltitudeAMSL > _defaultVehicleHomeAltitude) ? MAV_STATE_ACTIVE : MAV_STATE_STANDBY;
+    const uint8_t mavState = (_vehicleAltitudeAMSL > _defaultVehicleHomeAltitude) ? MAV_STATE_ACTIVE : MAV_STATE_STANDBY;
 
     mavlink_message_t msg{};
-    (void) mavlink_msg_heartbeat_pack_chan(_vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg,
-                                           _vehicleType,    // MAV_TYPE
-                                           _firmwareType,   // MAV_AUTOPILOT
-                                           _mavBaseMode,    // MAV_MODE
-                                           _mavCustomMode,  // custom mode
-                                           mavState         // MAV_STATE
+    (void) mavlink_msg_heartbeat_pack_chan(
+        _vehicleSystemId,
+        _vehicleComponentId,
+        _outgoingMavlinkChannel,
+        &msg,
+        _vehicleType,       // MAV_TYPE
+        _firmwareType,      // MAV_AUTOPILOT
+        _mavBaseMode,       // MAV_MODE
+        _mavCustomMode,     // custom mode
+        mavState            // MAV_STATE
     );
     respondWithMavlinkMessage(msg);
 }
@@ -2697,9 +2699,18 @@ void MockLink::_respondWithAutopilotVersion()
         reinterpret_cast<const uint8_t*>(&customVersion),  // middleware_custom_version,
         reinterpret_cast<const uint8_t*>(&customVersion),  // os_custom_version,
         _boardVendorId, _boardProductId,
-        _boardUid,                                         // uid
+        0,                                                 // uid
         0                                                  // uid2
     );
+
+    // The board identity is what tells two boards that share a MAV_SYSID apart
+    if (_boardUid != 0) {
+        mavlink_autopilot_version_t version{};
+        mavlink_msg_autopilot_version_decode(&msg, &version);
+        version.uid = _boardUid;
+        (void) mavlink_msg_autopilot_version_encode_chan(_vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel,
+                                                         &msg, &version);
+    }
     respondWithMavlinkMessage(msg);
 }
 

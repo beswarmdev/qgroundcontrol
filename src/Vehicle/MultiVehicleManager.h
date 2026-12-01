@@ -40,13 +40,10 @@ public:
     Q_INVOKABLE Vehicle* getVehicleById(quint32 vehicleId) const;
     Q_INVOKABLE void selectVehicle(quint32 vehicleId);
     Q_INVOKABLE void deselectVehicle(quint32 vehicleId);
-    Q_INVOKABLE void deselectAllVehicles();
-
-    QmlObjectListModel* vehicles() const { return _vehicles; }
-
-    QmlObjectListModel* selectedVehicles() const { return _selectedVehicles; }
-
-    Vehicle* offlineEditingVehicle() const { return _offlineEditingVehicle; }
+    Q_INVOKABLE void    deselectAllVehicles();
+    QmlObjectListModel *vehicles() const { return _vehicles; }
+    QmlObjectListModel *selectedVehicles() const { return _selectedVehicles; }
+    Vehicle *offlineEditingVehicle() const { return _offlineEditingVehicle; }
 
     FleetMessageModel* fleetMessages() const { return _fleetMessages; }
 

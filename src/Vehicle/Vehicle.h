@@ -1,14 +1,10 @@
 #pragma once
 
-#include <array>
-#include <atomic>
 #include <functional>
 #include <memory>
 
-#include <QtCore/QDateTime>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
-#include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QSharedPointer>
@@ -17,6 +13,9 @@
 #include <QtCore/QVariantList>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
+
+#include <array>
+#include <atomic>
 
 #include "QGCMAVLink.h"
 #include "VehicleFactGroup.h"
@@ -559,15 +558,11 @@ public:
     double          defaultHoverSpeed           () const { return _defaultHoverSpeed; }
     QString         firmwareTypeString          () const;
     QString         vehicleTypeString           () const;
-    bool autoDisarm();
-
-    bool orbitActive() const { return _orbitActive; }
-
-    QGCMapCircle* orbitMapCircle() { return _orbitMapCircle.get(); }
-
-    bool readyToFlyAvailable() const { return _readyToFlyAvailable; }
-
-    bool readyToFly() const { return _readyToFly; }
+    bool            autoDisarm                  ();
+    bool            orbitActive                 () const { return _orbitActive; }
+    QGCMapCircle*   orbitMapCircle              () { return _orbitMapCircle.get(); }
+    bool            readyToFlyAvailable         () const{ return _readyToFlyAvailable; }
+    bool            readyToFly                  () const{ return _readyToFly; }
 
     /// Speech from this vehicle is muted for the session (MultiVehicleManager keeps it per vehicle id)
     bool audioMuted() const;
