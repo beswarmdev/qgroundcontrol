@@ -34,10 +34,14 @@ public:
     Q_INVOKABLE void disable();
     /// Layer altitude of the vehicle in metres; NaN when it has none
     Q_INVOKABLE double layerFor(int sysId) const;
+    /// RTL_ALT_M the vehicle holds now, in metres; NaN when it is not connected or has no such parameter
+    Q_INVOKABLE double currentAltitude(int sysId) const;
 
 #ifdef QGC_UNITTEST_BUILD
     /// Forgets the layers without touching any vehicle
     void resetForTest();
+    /// Starts over from what the settings hold, as the program does when it starts
+    void reloadForTest();
 #endif
 
     static constexpr int kWriteTimeoutMs = 5000;
@@ -60,6 +64,9 @@ private:
 
     void _vehicleAdded(Vehicle* vehicle);
     void _vehicleReady(Vehicle* vehicle);
+    void _whenReady(Vehicle* vehicle);
+    void _loadSettings();
+    int _indexFor(int sysId) const;
     void _run(const QList<Job>& jobs);
     void _write(const Job& job);
     void _jobFinished(const Job& job, bool succeeded, const QString& reason);

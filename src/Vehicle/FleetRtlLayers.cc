@@ -28,14 +28,19 @@ const QString kRtlAltitudeParameter = QStringLiteral("RTL_ALT_M");
 FleetRtlLayers::FleetRtlLayers(QObject* parent)
     : QObject(parent)
 {
+    _loadSettings();
+
+    MultiVehicleManager* const manager = MultiVehicleManager::instance();
+    (void) connect(manager, &MultiVehicleManager::vehicleAdded, this, &FleetRtlLayers::_vehicleAdded);
+}
+
+void FleetRtlLayers::_loadSettings()
+{
     BeSwarmFleetSettings* const settings = BeSwarmFleetSettings::instance();
     _baseM = settings->layerBaseM();
     _stepM = settings->layerStepM();
     // A previous run left the layers on: every vehicle that connects now gets its layer again
     _enabled = (settings->returnMode() == QStringLiteral("layers"));
-
-    MultiVehicleManager* const manager = MultiVehicleManager::instance();
-    (void) connect(manager, &MultiVehicleManager::vehicleAdded, this, &FleetRtlLayers::_vehicleAdded);
 }
 
 FleetRtlLayers* FleetRtlLayers::instance()
@@ -62,6 +67,12 @@ void FleetRtlLayers::resetForTest()
     _setEnabled(false);
     BeSwarmFleetSettings::instance()->setReturnMode(QStringLiteral("same"));
 }
+
+void FleetRtlLayers::reloadForTest()
+{
+    _indexes.clear();
+    _loadSettings();
+}
 #endif
 
 void FleetRtlLayers::_setEnabled(bool enabled)
@@ -79,6 +90,21 @@ double FleetRtlLayers::layerFor(int sysId) const
         return std::nan("");
     }
     return _baseM + (it.value() * _stepM);
+}
+
+double FleetRtlLayers::currentAltitude(int sysId) const
+{
+    const Vehicle* const vehicle = MultiVehicleManager::instance()->getVehicleById(static_cast<quint32>(sysId));
+    ParameterManager* const parameterManager = vehicle ? vehicle->parameterManager() : nullptr;
+    if (!parameterManager || !parameterManager->parameterExists(ParameterManager::defaultComponentId,
+                                                                QStringLiteral("noremap.") + kRtlAltitudeParameter)) {
+        return std::nan("");
+    }
+
+    return parameterManager
+        ->getParameter(ParameterManager::defaultComponentId, QStringLiteral("noremap.") + kRtlAltitudeParameter)
+        ->rawValue()
+        .toDouble();
 }
 
 void FleetRtlLayers::enable(double baseM, double stepM)
@@ -102,7 +128,12 @@ void FleetRtlLayers::enable(double baseM, double stepM)
     QList<Job> jobs;
     for (qsizetype index = 0; index < ids.size(); index++) {
         _indexes.insert(ids.at(index), static_cast<int>(index));
-        jobs.append({ids.at(index), layerFor(ids.at(index)), false});
+        const Vehicle* const vehicle = MultiVehicleManager::instance()->getVehicleById(ids.at(index));
+        if (vehicle && vehicle->parameterManager() && !vehicle->parameterManager()->parametersReady()) {
+            // It gets its layer by itself as soon as its parameters are here (_vehicleAdded waits for them)
+        } else {
+            jobs.append({ids.at(index), layerFor(ids.at(index)), false});
+        }
     }
 
     emit layersChanged();
@@ -146,8 +177,13 @@ void FleetRtlLayers::_vehicleAdded(Vehicle* vehicle)
         return;
     }
 
+    _whenReady(vehicle);
+}
+
+void FleetRtlLayers::_whenReady(Vehicle* vehicle)
+{
     (void) connect(
-        parameterManager, &ParameterManager::parametersReadyChanged, this,
+        vehicle->parameterManager(), &ParameterManager::parametersReadyChanged, this,
         [this, vehicle](bool ready) {
             if (ready) {
                 _vehicleReady(vehicle);
@@ -161,20 +197,57 @@ void FleetRtlLayers::_vehicleReady(Vehicle* vehicle)
     BeSwarmFleetSettings* const settings = BeSwarmFleetSettings::instance();
     const int sysId = static_cast<int>(vehicle->id());
 
+    ParameterManager* const parameterManager = vehicle->parameterManager();
+    if (parameterManager && parameterManager->parameterExists(ParameterManager::defaultComponentId,
+                                                              QStringLiteral("noremap.") + kRtlAltitudeParameter)) {
+        // The panel shows what the vehicle holds, so it follows any change of the parameter
+        (void) connect(parameterManager->getParameter(ParameterManager::defaultComponentId,
+                                                      QStringLiteral("noremap.") + kRtlAltitudeParameter),
+                       &Fact::rawValueChanged, this, [this]() { emit layersChanged(); });
+    }
+
     if (_enabled) {
         if (!_indexes.contains(sysId)) {
-            int next = 0;
-            for (const int index : std::as_const(_indexes)) {
-                next = std::max(next, index + 1);
-            }
-            _indexes.insert(sysId, next);
+            _indexes.insert(sysId, _indexFor(sysId));
             emit layersChanged();
         }
         _run({{sysId, layerFor(sysId), false}});
     } else if ((settings->returnMode() == QStringLiteral("same")) &&
                !std::isnan(settings->rtlOriginalAltitude(sysId))) {
-        _run({{sysId, settings->rtlOriginalAltitude(sysId), true}});
+        // Only a vehicle that still holds the layer written here gets its old altitude back: if the value is
+        // another one, the board is not the one that was left with a layer (or someone changed it) and the stored
+        // altitude does not belong to it
+        const double current = currentAltitude(sysId);
+        const double layer = settings->rtlLayerAltitude(sysId);
+        if (!std::isnan(current) && !std::isnan(layer) && qFuzzyCompare(1.0 + current, 1.0 + layer)) {
+            _run({{sysId, settings->rtlOriginalAltitude(sysId), true}});
+        } else {
+            qCDebug(FleetRtlLayersLog) << "vehicle:" << sysId << "RTL_ALT_M is" << current << "not the layer" << layer
+                                       << "- stored altitude dropped";
+            settings->clearRtlOriginalAltitude(sysId);
+            settings->clearRtlLayerAltitude(sysId);
+        }
     }
+}
+
+int FleetRtlLayers::_indexFor(int sysId) const
+{
+    // The layer written in a previous run keeps its place, so the altitudes do not move from one run to the next
+    const double stored = BeSwarmFleetSettings::instance()->rtlLayerAltitude(sysId);
+    if (!std::isnan(stored) && (_stepM > 0)) {
+        const int index = qRound((stored - _baseM) / _stepM);
+        const bool taken =
+            std::any_of(_indexes.cbegin(), _indexes.cend(), [index](int other) { return other == index; });
+        if ((index >= 0) && !taken) {
+            return index;
+        }
+    }
+
+    int next = 0;
+    for (const int index : _indexes) {
+        next = std::max(next, index + 1);
+    }
+    return next;
 }
 
 void FleetRtlLayers::_run(const QList<Job>& jobs)
@@ -215,6 +288,10 @@ void FleetRtlLayers::_write(const Job& job)
                                                                    QStringLiteral("noremap.") + kRtlAltitudeParameter);
         settings->setRtlOriginalAltitude(job.sysId, current->rawValue().toDouble());
     }
+    if (!job.restore) {
+        // What is written here is what the vehicle must still hold for the stored altitude to be put back
+        settings->setRtlLayerAltitude(job.sysId, job.meters);
+    }
 
     FleetParameterWriter::write(
         vehicle, ParameterManager::defaultComponentId, kRtlAltitudeParameter, job.meters, kWriteTimeoutMs, this,
@@ -227,6 +304,7 @@ void FleetRtlLayers::_jobFinished(const Job& job, bool succeeded, const QString&
         _succeeded++;
         if (job.restore) {
             BeSwarmFleetSettings::instance()->clearRtlOriginalAltitude(job.sysId);
+            BeSwarmFleetSettings::instance()->clearRtlLayerAltitude(job.sysId);
         }
     } else {
         _failed++;

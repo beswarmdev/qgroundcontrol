@@ -17,6 +17,10 @@ private slots:
     void _testDisableRestores();
     void _testNewVehicleGetsNextLayer();
     void _testRestoreAfterRestartOfTheApp();
+    void _testNoRestoreWhenTheValueIsNotTheLayer();
+    void _testLayersKeepTheirOrderAfterRestartOfTheApp();
+    void _testEnableWhileParametersAreLoading();
+    void _testCurrentAltitudeIsTheVehicles();
 
 private:
     static Fact* _rtlAltitude(Vehicle* vehicle);

@@ -162,6 +162,10 @@ public:
     double rtlOriginalAltitude(int sysId) const;
     void setRtlOriginalAltitude(int sysId, double meters);
     void clearRtlOriginalAltitude(int sysId);
+    /// The RTL altitude layer last written to the vehicle; NaN when none is stored
+    double rtlLayerAltitude(int sysId) const;
+    void setRtlLayerAltitude(int sysId, double meters);
+    void clearRtlLayerAltitude(int sysId);
 
     Q_INVOKABLE static QList<QColor> autoPalette();
     static QStringList defaultExclusions();
@@ -211,4 +215,5 @@ private:
     QMap<int, QString> _groups;
     QMap<int, QString> _sbcLogUrls;
     QMap<int, double> _rtlOriginalAltitudes;
+    QMap<int, double> _rtlLayerAltitudes;
 };

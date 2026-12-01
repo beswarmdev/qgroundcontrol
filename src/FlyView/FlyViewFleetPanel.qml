@@ -119,7 +119,9 @@ Item {
         let parts = []
         const layer = FleetRtlLayers.layerFor(vehicle.id)
         if (!isNaN(layer)) {
-            parts.push(qsTr("RTL %1 m").arg(layer))
+            // What the vehicle holds, which is the layer unless the write failed or someone changed it since
+            const actual = FleetRtlLayers.currentAltitude(vehicle.id)
+            parts.push(qsTr("RTL %1 m").arg(isNaN(actual) ? layer : Math.round(actual * 10) / 10))
         }
         const group = BeSwarmFleetSettings.vehicleGroup(vehicle.id)
         if (group !== "") {

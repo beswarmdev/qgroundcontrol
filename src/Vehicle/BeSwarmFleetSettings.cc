@@ -87,6 +87,13 @@ BeSwarmFleetSettings::BeSwarmFleetSettings(QObject* parent)
             _rtlOriginalAltitudes.insert(sysId, meters);
         }
     });
+    readIds(QStringLiteral("rtlLayer"), [this](int sysId, const QVariant& value) {
+        bool ok = false;
+        const double meters = value.toDouble(&ok);
+        if (ok) {
+            _rtlLayerAltitudes.insert(sysId, meters);
+        }
+    });
 }
 
 void BeSwarmFleetSettings::_save(const QString& key, const QVariant& value) const
@@ -463,5 +470,23 @@ void BeSwarmFleetSettings::clearRtlOriginalAltitude(int sysId)
 {
     if (_rtlOriginalAltitudes.remove(sysId) > 0) {
         _save(idKey(QStringLiteral("rtlOriginal"), sysId), QVariant());
+    }
+}
+
+double BeSwarmFleetSettings::rtlLayerAltitude(int sysId) const
+{
+    return _rtlLayerAltitudes.value(sysId, std::nan(""));
+}
+
+void BeSwarmFleetSettings::setRtlLayerAltitude(int sysId, double meters)
+{
+    _rtlLayerAltitudes.insert(sysId, meters);
+    _save(idKey(QStringLiteral("rtlLayer"), sysId), meters);
+}
+
+void BeSwarmFleetSettings::clearRtlLayerAltitude(int sysId)
+{
+    if (_rtlLayerAltitudes.remove(sysId) > 0) {
+        _save(idKey(QStringLiteral("rtlLayer"), sysId), QVariant());
     }
 }
