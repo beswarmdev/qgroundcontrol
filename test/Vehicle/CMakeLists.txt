@@ -14,10 +14,14 @@ target_sources(
         APMParamValueTest.h
         APMStartMissionTest.cc
         APMStartMissionTest.h
+        BeSwarmFleetSettingsTest.cc
+        BeSwarmFleetSettingsTest.h
         FirmwarePluginTest.cc
         FirmwarePluginTest.h
         FleetCommandControllerTest.cc
         FleetCommandControllerTest.h
+        FleetDuplicateIdDetectorTest.cc
+        FleetDuplicateIdDetectorTest.h
         FleetMessageModelTest.cc
         FleetMessageModelTest.h
         FleetParameterCompareModelTest.cc
@@ -103,8 +107,10 @@ add_qgc_test(APMAirframeComponentControllerTest LABELS Integration Vehicle)
 add_qgc_test(APMCalibrationStatusTextTest LABELS Integration Vehicle)
 add_qgc_test(APMParamValueTest LABELS Integration Vehicle)
 add_qgc_test(APMStartMissionTest LABELS Integration Vehicle)
+add_qgc_test(BeSwarmFleetSettingsTest LABELS Unit Vehicle)
 add_qgc_test(FirmwarePluginTest LABELS Unit Vehicle)
 add_qgc_test(FleetCommandControllerTest LABELS Integration Vehicle TIMEOUT 240)
+add_qgc_test(FleetDuplicateIdDetectorTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetMessageModelTest LABELS Integration Vehicle)
 add_qgc_test(FleetParameterCompareModelTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetParameterControllerTest LABELS Integration Vehicle TIMEOUT 240)

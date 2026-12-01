@@ -454,6 +454,7 @@ private:
     const bool _ftpCapability = false;  ///< Test-only: advertise MAV_PROTOCOL_CAPABILITY_FTP
     const bool _sendRadioStatusEnabled = true; ///< Stream RADIO_STATUS at 1Hz (marks the link as a radio link)
     const bool _companionParams = _mockConfig->companionParams();  ///< Test-only: companion param component
+    const quint64 _boardUid = _mockConfig->boardUid();             ///< Test-only: uid in AUTOPILOT_VERSION
     std::atomic<uint8_t> _sbcSystemStatus = MAV_STATE_ACTIVE;
     std::atomic<bool> _sbcSilent = false;
     std::atomic<qint64> _sbcSilentUntilMs = 0;  ///< A reboot of the simulated SBC silences its heartbeat for a while

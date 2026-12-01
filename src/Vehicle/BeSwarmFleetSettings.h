@@ -6,6 +6,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
+#include <QtCore/QVariant>
 #include <QtCore/QVariantList>
 #include <QtGui/QColor>
 #include <QtQmlIntegration/QtQmlIntegration>
@@ -175,7 +176,12 @@ signals:
     void groupsChanged();
 
 private:
+    friend class BeSwarmFleetSettingsTest;
+
     explicit BeSwarmFleetSettings(QObject* parent = nullptr);
+
+    /// An invalid value removes the key
+    void _save(const QString& key, const QVariant& value) const;
 
     bool _autoColors = true;
     QString _sbcLogUrlTemplate = QStringLiteral("http://{hostname}.local:25000/");

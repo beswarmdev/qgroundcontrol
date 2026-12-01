@@ -196,6 +196,7 @@ void VehicleLinkManager::_addLink(LinkInterface *link)
     (void) connect(link, &LinkInterface::disconnected, this, &VehicleLinkManager::_linkDisconnected);
 
     emit linkNamesChanged();
+    emit linkAdded(link);
 
     if (_rgLinkInfo.count() == 1) {
         _commLostCheckTimer->start();

@@ -47,6 +47,7 @@ public:
 
 signals:
     void primaryLinkChanged();
+    void linkAdded(LinkInterface* link);
     void allLinksRemoved(Vehicle *vehicle);
     void communicationLostChanged(bool communicationLost);
     void communicationLostEnabledChanged(bool communicationLostEnabled);

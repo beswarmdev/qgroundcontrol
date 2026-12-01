@@ -27,6 +27,7 @@ MockConfiguration::MockConfiguration(const MockConfiguration* copy, QObject* par
     , _stayMavlinkV1(copy->stayMavlinkV1())
     , _sendRadioStatus(copy->sendRadioStatus())
     , _companionParams(copy->companionParams())
+    , _boardUid(copy->boardUid())
     , _cameraCaptureVideo(copy->cameraCaptureVideo())
     , _cameraCaptureImage(copy->cameraCaptureImage())
     , _cameraHasModes(copy->cameraHasModes())
@@ -100,6 +101,7 @@ void MockConfiguration::copyFrom(const LinkConfiguration *source)
     setStayMavlinkV1(mockLinkSource->stayMavlinkV1());
     setSendRadioStatus(mockLinkSource->sendRadioStatus());
     setCompanionParams(mockLinkSource->companionParams());
+    setBoardUid(mockLinkSource->boardUid());
 }
 
 void MockConfiguration::loadSettings(QSettings &settings, const QString &root)

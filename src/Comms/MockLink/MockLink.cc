@@ -875,19 +875,16 @@ void MockLink::_sendHeartBeat()
 {
     // Like real firmware: ACTIVE while airborne, STANDBY on the ground (same condition as
     // EXTENDED_SYS_STATE landed state, and what ArduPilot's flying detection in QGC keys off)
-    const uint8_t mavState = (_vehicleAltitudeAMSL > _defaultVehicleHomeAltitude) ? MAV_STATE_ACTIVE : MAV_STATE_STANDBY;
+    const uint8_t mavState =
+        (_vehicleAltitudeAMSL > _defaultVehicleHomeAltitude) ? MAV_STATE_ACTIVE : MAV_STATE_STANDBY;
 
     mavlink_message_t msg{};
-    (void) mavlink_msg_heartbeat_pack_chan(
-        _vehicleSystemId,
-        _vehicleComponentId,
-        _outgoingMavlinkChannel,
-        &msg,
-        _vehicleType,       // MAV_TYPE
-        _firmwareType,      // MAV_AUTOPILOT
-        _mavBaseMode,       // MAV_MODE
-        _mavCustomMode,     // custom mode
-        mavState            // MAV_STATE
+    (void) mavlink_msg_heartbeat_pack_chan(_vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg,
+                                           _vehicleType,    // MAV_TYPE
+                                           _firmwareType,   // MAV_AUTOPILOT
+                                           _mavBaseMode,    // MAV_MODE
+                                           _mavCustomMode,  // custom mode
+                                           mavState         // MAV_STATE
     );
     respondWithMavlinkMessage(msg);
 }
@@ -2691,22 +2688,17 @@ void MockLink::_respondWithAutopilotVersion()
 
     mavlink_message_t msg{};
     (void) mavlink_msg_autopilot_version_pack_chan(
-        _vehicleSystemId,
-        _vehicleComponentId,
-        _outgoingMavlinkChannel,
-        &msg,
-        capabilities,
-        flightVersion.raw,                                  // flight_sw_version,
-        0,                                                  // middleware_sw_version,
-        0,                                                  // os_sw_version,
-        0,                                                  // board_version,
-        reinterpret_cast<const uint8_t*>(&customVersion),   // flight_custom_version,
-        reinterpret_cast<const uint8_t*>(&customVersion),   // middleware_custom_version,
-        reinterpret_cast<const uint8_t*>(&customVersion),   // os_custom_version,
-        _boardVendorId,
-        _boardProductId,
-        0,                                                  // uid
-        0                                                   // uid2
+        _vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg, capabilities,
+        flightVersion.raw,                                 // flight_sw_version,
+        0,                                                 // middleware_sw_version,
+        0,                                                 // os_sw_version,
+        0,                                                 // board_version,
+        reinterpret_cast<const uint8_t*>(&customVersion),  // flight_custom_version,
+        reinterpret_cast<const uint8_t*>(&customVersion),  // middleware_custom_version,
+        reinterpret_cast<const uint8_t*>(&customVersion),  // os_custom_version,
+        _boardVendorId, _boardProductId,
+        _boardUid,                                         // uid
+        0                                                  // uid2
     );
     respondWithMavlinkMessage(msg);
 }

@@ -37,8 +37,33 @@ void FleetTestBase::cleanup()
     UnitTest::cleanup();
 }
 
+MockLink* FleetTestBase::_startArduCopterLink(quint32 systemId, quint64 boardUid)
+{
+    MockConfiguration* const config = new MockConfiguration(QStringLiteral("APM ArduCopter MockLink"));
+    config->setFirmwareType(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    config->setVehicleType(MAV_TYPE_QUADROTOR);
+    config->setSystemId(systemId);
+    config->setBoardUid(boardUid);
+    return MockLink::startMockLink(config);
+}
+
+void FleetTestBase::_registerLink(MockLink* link)
+{
+    _links.append(link);
+    _sharedLinks.append(LinkManager::instance()->sharedLinkInterfacePointerForLink(link));
+}
+
+MockLink* FleetTestBase::_connectExtraLink(quint32 systemId, quint64 boardUid)
+{
+    MockLink* const link = _startArduCopterLink(systemId, boardUid);
+    if (link) {
+        _registerLink(link);
+    }
+    return link;
+}
+
 Vehicle* FleetTestBase::_connectVehicle(MAV_AUTOPILOT autopilot, bool arm, MAV_TYPE vehicleType,
-                                        MockConfiguration::Options options)
+                                        MockConfiguration::Options options, quint32 systemId, quint64 boardUid)
 {
     MockLink* link = nullptr;
     switch (autopilot) {
@@ -47,7 +72,8 @@ Vehicle* FleetTestBase::_connectVehicle(MAV_AUTOPILOT autopilot, bool arm, MAV_T
             break;
         case MAV_AUTOPILOT_ARDUPILOTMEGA:
             if (vehicleType == MAV_TYPE_QUADROTOR) {
-                link = MockLink::startAPMArduCopterMockLink(options);
+                link = (systemId || boardUid) ? _startArduCopterLink(systemId, boardUid)
+                                              : MockLink::startAPMArduCopterMockLink(options);
             } else if (vehicleType == MAV_TYPE_FIXED_WING) {
                 link = MockLink::startAPMArduPlaneMockLink(options);
             }
@@ -68,8 +94,7 @@ Vehicle* FleetTestBase::_connectVehicle(MAV_AUTOPILOT autopilot, bool arm, MAV_T
         expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
     }
 
-    _links.append(link);
-    _sharedLinks.append(LinkManager::instance()->sharedLinkInterfacePointerForLink(link));
+    _registerLink(link);
 
     const quint32 vehicleId = link->vehicleId();
     if (!waitForCondition([manager, vehicleId] { return manager->getVehicleById(vehicleId) != nullptr; },

@@ -237,6 +237,11 @@ public:
 
     void setCompanionParams(bool companionParams) { _companionParams = companionParams; }
 
+    // Test-only: board uid the vehicle reports in AUTOPILOT_VERSION (zero = none). Not persisted.
+    quint64 boardUid() const { return _boardUid; }
+
+    void setBoardUid(quint64 boardUid) { _boardUid = boardUid; }
+
 signals:
     void firmwareChanged();
     void vehicleChanged();
@@ -287,6 +292,7 @@ private:
     bool _ftpCapability = false;
     bool _sendRadioStatus = true;
     bool _companionParams = false;
+    quint64 _boardUid = 0;
 
     // Camera capability flags (defaults match current Camera 1 configuration)
     bool _cameraCaptureVideo = true;
