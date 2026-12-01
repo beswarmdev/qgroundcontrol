@@ -47,6 +47,7 @@ private slots:
     void _testForceArmFailsWhenNotArmed();
     void _testLandReachesVehicleBeingForceArmed();
     void _testTargetLimitsTheCommand();
+    void _testRestrictedEmptyTargetSendsNothing();
     void _testStaggeredTakeoff();
     void _testRtlIsNeverStaggered();
 

@@ -16,9 +16,11 @@ private slots:
 
     void _testRecordWritesCsv();
     void _testFleetCommandIsRecorded();
+    void _testReplacedAndStoppedCommandsAreRecorded();
 
 private:
     QString _todayFile() const;
+    static QString _resultOf(const QString& action, int fromRow);
 
     QTemporaryDir _directory;
     QVariant _savedAttempts;

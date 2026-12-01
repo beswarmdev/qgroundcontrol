@@ -27,6 +27,8 @@ class FleetCommandController : public QObject
     /// Vehicle ids the fleet commands go to; empty = every connected vehicle
     Q_PROPERTY(
         QVariantList targetVehicleIds READ targetVehicleIds WRITE setTargetVehicleIds NOTIFY targetVehicleIdsChanged)
+    /// With this on, an empty targetVehicleIds means no vehicle instead of every vehicle: no command is sent
+    Q_PROPERTY(bool restrictToTargets READ restrictToTargets WRITE setRestrictToTargets NOTIFY restrictToTargetsChanged)
     /// Delay between vehicles for Takeoff and Land; 0 = all together
     Q_PROPERTY(int staggerIntervalMs READ staggerIntervalMs WRITE setStaggerIntervalMs NOTIFY staggerIntervalMsChanged)
 
@@ -73,6 +75,8 @@ public:
     /// Force arms the listed vehicles (ids as numbers); the others are left out of the command
     Q_INVOKABLE void forceArmVehicles(const QVariantList& vehicleIds);
     Q_INVOKABLE void cancel();
+    /// Stops the command in progress and forgets its status; used when every vehicle is about to be forgotten
+    Q_INVOKABLE void cancelForRestart();
 
     bool busy() const { return _busy; }
 
@@ -85,6 +89,10 @@ public:
     QVariantList targetVehicleIds() const { return _targetVehicleIds; }
 
     void setTargetVehicleIds(const QVariantList& vehicleIds);
+
+    bool restrictToTargets() const { return _restrictToTargets; }
+
+    void setRestrictToTargets(bool restrict);
 
     int staggerIntervalMs() const { return _staggerIntervalMs; }
 
@@ -105,6 +113,7 @@ signals:
     void activeCommandChanged();
     void vehicleStatusChanged();
     void targetVehicleIdsChanged();
+    void restrictToTargetsChanged();
     void staggerIntervalMsChanged();
     void finished(FleetCommandController::Command command);
 
@@ -119,6 +128,7 @@ private:
         TakeoffStep step = TakeoffStep::None;
         QTimer* stepTimer = nullptr;
         QTimer* startTimer = nullptr;   ///< Staggered commands: starts this vehicle later
+        qint64 startsAtMs = 0;          ///< Staggered commands: when startTimer fires, in ms since the epoch
         QTimer* resendTimer = nullptr;  ///< Staggered Land: resends counted from the start of this vehicle
         QMetaObject::Connection modeConnection;
         QList<QMetaObject::Connection> connections;
@@ -144,12 +154,16 @@ private:
     void _publish();
     void _updateBusy();
     void _releaseEntries();
-    void _recordFinished(Command command);
+    void _record(const QString& result);
+    void _recordFinished();
+    static QString _commandName(Command command);
+    QString _actionText() const;
 
     bool _busy = false;
     Command _activeCommand = Command::None;
     QVariantMap _vehicleStatus;
     QVariantList _targetVehicleIds;
+    bool _restrictToTargets = false;
     int _staggerIntervalMs = 0;
     QMap<quint32, VehicleEntry> _entries;
     QTimer* _attemptTimer = nullptr;

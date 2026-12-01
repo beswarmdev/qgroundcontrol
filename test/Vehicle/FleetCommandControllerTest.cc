@@ -1,6 +1,7 @@
 #include "FleetCommandControllerTest.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDateTime>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
 #include <QtTest/QSignalSpy>
@@ -936,6 +937,47 @@ void FleetCommandControllerTest::_testTargetLimitsTheCommand()
     QCOMPARE(b->flightMode(), modeOfB);
 }
 
+void FleetCommandControllerTest::_testRestrictedEmptyTargetSendsNothing()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    _ignorePressureSensorNoise();
+    MockLink* const link = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const vehicle = _connectVehicle(link, true);
+    QVERIFY(vehicle);
+    const QString mode = vehicle->flightMode();
+    link->clearReceivedMavCommandCounts();
+
+    // The target emptied after the confirmation opened: "no vehicle" must not turn into "every vehicle"
+    FleetCommandController controller;
+    controller.setRestrictToTargets(true);
+    controller.setTargetVehicleIds({});
+
+    const QString message = QStringLiteral("\"No vehicle in the chosen target\\.\"");
+    expectAppMessage(QRegularExpression(message));
+    controller.landAll();
+    verifyExpectedLogMessage();
+    expectAppMessage(QRegularExpression(message));
+    controller.rebootAll();
+    verifyExpectedLogMessage();
+    expectAppMessage(QRegularExpression(message));
+    controller.forceArmVehicles({vehicle->id()});
+    verifyExpectedLogMessage();
+
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::None);
+    QVERIFY(!controller.busy());
+    QVERIFY(controller.vehicleStatus().isEmpty());
+    QCOMPARE(vehicle->flightMode(), mode);
+    QCOMPARE(link->receivedMavCommandCount(MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN), 0);
+
+    // Without the restriction an empty list still means every vehicle
+    controller.setRestrictToTargets(false);
+    controller.rtlAll();
+    QVERIFY(controller.vehicleStatus().contains(QString::number(vehicle->id())));
+}
+
 void FleetCommandControllerTest::_testStaggeredTakeoff()
 {
     if (!apmFirmwareSupported()) {
@@ -973,6 +1015,10 @@ void FleetCommandControllerTest::_testStaggeredTakeoff()
     QVERIFY(_attempt(controller, first) >= 1);
     QCOMPARE(_state(controller, second), int(FleetCommandController::VehicleState::Pending));
     QCOMPARE(_attempt(controller, second), 0);
+    // The one that waits shows when it starts; the one that starts at once does not
+    QVERIFY(_entry(controller, second).value(QStringLiteral("startsAtMs")).toLongLong() >
+            QDateTime::currentMSecsSinceEpoch());
+    QCOMPARE(_entry(controller, first).value(QStringLiteral("startsAtMs")).toLongLong(), 0);
 
     const int timeoutMs =
         2 * FleetCommandController::kTakeoffStepTimeoutMs + FleetCommandController::kTakeoffClimbTimeoutMs + 3000;
@@ -981,6 +1027,7 @@ void FleetCommandControllerTest::_testStaggeredTakeoff()
     QTRY_COMPARE_WITH_TIMEOUT(_state(controller, second), int(FleetCommandController::VehicleState::Succeeded),
                               2 * timeoutMs);
     QVERIFY(_attempt(controller, second) >= 1);
+    QCOMPARE(_entry(controller, second).value(QStringLiteral("startsAtMs")).toLongLong(), 0);
     QVERIFY((firstArmedAt >= 0) && (secondArmedAt >= 0));
     QVERIFY2((secondArmedAt - firstArmedAt) >= 2500, qPrintable(QString::number(secondArmedAt - firstArmedAt)));
 }

@@ -41,6 +41,8 @@ Item {
     readonly property var _duplicateIds: QGroundControl.multiVehicleManager.duplicateDetector.duplicateIds
     readonly property real _stripeWidth: ScreenTools.defaultFontPixelWidth * 0.6 * contentScale
     property bool _expanded: true
+    // Clock for the "starts in N s" status of vehicles that wait their turn in a one-by-one command
+    property real _nowMs: Date.now()
     // Read by _vehicleColor() so that bindings follow the colors, which are not properties
     property int _colorsRevision: 0
     // Same for the groups and RTL layers, which the options and the vehicle rows show
@@ -48,7 +50,7 @@ Item {
     readonly property var _selectedVehicles: QGroundControl.multiVehicleManager.selectedVehicles
     readonly property string _target: BeSwarmFleetSettings.target
     readonly property var _targetIds: _computeTargetIds()
-    // An empty list of ids means every vehicle to the controller, so a target without vehicles must not send anything
+    // The controller also refuses to send when a restricted target has no vehicle (restrictToTargets)
     readonly property bool _targetEmpty: _target !== "all" && _targetIds.length === 0
     readonly property string _targetWord: _target === "all" ? qsTr("ALL") : (_target === "selected" ? qsTr("SELECTED") : qsTr("GROUP %1").arg(_target))
     // The summary and the Stop button of a command may take the panel above its maximum height: the panel grows
@@ -377,9 +379,9 @@ Item {
             return
         }
         confirmOverlay.show([{
-            title: qsTr("LAND ALL VEHICLES"),
+            title: qsTr("LAND %1 VEHICLES").arg(_targetWord),
             message: qsTr("%1 armed vehicles will land at their current position.").arg(_countArmedAmong(_targetVehicles())),
-            confirmText: qsTr("LAND ALL"),
+            confirmText: qsTr("LAND %1").arg(_targetWord),
             accentColor: qgcPal.colorRed
         }], function() { fleetController.landAll() })
     }
@@ -396,9 +398,9 @@ Item {
             message += "\n" + qsTr("WARNING: %1 of them are ARMED.").arg(armed)
         }
         confirmOverlay.show([{
-            title: qsTr("REBOOT ALL AUTOPILOTS"),
+            title: qsTr("REBOOT %1 AUTOPILOTS").arg(_targetWord),
             message: message,
-            confirmText: qsTr("REBOOT ALL"),
+            confirmText: qsTr("REBOOT %1").arg(_targetWord),
             accentColor: qgcPal.colorOrange
         }, {
             title: qsTr("CONFIRM REBOOT"),
@@ -586,6 +588,9 @@ Item {
         if (!entry) {
             return ""
         }
+        if (entry.state === FleetCommandController.VehicleState.Pending && entry.attempt === 0 && entry.startsAtMs > 0) {
+            return qsTr("%1: starts in %2 s").arg(_commandName()).arg(Math.max(1, Math.ceil((entry.startsAtMs - _nowMs) / 1000)))
+        }
         switch (fleetController.activeCommand) {
         case FleetCommandController.Command.Takeoff:
             return _takeoffStatusText(entry)
@@ -636,6 +641,14 @@ Item {
 
     FleetCommandController { id: fleetController }
 
+    Timer {
+        interval: 500
+        repeat: true
+        running: fleetController.busy
+        onTriggered: root._nowMs = Date.now()
+        onRunningChanged: if (running) { root._nowMs = Date.now() }
+    }
+
     Connections {
         target: root._vehicles
 
@@ -651,7 +664,7 @@ Item {
         target: FleetRestartController
 
         function onRestartStarted() {
-            fleetController.cancel()
+            fleetController.cancelForRestart()
             armReasonPopup.close()
             sbcPopup.close()
             optionsPopup.close()
@@ -696,6 +709,12 @@ Item {
         target: fleetController
         property: "targetVehicleIds"
         value: root._targetIds
+    }
+
+    Binding {
+        target: fleetController
+        property: "restrictToTargets"
+        value: root._target !== "all"
     }
 
     Binding {

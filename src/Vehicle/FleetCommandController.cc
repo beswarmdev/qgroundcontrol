@@ -1,8 +1,10 @@
 #include "FleetCommandController.h"
 
+#include <QtCore/QDateTime>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
 
+#include "AppMessages.h"
 #include "Fact.h"
 #include "FleetOperatorLog.h"
 #include "FlyViewSettings.h"
@@ -78,6 +80,14 @@ void FleetCommandController::setTargetVehicleIds(const QVariantList& vehicleIds)
     }
 }
 
+void FleetCommandController::setRestrictToTargets(bool restrict)
+{
+    if (_restrictToTargets != restrict) {
+        _restrictToTargets = restrict;
+        emit restrictToTargetsChanged();
+    }
+}
+
 void FleetCommandController::setStaggerIntervalMs(int intervalMs)
 {
     if (_staggerIntervalMs != intervalMs) {
@@ -100,12 +110,34 @@ void FleetCommandController::cancel()
         }
     }
 
+    _record(tr("stopped"));
     _publish();
     _updateBusy();
 }
 
+void FleetCommandController::cancelForRestart()
+{
+    if (_busy) {
+        _record(tr("stopped by Restart All"));
+    }
+
+    _releaseEntries();
+    _publish();
+    _updateBusy();
+    if (_activeCommand != Command::None) {
+        _activeCommand = Command::None;
+        emit activeCommandChanged();
+    }
+}
+
 void FleetCommandController::_start(Command command, const QSet<quint32>& chosenIds)
 {
+    if (_restrictToTargets && _targetVehicleIds.isEmpty()) {
+        qCDebug(FleetCommandControllerLog) << "command:" << command << "ignored: no vehicle in the chosen target";
+        QGC::showAppMessage(tr("No vehicle in the chosen target."));
+        return;
+    }
+
     // A takeoff which gets replaced may have sent the arming already, which a still disarmed vehicle does not show yet
     QSet<quint32> arming;
     for (auto it = _entries.cbegin(); it != _entries.cend(); ++it) {
@@ -117,6 +149,9 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
     }
 
     // A command in progress is replaced without reporting it as finished
+    if (_busy) {
+        _record(tr("replaced by %1").arg(_commandName(command)));
+    }
     _releaseEntries();
 
     const bool resends = ((command == Command::RTL) || (command == Command::Land));
@@ -163,6 +198,7 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
             it->startTimer->setSingleShot(true);
             (void) connect(it->startTimer, &QTimer::timeout, this, [this, id]() { _beginStaggered(id); });
             it->startTimer->start(position * _staggerIntervalMs);
+            it->startsAtMs = QDateTime::currentMSecsSinceEpoch() + (static_cast<qint64>(position) * _staggerIntervalMs);
         } else {
             _begin(id);
         }
@@ -180,51 +216,68 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
             _attemptTimer->start();
         }
     } else {
-        _recordFinished(command);
+        _recordFinished();
         emit finished(command);
     }
 }
 
-void FleetCommandController::_recordFinished(Command command)
+QString FleetCommandController::_commandName(Command command)
 {
-    QString action;
     switch (command) {
         case Command::RTL:
-            action = QStringLiteral("RTL");
-            break;
+            return QStringLiteral("RTL");
         case Command::Land:
-            action = QStringLiteral("Land");
-            break;
+            return QStringLiteral("Land");
         case Command::Takeoff:
-            action = QStringLiteral("Takeoff %1 m").arg(kTakeoffAltitudeMeters);
-            break;
+            return QStringLiteral("Takeoff %1 m").arg(kTakeoffAltitudeMeters);
         case Command::Reboot:
-            action = QStringLiteral("Reboot");
-            break;
+            return QStringLiteral("Reboot");
         case Command::ForceArm:
-            action = QStringLiteral("Force arm");
-            break;
+            return QStringLiteral("Force arm");
         case Command::None:
-            return;
+            break;
     }
-    if (_staggered) {
-        action += QStringLiteral(" (one by one, %1 s)").arg(_staggerIntervalMs / 1000);
+    return {};
+}
+
+QString FleetCommandController::_actionText() const
+{
+    QString action = _commandName(_activeCommand);
+    if (!action.isEmpty() && _staggered) {
+        action += QStringLiteral(" (one by one, %1 s)").arg(_staggerIntervalMs / 1000.0);
+    }
+    return action;
+}
+
+void FleetCommandController::_record(const QString& result)
+{
+    const QString action = _actionText();
+    if (action.isEmpty()) {
+        return;
     }
 
     QList<int> ids;
-    int confirmed = 0;
-    int total = 0;
     for (auto it = _entries.cbegin(); it != _entries.cend(); ++it) {
         ids.append(static_cast<int>(it.key()));
-        if (it->state != VehicleState::Skipped) {
+    }
+
+    FleetOperatorLog::instance()->record(action, ids, result);
+}
+
+void FleetCommandController::_recordFinished()
+{
+    int confirmed = 0;
+    int total = 0;
+    for (const VehicleEntry& entry : std::as_const(_entries)) {
+        if (entry.state != VehicleState::Skipped) {
             total++;
         }
-        if (it->state == VehicleState::Succeeded) {
+        if (entry.state == VehicleState::Succeeded) {
             confirmed++;
         }
     }
 
-    FleetOperatorLog::instance()->record(action, ids, tr("%1 of %2 confirmed").arg(confirmed).arg(total));
+    _record(tr("%1 of %2 confirmed").arg(confirmed).arg(total));
 }
 
 FleetCommandController::VehicleEntry FleetCommandController::_classify(Command command, Vehicle* vehicle,
@@ -343,6 +396,7 @@ void FleetCommandController::_beginStaggered(quint32 id)
         return;
     }
 
+    it->startsAtMs = 0;
     if (_activeCommand == Command::Takeoff) {
         it->attempt = 1;
     }
@@ -377,6 +431,7 @@ void FleetCommandController::_attemptElapsedFor(quint32 id)
     }
 
     if (!it->vehicle) {
+        _disconnectEntry(*it);
         _entries.erase(it);
         return;
     }
@@ -573,7 +628,7 @@ void FleetCommandController::_settle()
     if (!_busy) {
         _attemptTimer->stop();
         if (wasBusy) {
-            _recordFinished(_activeCommand);
+            _recordFinished();
             emit finished(_activeCommand);
         }
     } else if (((_activeCommand == Command::RTL) || (_activeCommand == Command::Land)) && !_staggered &&
@@ -592,6 +647,7 @@ void FleetCommandController::_publish()
                                                      {QStringLiteral("maxAttempts"), _maxAttempts},
                                                      {QStringLiteral("confirmed"), it->confirmed},
                                                      {QStringLiteral("step"), static_cast<int>(it->step)},
+                                                     {QStringLiteral("startsAtMs"), it->startsAtMs},
                                                  });
     }
 

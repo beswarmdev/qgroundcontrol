@@ -85,4 +85,53 @@ void FleetOperatorLogTest::_testFleetCommandIsRecorded()
              QStringLiteral("1 of 1 confirmed"));
 }
 
+QString FleetOperatorLogTest::_resultOf(const QString& action, int fromRow)
+{
+    const FleetOperatorLog* const log = FleetOperatorLog::instance();
+    for (int row = fromRow; row < log->count(); row++) {
+        if (log->data(log->index(row), FleetOperatorLog::ActionRole).toString() == action) {
+            return log->data(log->index(row), FleetOperatorLog::ResultRole).toString();
+        }
+    }
+    return QStringLiteral("<not recorded>");
+}
+
+void FleetOperatorLogTest::_testReplacedAndStoppedCommandsAreRecorded()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    // Commands that replace each other reach vehicles whose first mode change is still waiting for its ack
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
+                     QRegularExpression(QStringLiteral("Unable to send command: Waiting on previous response")));
+    QVERIFY(_connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, true));
+    QVERIFY(_connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, true));
+
+    const int before = FleetOperatorLog::instance()->count();
+    const QString landAction = QStringLiteral("Land (one by one, 5 s)");
+
+    // The second vehicle waits for its turn, so the command is still running
+    FleetCommandController controller;
+    controller.setStaggerIntervalMs(5000);
+    controller.landAll();
+    QVERIFY(controller.busy());
+    controller.rtlAll();
+    QCOMPARE(_resultOf(landAction, before), QStringLiteral("replaced by RTL"));
+
+    const int afterReplace = FleetOperatorLog::instance()->count();
+    controller.landAll();
+    QVERIFY(controller.busy());
+    controller.cancel();
+    QCOMPARE(_resultOf(landAction, afterReplace), QStringLiteral("stopped"));
+
+    const int afterStop = FleetOperatorLog::instance()->count();
+    controller.landAll();
+    QVERIFY(controller.busy());
+    controller.cancelForRestart();
+    QCOMPARE(_resultOf(landAction, afterStop), QStringLiteral("stopped by Restart All"));
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::None);
+    QVERIFY(controller.vehicleStatus().isEmpty());
+}
+
 UT_REGISTER_TEST(FleetOperatorLogTest, TestLabel::Integration, TestLabel::Vehicle)
