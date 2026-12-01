@@ -53,7 +53,7 @@ Item {
             return
         }
         _editorDialogFact = paramFact
-        fleetParameterController.prepare(vehicle, paramFact)
+        fleetEditController.prepare(vehicle, paramFact)
         editorDialogFactory.open()
     }
 
@@ -84,7 +84,7 @@ Item {
 
     // One controller per dialog, so one never cancels the sends of the other
     FleetParameterController {
-        id: fleetParameterController
+        id: fleetEditController
     }
 
     FleetParameterController {
@@ -202,7 +202,7 @@ Item {
         ParameterEditorDialog {
             fact:                       _editorDialogFact
             showRCToParam:              _showRCToParam
-            fleetParameterController:   fleetParameterController
+            fleetParameterController:   fleetEditController
         }
     }
 
