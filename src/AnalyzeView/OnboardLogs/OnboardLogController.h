@@ -42,6 +42,9 @@ public:
     explicit OnboardLogController(QObject *parent = nullptr);
     ~OnboardLogController();
 
+    /// Stops following the active vehicle and uses vehicle instead
+    void setVehicle(Vehicle* vehicle);
+
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void download(const QString &path = QString());
     Q_INVOKABLE void eraseAll();

@@ -14,6 +14,8 @@ target_sources(
         FleetParameterCompareModel.h
         FleetParameterController.cc
         FleetParameterController.h
+        FleetParameterProfiles.cc
+        FleetParameterProfiles.h
         FlightPathSegment.cc
         FlightPathSegment.h
         HorizontalFactValueGrid.cc

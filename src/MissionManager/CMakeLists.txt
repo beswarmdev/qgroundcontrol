@@ -22,6 +22,8 @@ target_sources(
         CorridorScanPlanCreator.h
         FixedWingLandingComplexItem.cc
         FixedWingLandingComplexItem.h
+        FleetGeoController.cc
+        FleetGeoController.h
         GeoFenceController.cc
         GeoFenceController.h
         GeoFenceManager.cc

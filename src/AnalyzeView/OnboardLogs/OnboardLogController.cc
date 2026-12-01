@@ -49,6 +49,13 @@ OnboardLogController::~OnboardLogController()
     qCDebug(OnboardLogControllerLog) << this;
 }
 
+void OnboardLogController::setVehicle(Vehicle* vehicle)
+{
+    (void) disconnect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this,
+                      &OnboardLogController::_setActiveVehicle);
+    _setActiveVehicle(vehicle);
+}
+
 bool OnboardLogController::_vehicleArmed() const
 {
     return _vehicle && _vehicle->armed();

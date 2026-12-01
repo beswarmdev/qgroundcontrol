@@ -8,14 +8,24 @@ target_sources(
     PRIVATE
         Autotune.cpp
         Autotune.h
+        BeSwarmFleetSettings.cc
+        BeSwarmFleetSettings.h
         FleetCommandController.cc
         FleetCommandController.h
+        FleetDuplicateIdDetector.cc
+        FleetDuplicateIdDetector.h
+        FleetGoNoGoModel.cc
+        FleetGoNoGoModel.h
         FleetMessageFilterModel.cc
         FleetMessageFilterModel.h
         FleetMessageModel.cc
         FleetMessageModel.h
+        FleetOperatorLog.cc
+        FleetOperatorLog.h
         FleetRestartController.cc
         FleetRestartController.h
+        FleetRtlLayers.cc
+        FleetRtlLayers.h
         FTPController.cc
         FTPController.h
         FTPManager.cc
@@ -50,6 +60,8 @@ target_sources(
         VehicleObjectAvoidance.h
         VehicleReadiness.cc
         VehicleReadiness.h
+        VehicleSbc.cc
+        VehicleSbc.h
         VehicleSigningController.cc
         VehicleSigningController.h
         VehicleSupports.cc

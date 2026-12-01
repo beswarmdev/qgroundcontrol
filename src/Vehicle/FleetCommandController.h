@@ -24,6 +24,11 @@ class FleetCommandController : public QObject
     Q_PROPERTY(Command activeCommand READ activeCommand NOTIFY activeCommandChanged)
     Q_PROPERTY(QVariantMap vehicleStatus READ vehicleStatus NOTIFY vehicleStatusChanged)
     Q_PROPERTY(double takeoffAltitude READ takeoffAltitude CONSTANT)
+    /// Vehicle ids the fleet commands go to; empty = every connected vehicle
+    Q_PROPERTY(
+        QVariantList targetVehicleIds READ targetVehicleIds WRITE setTargetVehicleIds NOTIFY targetVehicleIdsChanged)
+    /// Delay between vehicles for Takeoff and Land; 0 = all together
+    Q_PROPERTY(int staggerIntervalMs READ staggerIntervalMs WRITE setStaggerIntervalMs NOTIFY staggerIntervalMsChanged)
 
 public:
     explicit FleetCommandController(QObject* parent = nullptr);
@@ -77,6 +82,14 @@ public:
 
     double takeoffAltitude() const { return kTakeoffAltitudeMeters; }
 
+    QVariantList targetVehicleIds() const { return _targetVehicleIds; }
+
+    void setTargetVehicleIds(const QVariantList& vehicleIds);
+
+    int staggerIntervalMs() const { return _staggerIntervalMs; }
+
+    void setStaggerIntervalMs(int intervalMs);
+
     static constexpr int kMinAttempts = 1;
     static constexpr int kMaxAttempts = 20;
     static constexpr int kMinIntervalSec = 1;
@@ -91,6 +104,8 @@ signals:
     void busyChanged();
     void activeCommandChanged();
     void vehicleStatusChanged();
+    void targetVehicleIdsChanged();
+    void staggerIntervalMsChanged();
     void finished(FleetCommandController::Command command);
 
 private:
@@ -128,6 +143,8 @@ private:
     bool _busy = false;
     Command _activeCommand = Command::None;
     QVariantMap _vehicleStatus;
+    QVariantList _targetVehicleIds;
+    int _staggerIntervalMs = 0;
     QMap<quint32, VehicleEntry> _entries;
     QTimer* _attemptTimer = nullptr;
     int _maxAttempts = 0;

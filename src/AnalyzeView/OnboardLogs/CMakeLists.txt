@@ -5,6 +5,8 @@
 
 target_sources(${CMAKE_PROJECT_NAME}
     PRIVATE
+        FleetLogDownloader.cc
+        FleetLogDownloader.h
         OnboardLogController.cc
         OnboardLogController.h
         OnboardLogEntry.cc

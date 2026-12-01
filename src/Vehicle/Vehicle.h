@@ -80,6 +80,7 @@ class TerrainProtocolHandler;
 class TrajectoryPoints;
 class VehicleObjectAvoidance;
 class VehicleReadiness;
+class VehicleSbc;
 class VehicleSigningController;
 class VehicleSupports;
 
@@ -102,6 +103,7 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
     Q_MOC_INCLUDE("VehicleLinkManager.h")
     Q_MOC_INCLUDE("VehicleObjectAvoidance.h")
     Q_MOC_INCLUDE("VehicleReadiness.h")
+    Q_MOC_INCLUDE("VehicleSbc.h")
     Q_MOC_INCLUDE("VehicleSigningController.h")
     Q_MOC_INCLUDE("VehicleSupports.h")
     Q_MOC_INCLUDE("VehicleGPSFactGroup.h")
@@ -280,6 +282,7 @@ public:
     Q_PROPERTY(QString  vehicleUIDStr               READ vehicleUIDStr              NOTIFY vehicleUIDChanged)
 
     Q_PROPERTY(VehicleSigningController* signingController READ signingController CONSTANT)
+    Q_PROPERTY(VehicleSbc* sbc READ sbc CONSTANT)
 
     /// Resets link status counters
     Q_INVOKABLE void resetCounters  ();
@@ -598,6 +601,8 @@ public:
     Actuators*      actuators                   () const { return _actuators; }
     VehicleSigningController* signingController() { return _signingController; }
     const VehicleSigningController* signingController() const { return _signingController; }
+
+    VehicleSbc* sbc() const { return _sbc; }
 
     const StandardModes* standardModes() const { return _standardModes; }
 
@@ -1048,6 +1053,7 @@ private:
     QString         _newStableFirmwareVersion;
     bool            _newStableFirmwareVersionAcknowledged   = false;
     VehicleSigningController* _signingController            = nullptr;
+    VehicleSbc* _sbc = nullptr;
     std::atomic<bool> _joystickAuxRcOverrideActive           = false;
 
     std::unique_ptr<SysStatusSensorInfo> _sysStatusSensorInfo;

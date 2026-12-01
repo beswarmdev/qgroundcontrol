@@ -69,6 +69,22 @@ void FleetCommandController::forceArmVehicles(const QVariantList& vehicleIds)
     _start(Command::ForceArm, chosen);
 }
 
+void FleetCommandController::setTargetVehicleIds(const QVariantList& vehicleIds)
+{
+    if (_targetVehicleIds != vehicleIds) {
+        _targetVehicleIds = vehicleIds;
+        emit targetVehicleIdsChanged();
+    }
+}
+
+void FleetCommandController::setStaggerIntervalMs(int intervalMs)
+{
+    if (_staggerIntervalMs != intervalMs) {
+        _staggerIntervalMs = intervalMs;
+        emit staggerIntervalMsChanged();
+    }
+}
+
 void FleetCommandController::cancel()
 {
     if (!_busy) {

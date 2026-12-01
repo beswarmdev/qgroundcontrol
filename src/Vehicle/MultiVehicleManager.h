@@ -4,6 +4,7 @@
 #include <QtCore/QSet>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+class FleetDuplicateIdDetector;
 class FleetMessageModel;
 class LinkInterface;
 class Vehicle;
@@ -15,6 +16,7 @@ class MultiVehicleManager : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+    Q_MOC_INCLUDE("FleetDuplicateIdDetector.h")
     Q_MOC_INCLUDE("FleetMessageModel.h")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("LinkInterface.h")
@@ -26,6 +28,7 @@ class MultiVehicleManager : public QObject
     Q_PROPERTY(QmlObjectListModel   *selectedVehicles               READ selectedVehicles                                                   CONSTANT)
     Q_PROPERTY(Vehicle              *offlineEditingVehicle          READ offlineEditingVehicle                                              CONSTANT)
     Q_PROPERTY(FleetMessageModel* fleetMessages READ fleetMessages CONSTANT)
+    Q_PROPERTY(FleetDuplicateIdDetector* duplicateDetector READ duplicateDetector CONSTANT)
 
 public:
     explicit MultiVehicleManager(QObject *parent = nullptr);
@@ -46,6 +49,8 @@ public:
     Vehicle* offlineEditingVehicle() const { return _offlineEditingVehicle; }
 
     FleetMessageModel* fleetMessages() const { return _fleetMessages; }
+
+    FleetDuplicateIdDetector* duplicateDetector() const { return _duplicateDetector; }
 
     /// Speech of this vehicle id stays muted for the rest of the session, also after the vehicle reconnects
     Q_INVOKABLE bool vehicleAudioMuted(quint32 vehicleId) const;
@@ -86,6 +91,7 @@ private:
     QmlObjectListModel *_vehicles = nullptr;
     QmlObjectListModel *_selectedVehicles = nullptr;
     FleetMessageModel* _fleetMessages = nullptr;
+    FleetDuplicateIdDetector* _duplicateDetector = nullptr;
     QSet<quint32> _audioMutedVehicleIds;
     Vehicle *_offlineEditingVehicle = nullptr;      ///< Disconnected vechicle used for offline editing
     bool _activeVehicleAvailable = false;           ///< true: An active vehicle is available

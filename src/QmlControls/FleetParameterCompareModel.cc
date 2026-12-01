@@ -113,6 +113,22 @@ void FleetParameterCompareModel::setSearchText(const QString& searchText)
     }
 }
 
+void FleetParameterCompareModel::setProfileName(const QString& profileName)
+{
+    if (_profileName != profileName) {
+        _profileName = profileName;
+        emit profileNameChanged();
+    }
+}
+
+void FleetParameterCompareModel::setComponentId(int componentId)
+{
+    if (_componentId != componentId) {
+        _componentId = componentId;
+        emit componentIdChanged();
+    }
+}
+
 void FleetParameterCompareModel::setOnlyDifferences(bool onlyDifferences)
 {
     if (_onlyDifferences != onlyDifferences) {
@@ -223,6 +239,7 @@ void FleetParameterCompareModel::refresh()
         columns.append(QVariantMap{
             {QStringLiteral("vehicleId"), static_cast<int>(vehicle->id())},
             {QStringLiteral("label"), tr("Vehicle %1").arg(vehicle->id())},
+            {QStringLiteral("differences"), 0},
         });
     }
 

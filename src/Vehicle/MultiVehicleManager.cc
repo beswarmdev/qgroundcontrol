@@ -2,6 +2,7 @@
 
 #include "AppMessages.h"
 #include "FirmwareUpgradeSettings.h"
+#include "FleetDuplicateIdDetector.h"
 #include "FleetMessageModel.h"
 #include "LinkInterface.h"
 #include "LinkManager.h"
@@ -36,6 +37,7 @@ MultiVehicleManager::MultiVehicleManager(QObject* parent)
     , _vehicles(new QmlObjectListModel(this))
     , _selectedVehicles(new QmlObjectListModel(this))
     , _fleetMessages(new FleetMessageModel(this))
+    , _duplicateDetector(new FleetDuplicateIdDetector(this))
 {
     qCDebug(MultiVehicleManagerLog) << this;
 }

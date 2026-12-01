@@ -72,6 +72,7 @@
 #include "VehicleObjectAvoidance.h"
 #include "VehicleRPMFactGroup.h"
 #include "VehicleReadiness.h"
+#include "VehicleSbc.h"
 #include "VehicleSetpointFactGroup.h"
 #include "VehicleSigningController.h"
 #include "VehicleSupports.h"
@@ -141,6 +142,7 @@ Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId,
     connect(MultiVehicleManager::instance(), &MultiVehicleManager::parameterReadyVehicleAvailableChanged, this, &Vehicle::_vehicleParamLoaded);
 
     _commonInit(link);
+    _sbc = new VehicleSbc(this);
 
     // Set video stream to udp if running ArduSub and Video is disabled
     if (sub() && SettingsManager::instance()->videoSettings()->videoSource()->rawValue() == VideoSettings::videoDisabled) {

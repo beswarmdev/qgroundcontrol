@@ -21,6 +21,10 @@ class FleetParameterCompareModel : public QAbstractListModel
     Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY searchTextChanged)
     Q_PROPERTY(bool onlyDifferences READ onlyDifferences WRITE setOnlyDifferences NOTIFY onlyDifferencesChanged)
     Q_PROPERTY(QVariantList columns READ columns NOTIFY columnsChanged)
+    /// Empty compares with the vehicle on screen; otherwise with the named profile
+    Q_PROPERTY(QString profileName READ profileName WRITE setProfileName NOTIFY profileNameChanged)
+    /// 1 = default component of the autopilot, 191 = SBC
+    Q_PROPERTY(int componentId READ componentId WRITE setComponentId NOTIFY componentIdChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
@@ -57,7 +61,15 @@ public:
 
     void setOnlyDifferences(bool onlyDifferences);
 
-    /// One map per other connected vehicle, in MultiVehicleManager order: { vehicleId, label }
+    QString profileName() const { return _profileName; }
+
+    void setProfileName(const QString& profileName);
+
+    int componentId() const { return _componentId; }
+
+    void setComponentId(int componentId);
+
+    /// One map per other connected vehicle, in MultiVehicleManager order: { vehicleId, label, differences }
     QVariantList columns() const { return _columns; }
 
     int count() const { return rowCount(); }
@@ -73,6 +85,8 @@ signals:
     void sourceVehicleChanged();
     void searchTextChanged();
     void onlyDifferencesChanged();
+    void profileNameChanged();
+    void componentIdChanged();
     void columnsChanged();
     void countChanged();
 
@@ -102,6 +116,8 @@ private:
     QPointer<Vehicle> _sourceVehicle;
     QString _searchText;
     bool _onlyDifferences = false;
+    QString _profileName;
+    int _componentId = 1;
     QVariantList _columns;
     QList<Row> _rows;
     QTimer _refreshTimer;
