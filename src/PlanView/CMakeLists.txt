@@ -23,6 +23,7 @@ qt_add_qml_module(
         CorridorScanEditor.qml
         CorridorScanMapVisual.qml
         FenceTabPage.qml
+        FleetGeoPanel.qml
         FenceInspector.qml
         FenceItemList.qml
         FWLandingPatternEditor.qml

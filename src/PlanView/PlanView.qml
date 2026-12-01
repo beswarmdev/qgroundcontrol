@@ -39,6 +39,8 @@ Item {
     property bool   _promptForPlanUsageShowing: false
     property bool   _addROIOnClick: false
     property bool   _addWaypointOnClick: false
+    property bool   _fleetGeoOpen: false
+    readonly property bool _multiVehicle: QGroundControl.multiVehicleManager.vehicles.count > 1
 
     // The map is created by editorMapLoader: QtLocation FlightMap or, when enabled, the experimental GeoMap engine
     readonly property var   editorMap: editorMapLoader.item
@@ -524,6 +526,39 @@ Item {
                     planView: true
                     opacity: _editingLayer != _layerRally ? qtLocationMap._nonInteractiveOpacity : 1
                 }
+
+                // Where the fleet panel would put the rally point of each vehicle
+                MapItemView {
+                    model: fleetGeoPanel.visible ? fleetGeoPanel.previewSlots : []
+                    delegate: MapQuickItem {
+                        id: slotItem
+                        objectName: "planView_fleetGeoSlot_" + slotItem.modelData.vehicleId
+
+                        required property var modelData
+
+                        coordinate: slotItem.modelData.coordinate
+                        anchorPoint.x: slotCircle.width / 2
+                        anchorPoint.y: slotCircle.height / 2
+                        z: QGroundControl.zOrderMapItems
+
+                        sourceItem: Rectangle {
+                            id: slotCircle
+                            width: ScreenTools.defaultFontPixelHeight * 1.6
+                            height: width
+                            radius: width / 2
+                            color: slotItem.modelData.color.valid ? slotItem.modelData.color : QGroundControl.globalPalette.colorBlue
+                            border.color: QGroundControl.globalPalette.mapWidgetBorderDark
+                            border.width: 2
+
+                            QGCLabel {
+                                anchors.centerIn: parent
+                                color: QGroundControl.globalPalette.mapWidgetBorderDark
+                                font.bold: true
+                                text: slotItem.modelData.vehicleId
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -657,6 +692,32 @@ Item {
             editorMap: _root.editorMap
             useNewPlanPanel: _root._useNewPlanPanel
             onEditingLayerChangeRequested: (layer) => _editingLayer = layer
+        }
+
+        QGCButton {
+            id: fleetGeoButton
+            objectName: "planView_fleetGeoButton"
+            anchors.right: rightPanel.left
+            anchors.rightMargin: _toolsMargin
+            anchors.top: parent.top
+            // Below the layer switcher of the classic panel
+            anchors.topMargin: layerSwitcher.visible ? layerSwitcher.y + layerSwitcher.height + _toolsMargin : _toolsMargin
+            z: QGroundControl.zOrderWidgets
+            visible: _root._multiVehicle
+            checked: _root._fleetGeoOpen
+            text: qsTr("Fleet fence & rally")
+            onClicked: _root._fleetGeoOpen = !_root._fleetGeoOpen
+        }
+
+        FleetGeoPanel {
+            id: fleetGeoPanel
+            anchors.right: rightPanel.left
+            anchors.top: fleetGeoButton.bottom
+            anchors.topMargin: _toolsMargin
+            anchors.bottom: parent.bottom
+            z: QGroundControl.zOrderWidgets
+            visible: _root._multiVehicle && _root._fleetGeoOpen
+            planMasterController: _planMasterController
         }
 
         // Layer switching icons — only active icon visible; click to expand choices leftward
