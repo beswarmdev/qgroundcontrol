@@ -1,10 +1,9 @@
-"""Tests for deploy/beswarm/sbc/beswarm_sbc.py (run without pymavlink)."""
+"""Tests for deploy/beswarm/sbc/beswarm_sbc_status.py (run without pymavlink)."""
 
 from __future__ import annotations
 
+import subprocess
 import threading
-import urllib.error
-import urllib.request
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -15,10 +14,25 @@ if TYPE_CHECKING:
     from pathlib import Path
     from types import ModuleType
 
+_ENVIRONMENT = (
+    "BESWARM_GCS_ADDRESS",
+    "BESWARM_GCS_PORT",
+    "BESWARM_SYSID",
+    "BESWARM_UNIT",
+    "BESWARM_SCRIPT_VERSION",
+)
+
 
 @pytest.fixture(scope="module")
 def sbc() -> ModuleType:
-    return load_script("deploy/beswarm/sbc/beswarm_sbc.py")
+    return load_script("deploy/beswarm/sbc/beswarm_sbc_status.py")
+
+
+@pytest.fixture
+def clean_environment(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
+    for name in _ENVIRONMENT:
+        monkeypatch.delenv(name, raising=False)
+    return monkeypatch
 
 
 def test_read_cpu_temperature_converts_millidegrees(sbc: ModuleType, tmp_path: Path) -> None:
@@ -80,6 +94,94 @@ def test_set_state_rejects_unknown_state(sbc: ModuleType) -> None:
         helper.set_state("sleeping")
 
 
+@pytest.mark.parametrize(
+    ("unit_state", "expected"),
+    [
+        ("active", "running"),
+        ("activating", "running"),
+        ("reloading", "running"),
+        ("failed", "error"),
+        ("inactive", "idle"),
+        ("deactivating", "idle"),
+        ("", "idle"),
+    ],
+)
+def test_unit_state_to_script_state(sbc: ModuleType, unit_state: str, expected: str) -> None:
+    assert sbc.unit_state_to_script_state(unit_state) == expected
+
+
+class _FakeSystemctl:
+    def __init__(
+        self, returncode: int = 0, stdout: str = "", error: Exception | None = None
+    ) -> None:
+        self.calls: list[list[str]] = []
+        self._returncode = returncode
+        self._stdout = stdout
+        self._error = error
+
+    def __call__(self, args: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        self.calls.append(args)
+        if self._error is not None:
+            raise self._error
+        return subprocess.CompletedProcess(args, self._returncode, self._stdout, "denied")
+
+
+def test_systemd_unit_controls_the_script_unit(sbc: ModuleType) -> None:
+    systemctl = _FakeSystemctl(stdout="active\n")
+    unit = sbc.SystemdUnit("mission.service", run=systemctl)
+
+    assert unit.state() == "running"
+    assert unit.start() is True
+    assert unit.stop() is True
+    assert unit.restart() is True
+    assert systemctl.calls == [
+        ["systemctl", "is-active", "mission.service"],
+        ["systemctl", "start", "mission.service"],
+        ["systemctl", "stop", "mission.service"],
+        ["systemctl", "restart", "mission.service"],
+    ]
+
+
+def test_systemd_unit_reports_failures(sbc: ModuleType) -> None:
+    failing = sbc.SystemdUnit("mission.service", run=_FakeSystemctl(returncode=5))
+    assert failing.start() is False
+
+    missing = sbc.SystemdUnit("mission.service", run=_FakeSystemctl(error=FileNotFoundError()))
+    assert missing.state() == "error"
+    assert missing.restart() is False
+
+
+def test_parse_args_reads_the_environment(sbc: ModuleType, clean_environment: Any) -> None:
+    clean_environment.setenv("BESWARM_GCS_ADDRESS", "192.168.1.10")
+    clean_environment.setenv("BESWARM_SYSID", "3")
+    clean_environment.setenv("BESWARM_UNIT", "mission.service")
+    clean_environment.setenv("BESWARM_SCRIPT_VERSION", "1.4.0")
+
+    args = sbc.parse_args([])
+    assert (args.gcs, args.gcs_port, args.sysid) == ("192.168.1.10", 14550, 3)
+    assert (args.unit, args.script_version) == ("mission.service", "1.4.0")
+
+    args = sbc.parse_args(["--sysid", "7", "--gcs-port", "14551"])
+    assert (args.sysid, args.gcs_port) == (7, 14551)
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["--gcs", "192.168.1.10"],
+        ["--sysid", "3"],
+        ["--gcs", "192.168.1.10", "--sysid", "0"],
+        ["--gcs", "192.168.1.10", "--sysid", "256"],
+    ],
+)
+def test_parse_args_rejects_missing_or_bad_options(
+    sbc: ModuleType, clean_environment: Any, argv: list[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        sbc.parse_args(argv)
+
+
 def _helper(sbc: ModuleType, calls: list[str]) -> Any:
     helper = sbc.BeSwarmSbc("127.0.0.1", 1, "1.0", hostname="pi", serial="1")
 
@@ -107,6 +209,14 @@ def test_user_commands_call_the_callbacks(sbc: ModuleType) -> None:
     assert helper.handle_command(sbc.MAV_CMD_USER_2, component) == sbc.MAV_RESULT_FAILED
     assert helper.handle_command(sbc.MAV_CMD_USER_3, component) == sbc.MAV_RESULT_ACCEPTED
     assert calls == ["start", "stop", "restart"]
+
+
+def test_user_commands_fail_without_a_script_unit(sbc: ModuleType) -> None:
+    helper = sbc.BeSwarmSbc("127.0.0.1", 1, "1.0", hostname="pi", serial="1")
+    assert (
+        helper.handle_command(sbc.MAV_CMD_USER_1, sbc.MAV_COMP_ID_ONBOARD_COMPUTER)
+        == sbc.MAV_RESULT_FAILED
+    )
 
 
 class _FakeMavlink:
@@ -193,52 +303,3 @@ def test_request_message_answers_the_component_information(sbc: ModuleType) -> N
         helper.handle_command(sbc.MAV_CMD_REQUEST_MESSAGE, sbc.MAV_COMP_ID_ONBOARD_COMPUTER, 148.0)
         == sbc.MAV_RESULT_UNSUPPORTED
     )
-
-
-def test_serve_logs_is_read_only_and_limited_to_the_folder(sbc: ModuleType, tmp_path: Path) -> None:
-    folder = tmp_path / "logs"
-    folder.mkdir()
-    (folder / "flight.bin").write_bytes(b"0123456789")
-    (tmp_path / "secret.txt").write_text("secret")
-
-    thread = sbc.serve_logs(str(folder), 0)
-    try:
-        port = thread.server.server_address[1]
-        base = f"http://127.0.0.1:{port}/"
-
-        with urllib.request.urlopen(base, timeout=5) as response:
-            assert b"flight.bin" in response.read()
-        with urllib.request.urlopen(base + "flight.bin", timeout=5) as response:
-            assert response.read() == b"0123456789"
-        head = urllib.request.Request(base + "flight.bin", method="HEAD")
-        with urllib.request.urlopen(head, timeout=5) as response:
-            assert response.headers["Content-Length"] == "10"
-            assert response.headers["Last-Modified"]
-
-        for request in (
-            urllib.request.Request(base + "../secret.txt"),
-            urllib.request.Request(base + "missing.bin"),
-        ):
-            with pytest.raises(urllib.error.HTTPError) as error:
-                urllib.request.urlopen(request, timeout=5)
-            assert error.value.code == 404
-
-        upload = urllib.request.Request(base + "new.bin", data=b"x", method="POST")
-        with pytest.raises(urllib.error.HTTPError) as error:
-            urllib.request.urlopen(upload, timeout=5)
-        assert error.value.code in (405, 501)
-        assert not (folder / "new.bin").exists()
-    finally:
-        thread.server.shutdown()
-        thread.server.server_close()
-
-
-def test_serve_logs_reports_a_busy_port(sbc: ModuleType, tmp_path: Path) -> None:
-    thread = sbc.serve_logs(str(tmp_path), 0)
-    try:
-        port = thread.server.server_address[1]
-        with pytest.raises(OSError):
-            sbc.serve_logs(str(tmp_path), port)
-    finally:
-        thread.server.shutdown()
-        thread.server.server_close()

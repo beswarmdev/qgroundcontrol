@@ -1,16 +1,16 @@
-"""Helper that makes the onboard SBC (a Raspberry Pi) visible to the BeSwarm Vehicle GS.
+"""Status service that makes the onboard SBC (a Raspberry Pi) visible to the BeSwarm Vehicle GS.
 
-The SBC shows up as MAVLink component 191 (MAV_COMP_ID_ONBOARD_COMPUTER) with the same MAV_SYSID as the drone. It
-sends a heartbeat, its status and its identity to the ground station, and answers the commands that start, stop and
-restart the script of the SBC and reboot the SBC.
+The SBC shows up as MAVLink component 191 (MAV_COMP_ID_ONBOARD_COMPUTER) with the same MAV_SYSID as the drone. It sends a heartbeat, its status and
+its identity to the ground station, and answers the commands that start, stop and restart the drone's script and
+reboot the SBC. Run as a service (see install-status-service.sh), the script is a systemd unit and its state goes out
+in the heartbeat.
 
 pymavlink is imported only inside the functions that use it, so the helpers can be tested without it.
 """
 
 from __future__ import annotations
 
-import functools
-import http.server
+import argparse
 import logging
 import os
 import shutil
@@ -21,9 +21,9 @@ import time
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
-log = logging.getLogger("beswarm_sbc")
+log = logging.getLogger("beswarm_sbc_status")
 
 # MAVLink constants that the module needs, so that tests do not need pymavlink
 MAV_COMP_ID_ONBOARD_COMPUTER = 191
@@ -55,13 +55,17 @@ _STATE_TO_MAV_STATE = {
     "error": MAV_STATE_CRITICAL,
 }
 
+# `systemctl is-active` answers that count as a running script; "failed" is an error, anything else is idle
+_RUNNING_UNIT_STATES = ("active", "activating", "reloading", "refreshing")
+
 _SCRIPT_COMMANDS = (MAV_CMD_USER_1, MAV_CMD_USER_2, MAV_CMD_USER_3)
 
 HEARTBEAT_PERIOD_S = 1.0
 STATUS_PERIOD_S = 2.0
 INFO_PERIOD_S = 10.0
+UNIT_STATE_PERIOD_S = 1.0
+UNIT_COMMAND_TIMEOUT_S = 60.0
 DEFAULT_GCS_PORT = 14550
-DEFAULT_LOG_PORT = 25000
 
 _BYTES_PER_MIB = 1024 * 1024
 
@@ -74,6 +78,15 @@ def state_to_mav_state(state: str) -> int:
         raise ValueError(
             f"unknown state {state!r}, expected one of {sorted(_STATE_TO_MAV_STATE)}"
         ) from None
+
+
+def unit_state_to_script_state(unit_state: str) -> str:
+    """State of the script ("running", "idle" or "error") from the answer of `systemctl is-active`."""
+    if unit_state in _RUNNING_UNIT_STATES:
+        return "running"
+    if unit_state == "failed":
+        return "error"
+    return "idle"
 
 
 def read_cpu_temperature(path: str = "/sys/class/thermal/thermal_zone0/temp") -> int | None:
@@ -148,6 +161,58 @@ def read_serial_number(path: str = "/proc/cpuinfo") -> str:
 def _text_field(text: str, size: int) -> bytes:
     """The text as the char array of a MAVLink field, cut to leave room for the closing zero."""
     return text.encode("utf-8", errors="replace")[: size - 1]
+
+
+class SystemdUnit:
+    """The drone's script as a systemd unit: its state, and start, stop and restart from the station."""
+
+    def __init__(
+        self, name: str, run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run
+    ) -> None:
+        self.name = name
+        self._run = run
+
+    def state(self) -> str:
+        """State of the script: "running", "idle", or "error" (also when systemctl cannot be called)."""
+        try:
+            result = self._run(
+                ["systemctl", "is-active", self.name],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            log.warning("Could not read the state of %s: %s", self.name, error)
+            return "error"
+        return unit_state_to_script_state(result.stdout.strip())
+
+    def start(self) -> bool:
+        return self._systemctl("start")
+
+    def stop(self) -> bool:
+        return self._systemctl("stop")
+
+    def restart(self) -> bool:
+        return self._systemctl("restart")
+
+    def _systemctl(self, action: str) -> bool:
+        try:
+            result = self._run(
+                ["systemctl", action, self.name],
+                capture_output=True,
+                text=True,
+                timeout=UNIT_COMMAND_TIMEOUT_S,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            log.error("systemctl %s %s failed: %s", action, self.name, error)
+            return False
+        if result.returncode != 0:
+            log.error("systemctl %s %s failed: %s", action, self.name, result.stderr.strip())
+            return False
+        log.info("systemctl %s %s", action, self.name)
+        return True
 
 
 class BeSwarmSbc:
@@ -417,35 +482,78 @@ class BeSwarmSbc:
             return MAV_RESULT_FAILED
 
 
-class _LogRequestHandler(http.server.SimpleHTTPRequestHandler):
-    """Read-only file server: GET and HEAD only, limited to one folder, accesses go to the log."""
-
-    def log_message(self, format: str, *args: Any) -> None:
-        log.info("%s - %s", self.address_string(), format % args)
-
-
-class _LogServer(http.server.ThreadingHTTPServer):
-    # On Windows SO_REUSEADDR lets a second server take over a port that is in use
-    allow_reuse_address = os.name != "nt"
+def _sysid(text: str) -> int:
+    value = int(text)
+    if not 1 <= value <= 255:
+        raise argparse.ArgumentTypeError(f"MAV_SYSID must be 1 to 255, not {value}")
+    return value
 
 
-class _LogServerThread(threading.Thread):
-    def __init__(self, server: http.server.ThreadingHTTPServer) -> None:
-        super().__init__(name="beswarm-sbc-logs", daemon=True)
-        self.server = server
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Options of the service; each one falls back to its BESWARM_* environment variable."""
+    env = os.environ
+    parser = argparse.ArgumentParser(
+        description="BeSwarm SBC status service (MAVLink component 191)"
+    )
+    parser.add_argument(
+        "--gcs",
+        default=env.get("BESWARM_GCS_ADDRESS") or None,
+        help="IP of the ground station (BESWARM_GCS_ADDRESS)",
+    )
+    parser.add_argument(
+        "--gcs-port",
+        type=int,
+        default=env.get("BESWARM_GCS_PORT") or str(DEFAULT_GCS_PORT),
+        help="UDP port of the ground station (BESWARM_GCS_PORT, default 14550)",
+    )
+    parser.add_argument(
+        "--sysid",
+        type=_sysid,
+        default=env.get("BESWARM_SYSID") or None,
+        help="MAV_SYSID of the drone (BESWARM_SYSID)",
+    )
+    parser.add_argument(
+        "--unit",
+        default=env.get("BESWARM_UNIT", ""),
+        help="systemd unit of the drone's script, started and stopped from the station (BESWARM_UNIT)",
+    )
+    parser.add_argument(
+        "--script-version",
+        default=env.get("BESWARM_SCRIPT_VERSION", ""),
+        help="version of the drone's script, shown by the station (BESWARM_SCRIPT_VERSION)",
+    )
+    # argparse converts the string defaults that come from the environment with the option's type
+    args = parser.parse_args(argv)
+    if not args.gcs:
+        parser.error("--gcs (or BESWARM_GCS_ADDRESS) is required")
+    if args.sysid is None:
+        parser.error("--sysid (or BESWARM_SYSID) is required")
+    return args
 
-    def run(self) -> None:
-        self.server.serve_forever()
+
+def main(argv: Sequence[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    args = parse_args(argv)
+
+    sbc = BeSwarmSbc(args.gcs, args.sysid, args.script_version, port=args.gcs_port)
+    unit = SystemdUnit(args.unit) if args.unit else None
+    if unit is not None:
+        sbc.on_commands(unit.start, unit.stop, unit.restart)
+    sbc.start()
+    log.info(
+        "Component %d of MAV_SYSID %d sending to %s:%d%s",
+        MAV_COMP_ID_ONBOARD_COMPUTER,
+        args.sysid,
+        args.gcs,
+        args.gcs_port,
+        f", script unit {unit.name}" if unit is not None else ", no script unit",
+    )
+
+    while True:
+        if unit is not None:
+            sbc.set_state(unit.state())
+        time.sleep(UNIT_STATE_PERIOD_S)
 
 
-def serve_logs(folder: str, port: int = DEFAULT_LOG_PORT) -> threading.Thread:
-    """Serve the folder read-only over HTTP in a daemon thread; raises OSError when the port is busy.
-
-    There is no password: anyone on the network can read the logs, so use an isolated network. The server of the
-    returned thread is in its ``server`` attribute (``server.shutdown()`` ends it).
-    """
-    handler = functools.partial(_LogRequestHandler, directory=os.fspath(folder))
-    server = _LogServer(("0.0.0.0", port), handler)
-    thread = _LogServerThread(server)
-    thread.start()
-    return thread
+if __name__ == "__main__":
+    raise SystemExit(main())
