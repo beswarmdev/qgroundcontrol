@@ -26,6 +26,16 @@ QString idKey(const QString& prefix, int sysId)
     return prefix + QLatin1Char('/') + QString::number(sysId);
 }
 
+double beSwarmClampedOffset(double meters)
+{
+    return qBound(-BeSwarmFleetSettings::kMaxMissionOffsetM, meters, BeSwarmFleetSettings::kMaxMissionOffsetM);
+}
+
+bool beSwarmOffsetModeKnown(const QString& mode)
+{
+    return (mode == QStringLiteral("step")) || (mode == QStringLiteral("perVehicle"));
+}
+
 }  // namespace
 
 BeSwarmFleetSettings::BeSwarmFleetSettings(QObject* parent)
@@ -57,6 +67,17 @@ BeSwarmFleetSettings::BeSwarmFleetSettings(QObject* parent)
     _rallyAltitudeM = settings.value(QStringLiteral("rallyAltitudeM"), _rallyAltitudeM).toDouble();
     _currentProfile = settings.value(QStringLiteral("currentProfile"), _currentProfile).toString();
     _profileExclusions = settings.value(QStringLiteral("profileExclusions"), _profileExclusions).toStringList();
+    _proximityAlertEnabled = settings.value(QStringLiteral("proximityAlertEnabled"), _proximityAlertEnabled).toBool();
+    _proximityRadiusM =
+        qBound(kMinProximityRadiusM, settings.value(QStringLiteral("proximityRadiusM"), _proximityRadiusM).toDouble(),
+               kMaxProximityRadiusM);
+    const QString offsetMode = settings.value(QStringLiteral("missionOffsetMode"), _missionOffsetMode).toString();
+    if (beSwarmOffsetModeKnown(offsetMode)) {
+        _missionOffsetMode = offsetMode;
+    }
+    _missionStepX = beSwarmClampedOffset(settings.value(QStringLiteral("missionStepX"), _missionStepX).toDouble());
+    _missionStepY = beSwarmClampedOffset(settings.value(QStringLiteral("missionStepY"), _missionStepY).toDouble());
+    _missionStepZ = beSwarmClampedOffset(settings.value(QStringLiteral("missionStepZ"), _missionStepZ).toDouble());
 
     const auto readIds = [&settings](const QString& prefix, const auto& insert) {
         settings.beginGroup(prefix);
@@ -93,6 +114,23 @@ BeSwarmFleetSettings::BeSwarmFleetSettings(QObject* parent)
         if (ok) {
             _rtlLayerAltitudes.insert(sysId, meters);
         }
+    });
+    readIds(QStringLiteral("missionOffsets"), [this](int sysId, const QVariant& value) {
+        // Stored as "x,y,z"
+        const QStringList parts = value.toString().split(QLatin1Char(','));
+        if (parts.size() != 3) {
+            return;
+        }
+        QVariantList offset;
+        for (const QString& part : parts) {
+            bool ok = false;
+            const double meters = part.toDouble(&ok);
+            if (!ok || std::isnan(meters)) {
+                return;
+            }
+            offset.append(beSwarmClampedOffset(meters));
+        }
+        _missionOffsets.insert(sysId, offset);
     });
 }
 
@@ -358,46 +396,91 @@ void BeSwarmFleetSettings::setProfileExclusions(const QStringList& value)
 
 void BeSwarmFleetSettings::setProximityAlertEnabled(bool value)
 {
-    Q_UNUSED(value);
+    if (_proximityAlertEnabled != value) {
+        _proximityAlertEnabled = value;
+        _save(QStringLiteral("proximityAlertEnabled"), _proximityAlertEnabled);
+        emit proximityChanged();
+    }
 }
 
 void BeSwarmFleetSettings::setProximityRadiusM(double value)
 {
-    Q_UNUSED(value);
+    if (std::isnan(value)) {
+        return;
+    }
+
+    const double radius = qBound(kMinProximityRadiusM, value, kMaxProximityRadiusM);
+    if (beSwarmDiffers(_proximityRadiusM, radius)) {
+        _proximityRadiusM = radius;
+        _save(QStringLiteral("proximityRadiusM"), _proximityRadiusM);
+        emit proximityChanged();
+    }
 }
 
 void BeSwarmFleetSettings::setMissionOffsetMode(const QString& value)
 {
-    Q_UNUSED(value);
+    if (!beSwarmOffsetModeKnown(value)) {
+        qCWarning(BeSwarmFleetSettingsLog) << "unknown mission offset mode:" << value;
+        return;
+    }
+
+    if (_missionOffsetMode != value) {
+        _missionOffsetMode = value;
+        _save(QStringLiteral("missionOffsetMode"), _missionOffsetMode);
+        emit missionOffsetsChanged();
+    }
+}
+
+void BeSwarmFleetSettings::_setMissionStep(double& step, const QString& key, double value)
+{
+    if (std::isnan(value)) {
+        return;
+    }
+
+    const double meters = beSwarmClampedOffset(value);
+    if (beSwarmDiffers(step, meters)) {
+        step = meters;
+        _save(key, step);
+        emit missionOffsetsChanged();
+    }
 }
 
 void BeSwarmFleetSettings::setMissionStepX(double value)
 {
-    Q_UNUSED(value);
+    _setMissionStep(_missionStepX, QStringLiteral("missionStepX"), value);
 }
 
 void BeSwarmFleetSettings::setMissionStepY(double value)
 {
-    Q_UNUSED(value);
+    _setMissionStep(_missionStepY, QStringLiteral("missionStepY"), value);
 }
 
 void BeSwarmFleetSettings::setMissionStepZ(double value)
 {
-    Q_UNUSED(value);
+    _setMissionStep(_missionStepZ, QStringLiteral("missionStepZ"), value);
 }
 
 QVariantList BeSwarmFleetSettings::missionOffset(int sysId) const
 {
-    Q_UNUSED(sysId);
-    return {0.0, 0.0, 0.0};
+    return _missionOffsets.value(sysId, QVariantList{0.0, 0.0, 0.0});
 }
 
 void BeSwarmFleetSettings::setMissionOffset(int sysId, double x, double y, double z)
 {
-    Q_UNUSED(sysId);
-    Q_UNUSED(x);
-    Q_UNUSED(y);
-    Q_UNUSED(z);
+    if (std::isnan(x) || std::isnan(y) || std::isnan(z)) {
+        return;
+    }
+
+    const QVariantList offset{beSwarmClampedOffset(x), beSwarmClampedOffset(y), beSwarmClampedOffset(z)};
+    if (_missionOffsets.value(sysId) != offset) {
+        _missionOffsets.insert(sysId, offset);
+        const QString stored = QStringLiteral("%1,%2,%3")
+                                   .arg(offset.at(0).toDouble())
+                                   .arg(offset.at(1).toDouble())
+                                   .arg(offset.at(2).toDouble());
+        _save(idKey(QStringLiteral("missionOffsets"), sysId), stored);
+        emit missionOffsetsChanged();
+    }
 }
 
 QVariantList BeSwarmFleetSettings::colorEntries() const

@@ -10,11 +10,14 @@
 #include "FleetCommandController.h"
 #include "FlyViewSettings.h"
 #include "LinkManager.h"
+#include "MissionItem.h"
+#include "MissionManager.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
+#include "VehicleLinkManager.h"
 #include "VehicleReadiness.h"
 
 void FleetCommandControllerTest::init()
@@ -194,6 +197,52 @@ int FleetCommandControllerTest::_step(const FleetCommandController& controller, 
 bool FleetCommandControllerTest::_confirmed(const FleetCommandController& controller, const Vehicle* vehicle)
 {
     return _entry(controller, vehicle).value(QStringLiteral("confirmed"), false).toBool();
+}
+
+QString FleetCommandControllerTest::_detail(const FleetCommandController& controller, const Vehicle* vehicle)
+{
+    return _entry(controller, vehicle).value(QStringLiteral("detail")).toString();
+}
+
+bool FleetCommandControllerTest::_takeOff(const QList<Vehicle*>& vehicles)
+{
+    QVariantList ids;
+    for (const Vehicle* const vehicle : vehicles) {
+        ids.append(QVariant::fromValue(vehicle->id()));
+    }
+
+    FleetCommandController takeoff;
+    takeoff.setTargetVehicleIds(ids);
+    takeoff.takeoffAll();
+
+    const int timeoutMs =
+        2 * FleetCommandController::kTakeoffStepTimeoutMs + FleetCommandController::kTakeoffClimbTimeoutMs;
+    return waitForCondition(
+        [&vehicles] {
+            return std::all_of(vehicles.cbegin(), vehicles.cend(), [](const Vehicle* v) { return v->underway(); });
+        },
+        timeoutMs, QStringLiteral("vehicles underway"));
+}
+
+bool FleetCommandControllerTest::_writeMission(Vehicle* vehicle)
+{
+    constexpr double lat = 47.3977;
+    constexpr double lon = 8.5456;
+    QList<MissionItem*> items{
+        new MissionItem(0, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, 0, 0, 0, 0, lat, lon, 0, true, false, this),
+        new MissionItem(1, MAV_CMD_NAV_TAKEOFF, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, 0, lat, lon, 10, true, false,
+                        this),
+        new MissionItem(2, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, 0, lat + 0.0005, lon, 10, true,
+                        false, this),
+    };
+
+    MissionManager* const missionManager = vehicle->missionManager();
+    QSignalSpy sendCompleteSpy(missionManager, &MissionManager::sendComplete);
+    missionManager->writeMissionItems(items);
+    if (!sendCompleteSpy.wait(TestTimeout::mediumMs()) || sendCompleteSpy.at(0).at(0).toBool()) {
+        return false;
+    }
+    return missionManager->missionItems().count() >= 2;
 }
 
 void FleetCommandControllerTest::_testCommandAllSucceeds_data()
@@ -1050,6 +1099,318 @@ void FleetCommandControllerTest::_testRtlIsNeverStaggered()
 
     QVERIFY(_attempt(controller, a) >= 1);
     QVERIFY(_attempt(controller, b) >= 1);
+}
+
+void FleetCommandControllerTest::_testHoldAll()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    _ignorePressureSensorNoise();
+    Vehicle* const a = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(b);
+    QVERIFY(_takeOff({a, b}));
+
+    FleetCommandController controller;
+    QSignalSpy finishedSpy(&controller, &FleetCommandController::finished);
+    QVERIFY(finishedSpy.isValid());
+
+    controller.holdAll();
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::Hold);
+
+    for (const Vehicle* const vehicle : {a, b}) {
+        QTRY_COMPARE_WITH_TIMEOUT(_state(controller, vehicle), int(FleetCommandController::VehicleState::Succeeded),
+                                  TestTimeout::longMs());
+        QCOMPARE(vehicle->flightMode(), vehicle->pauseFlightMode());
+    }
+    QVERIFY(!controller.busy());
+    QCOMPARE(finishedSpy.count(), 1);
+    QCOMPARE(finishedSpy[0][0].value<FleetCommandController::Command>(), FleetCommandController::Command::Hold);
+}
+
+void FleetCommandControllerTest::_testHoldSkipsGround()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    _ignorePressureSensorNoise();
+    Vehicle* const flying = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(flying);
+    MockLink* const groundLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const ground = _connectVehicle(groundLink, false);
+    QVERIFY(ground);
+    QVERIFY(_takeOff({flying}));
+    const QString groundMode = ground->flightMode();
+    groundLink->clearReceivedMavCommandCounts();
+
+    FleetCommandController controller;
+    controller.holdAll();
+
+    QCOMPARE(_state(controller, ground), int(FleetCommandController::VehicleState::Skipped));
+    QCOMPARE(_detail(controller, ground), QStringLiteral("not flying"));
+    QCOMPARE(_attempt(controller, ground), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, flying), int(FleetCommandController::VehicleState::Succeeded),
+                              TestTimeout::longMs());
+    QCOMPARE(flying->flightMode(), flying->pauseFlightMode());
+    QCOMPARE(ground->flightMode(), groundMode);
+    groundLink->waitForWorkerIdle();
+    QCOMPARE(groundLink->receivedMavCommandCount(MAV_CMD_DO_SET_MODE), 0);
+}
+
+void FleetCommandControllerTest::_testHoldLostVehicle()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    _ignorePressureSensorNoise();
+    Vehicle* const linked = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(linked);
+    MockLink* const lostLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const lost = _connectVehicle(lostLink, false);
+    QVERIFY(lost);
+    QVERIFY(_takeOff({linked, lost}));
+
+    FleetCommandController controller;
+    QSignalSpy finishedSpy(&controller, &FleetCommandController::finished);
+    QVERIFY(finishedSpy.isValid());
+
+    _ignoreUnansweredCommandNoise();
+    expectLogMessage(
+        "Vehicle.FleetCommandController", QtWarningMsg,
+        QRegularExpression(QStringLiteral("vehicle: %1 command: .*Hold failed after 1 attempts").arg(lost->id())));
+
+    // The vehicle still counts as flying: its last heartbeat said so
+    _setCommLost(lostLink, true);
+    controller.holdAll();
+    QCOMPARE(_state(controller, lost), int(FleetCommandController::VehicleState::Pending));
+
+    QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(), 3 * _intervalMs() + TestTimeout::longMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(_state(controller, lost), int(FleetCommandController::VehicleState::Failed));
+    QCOMPARE(_state(controller, linked), int(FleetCommandController::VehicleState::Succeeded));
+    QCOMPARE(finishedSpy.count(), 1);
+}
+
+void FleetCommandControllerTest::_testSetModeAll()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const a = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), true);
+    QVERIFY(b);
+    const QString loiter = QStringLiteral("Loiter");
+    QVERIFY(a->flightMode() != loiter);
+    QVERIFY(b->flightMode() != loiter);
+
+    FleetCommandController controller;
+    QSignalSpy finishedSpy(&controller, &FleetCommandController::finished);
+    QVERIFY(finishedSpy.isValid());
+
+    controller.setModeAll(loiter);
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::SetMode);
+
+    // Armed or not, every target vehicle switches
+    for (const Vehicle* const vehicle : {a, b}) {
+        QTRY_COMPARE_WITH_TIMEOUT(_state(controller, vehicle), int(FleetCommandController::VehicleState::Succeeded),
+                                  TestTimeout::longMs());
+        QCOMPARE(vehicle->flightMode(), loiter);
+    }
+    QVERIFY(!controller.busy());
+    QCOMPARE(finishedSpy.count(), 1);
+}
+
+void FleetCommandControllerTest::_testSetModeSkipsSameMode()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    const QString loiter = QStringLiteral("Loiter");
+    MockLink* const sameLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const same = _connectVehicle(sameLink, false);
+    QVERIFY(same);
+    Vehicle* const other = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(other);
+    same->setFlightMode(loiter);
+    QTRY_COMPARE_WITH_TIMEOUT(same->flightMode(), loiter, TestTimeout::shortMs());
+    sameLink->waitForWorkerIdle();
+    sameLink->clearReceivedMavCommandCounts();
+
+    FleetCommandController controller;
+    controller.setModeAll(loiter);
+
+    QCOMPARE(_state(controller, same), int(FleetCommandController::VehicleState::Skipped));
+    QCOMPARE(_detail(controller, same), QStringLiteral("already in Loiter"));
+    QCOMPARE(_attempt(controller, same), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, other), int(FleetCommandController::VehicleState::Succeeded),
+                              TestTimeout::longMs());
+    sameLink->waitForWorkerIdle();
+    QCOMPARE(sameLink->receivedMavCommandCount(MAV_CMD_DO_SET_MODE), 0);
+
+    // A mode a vehicle does not have is not sent to it
+    controller.setModeAll(QStringLiteral("Hover sideways"));
+    QCOMPARE(_state(controller, same), int(FleetCommandController::VehicleState::Unsupported));
+    QCOMPARE(_detail(controller, same), QStringLiteral("no Hover sideways mode"));
+    QCOMPARE(_state(controller, other), int(FleetCommandController::VehicleState::Unsupported));
+    QVERIFY(!controller.busy());
+}
+
+void FleetCommandControllerTest::_testCommonFlightModes()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    FleetCommandController controller;
+    QVERIFY(controller.commonFlightModes().isEmpty());
+
+    Vehicle* const a = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(a);
+    MockLink* const secondLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const b = _connectVehicle(secondLink, false);
+    QVERIFY(b);
+
+    const QStringList modes = controller.commonFlightModes();
+    QVERIFY2(modes.contains(QStringLiteral("Loiter")), qPrintable(modes.join(QLatin1Char(','))));
+    QVERIFY2(modes.contains(QStringLiteral("Brake")), qPrintable(modes.join(QLatin1Char(','))));
+    for (const QString& mode : modes) {
+        QVERIFY(a->flightModes().contains(mode));
+        QVERIFY(b->flightModes().contains(mode));
+    }
+
+    // No target vehicle with a link: nothing to offer
+    controller.setRestrictToTargets(true);
+    controller.setTargetVehicleIds({});
+    QVERIFY(controller.commonFlightModes().isEmpty());
+    controller.setTargetVehicleIds({QVariant::fromValue(b->id())});
+    _setCommLost(secondLink, true);
+    QTRY_VERIFY_WITH_TIMEOUT(b->vehicleLinkManager()->communicationLost(), TestTimeout::longMs());
+    QVERIFY(controller.commonFlightModes().isEmpty());
+}
+
+void FleetCommandControllerTest::_testStartMissionSkipsNoMission()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const link = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const vehicle = _connectVehicle(link, false);
+    QVERIFY(vehicle);
+    QVERIFY(vehicle->missionManager()->missionItems().count() < 2);
+    link->clearReceivedMavCommandCounts();
+
+    FleetCommandController controller;
+    QSignalSpy finishedSpy(&controller, &FleetCommandController::finished);
+    QVERIFY(finishedSpy.isValid());
+
+    controller.startMissionAll();
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::StartMission);
+    QCOMPARE(_state(controller, vehicle), int(FleetCommandController::VehicleState::Skipped));
+    QCOMPARE(_detail(controller, vehicle), QStringLiteral("no mission"));
+    QVERIFY(!controller.busy());
+    QCOMPARE(finishedSpy.count(), 1);
+
+    link->waitForWorkerIdle();
+    QCOMPARE(link->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
+    QCOMPARE(link->receivedMavCommandCount(MAV_CMD_MISSION_START), 0);
+}
+
+void FleetCommandControllerTest::_testStartMissionFromGround()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const firstLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const first = _connectVehicle(firstLink, false);
+    QVERIFY(first);
+    MockLink* const secondLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const second = _connectVehicle(secondLink, false);
+    QVERIFY(second);
+    QVERIFY(_writeMission(first));
+    QVERIFY(_writeMission(second));
+    firstLink->clearReceivedMavCommandCounts();
+    secondLink->clearReceivedMavCommandCounts();
+
+    FleetCommandController controller;
+    QSignalSpy finishedSpy(&controller, &FleetCommandController::finished);
+    QVERIFY(finishedSpy.isValid());
+
+    controller.startMissionAll();
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::StartMission);
+
+    // MockLink accepts MAV_CMD_MISSION_START without changing the mode, so the accepted ack is the success
+    const int timeoutMs =
+        2 * FleetCommandController::kTakeoffStepTimeoutMs + FleetCommandController::kStartMissionStepTimeoutMs;
+    const QList<Vehicle*> vehicles{first, second};
+    const QList<MockLink*> links{firstLink, secondLink};
+    for (int i = 0; i < vehicles.count(); i++) {
+        Vehicle* const vehicle = vehicles[i];
+        QTRY_COMPARE_WITH_TIMEOUT(_state(controller, vehicle), int(FleetCommandController::VehicleState::Succeeded),
+                                  timeoutMs);
+        QVERIFY(vehicle->armed());
+        QCOMPARE(_step(controller, vehicle), int(FleetCommandController::TakeoffStep::Start));
+        QCOMPARE(links[i]->receivedMavCommandCount(MAV_CMD_MISSION_START), 1);
+    }
+
+    QVERIFY(!controller.busy());
+    QCOMPARE(finishedSpy.count(), 1);
+    QCOMPARE(finishedSpy[0][0].value<FleetCommandController::Command>(), FleetCommandController::Command::StartMission);
+}
+
+void FleetCommandControllerTest::_testStartMissionStaggered()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const a = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(b);
+    QVERIFY(_writeMission(a));
+    QVERIFY(_writeMission(b));
+    Vehicle* const first = (a->id() < b->id()) ? a : b;
+    Vehicle* const second = (first == a) ? b : a;
+
+    FleetCommandController controller;
+    controller.setStaggerIntervalMs(1000);
+
+    QElapsedTimer clock;
+    qint64 secondStartedAt = -1;
+    (void) connect(&controller, &FleetCommandController::vehicleStatusChanged, this, [&] {
+        if ((secondStartedAt < 0) && (_step(controller, second) > int(FleetCommandController::TakeoffStep::None))) {
+            secondStartedAt = clock.elapsed();
+        }
+    });
+
+    const qint64 calledAtMs = QDateTime::currentMSecsSinceEpoch();
+    clock.start();
+    controller.startMissionAll();
+
+    QVERIFY(_step(controller, first) > int(FleetCommandController::TakeoffStep::None));
+    QCOMPARE(_step(controller, second), int(FleetCommandController::TakeoffStep::None));
+    QVERIFY(_entry(controller, second).value(QStringLiteral("startsAtMs")).toLongLong() >= calledAtMs + 1000);
+
+    const int timeoutMs =
+        2 * FleetCommandController::kTakeoffStepTimeoutMs + FleetCommandController::kStartMissionStepTimeoutMs + 1000;
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, first), int(FleetCommandController::VehicleState::Succeeded),
+                              timeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, second), int(FleetCommandController::VehicleState::Succeeded),
+                              timeoutMs);
+    QVERIFY(first->armed());
+    QVERIFY(second->armed());
+    // A coarse timer may fire up to 5% early
+    QVERIFY2(secondStartedAt >= 950, qPrintable(QString::number(secondStartedAt)));
 }
 
 UT_REGISTER_TEST(FleetCommandControllerTest, TestLabel::Integration, TestLabel::Vehicle)

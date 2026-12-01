@@ -1,5 +1,7 @@
 #include "FleetCommandController.h"
 
+#include <algorithm>
+
 #include <QtCore/QDateTime>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
@@ -8,15 +10,24 @@
 #include "Fact.h"
 #include "FleetOperatorLog.h"
 #include "FlyViewSettings.h"
+#include "MissionManager.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
+#include "VehicleLinkManager.h"
 #include "VehicleReadiness.h"
 #include "VehicleSupports.h"
 
 QGC_LOGGING_CATEGORY(FleetCommandControllerLog, "Vehicle.FleetCommandController")
+
+namespace {
+
+/// Home and at least one mission item
+constexpr int kStartMissionMinItems = 2;
+
+}  // namespace
 
 FleetCommandController::FleetCommandController(QObject* parent)
     : QObject(parent)
@@ -72,18 +83,53 @@ void FleetCommandController::forceArmVehicles(const QVariantList& vehicleIds)
     _start(Command::ForceArm, chosen);
 }
 
-void FleetCommandController::holdAll() {}
+void FleetCommandController::holdAll()
+{
+    _start(Command::Hold);
+}
 
 void FleetCommandController::setModeAll(const QString& mode)
 {
-    Q_UNUSED(mode);
+    if (mode.isEmpty()) {
+        qCDebug(FleetCommandControllerLog) << "set mode: no mode chosen";
+        return;
+    }
+
+    _start(Command::SetMode, {}, mode);
 }
 
-void FleetCommandController::startMissionAll() {}
+void FleetCommandController::startMissionAll()
+{
+    _start(Command::StartMission);
+}
 
 QStringList FleetCommandController::commonFlightModes() const
 {
-    return {};
+    if (_restrictToTargets && _targetVehicleIds.isEmpty()) {
+        return {};
+    }
+
+    const QSet<quint32> targets = _targetIds();
+    QList<Vehicle*> linked;
+    const QmlObjectListModel* const vehicles = MultiVehicleManager::instance()->vehicles();
+    for (int i = 0; vehicles && (i < vehicles->count()); i++) {
+        Vehicle* const vehicle = vehicles->value<Vehicle*>(i);
+        if (vehicle && (targets.isEmpty() || targets.contains(vehicle->id())) &&
+            !vehicle->vehicleLinkManager()->communicationLost()) {
+            linked.append(vehicle);
+        }
+    }
+    if (linked.isEmpty()) {
+        return {};
+    }
+
+    std::sort(linked.begin(), linked.end(), [](const Vehicle* a, const Vehicle* b) { return a->id() < b->id(); });
+    QStringList modes = linked.first()->flightModes();
+    for (qsizetype i = 1; i < linked.size(); i++) {
+        const QStringList others = linked.at(i)->flightModes();
+        modes.removeIf([&others](const QString& mode) { return !others.contains(mode); });
+    }
+    return modes;
 }
 
 void FleetCommandController::setTargetVehicleIds(const QVariantList& vehicleIds)
@@ -144,7 +190,7 @@ void FleetCommandController::cancelForRestart()
     }
 }
 
-void FleetCommandController::_start(Command command, const QSet<quint32>& chosenIds)
+void FleetCommandController::_start(Command command, const QSet<quint32>& chosenIds, const QString& mode)
 {
     if (_restrictToTargets && _targetVehicleIds.isEmpty()) {
         qCDebug(FleetCommandControllerLog) << "command:" << command << "ignored: no vehicle in the chosen target";
@@ -155,8 +201,8 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
     // A takeoff which gets replaced may have sent the arming already, which a still disarmed vehicle does not show yet
     QSet<quint32> arming;
     for (auto it = _entries.cbegin(); it != _entries.cend(); ++it) {
-        const bool armingSent =
-            (it->step == TakeoffStep::Arm) || (it->step == TakeoffStep::Climb) || (_activeCommand == Command::ForceArm);
+        const bool armingSent = (it->step == TakeoffStep::Arm) || (it->step == TakeoffStep::Climb) ||
+                                (it->step == TakeoffStep::Start) || (_activeCommand == Command::ForceArm);
         if (armingSent && ((it->state == VehicleState::Pending) || (it->state == VehicleState::Cancelled))) {
             arming.insert(it.key());
         }
@@ -164,11 +210,11 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
 
     // A command in progress is replaced without reporting it as finished
     if (_busy) {
-        _record(tr("replaced by %1").arg(_commandName(command)));
+        _record(tr("replaced by %1").arg(_commandName(command, mode)));
     }
     _releaseEntries();
 
-    const bool resends = ((command == Command::RTL) || (command == Command::Land));
+    const bool resends = _resends(command);
     _maxAttempts = 1;
     if (resends) {
         FlyViewSettings* const settings = SettingsManager::instance()->flyViewSettings();
@@ -188,15 +234,17 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
         const bool leftOut = (command == Command::ForceArm) && vehicle && !chosenIds.contains(vehicle->id());
         const bool notTargeted = vehicle && !targets.isEmpty() && !targets.contains(vehicle->id());
         if (vehicle && !leftOut && !notTargeted) {
-            _entries.insert(vehicle->id(), _classify(command, vehicle, arming.contains(vehicle->id())));
+            _entries.insert(vehicle->id(), _classify(command, vehicle, arming.contains(vehicle->id()), mode));
         }
     }
 
     const bool commandChanged = (_activeCommand != command);
     _activeCommand = command;
+    _activeMode = mode;
 
-    // Only Takeoff and Land go one vehicle after the other; the first one starts at once
-    _staggered = (_staggerIntervalMs > 0) && ((command == Command::Takeoff) || (command == Command::Land));
+    // Only Takeoff, Start mission and Land go one vehicle after the other; the first one starts at once
+    _staggered = (_staggerIntervalMs > 0) &&
+                 ((command == Command::Takeoff) || (command == Command::StartMission) || (command == Command::Land));
 
     int position = 0;
     const QList<quint32> ids = _entries.keys();
@@ -235,7 +283,7 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
     }
 }
 
-QString FleetCommandController::_commandName(Command command)
+QString FleetCommandController::_commandName(Command command, const QString& mode)
 {
     switch (command) {
         case Command::RTL:
@@ -249,17 +297,26 @@ QString FleetCommandController::_commandName(Command command)
         case Command::ForceArm:
             return QStringLiteral("Force arm");
         case Command::Hold:
+            return QStringLiteral("Hold");
         case Command::SetMode:
+            return QStringLiteral("Mode %1").arg(mode);
         case Command::StartMission:
+            return QStringLiteral("Start mission");
         case Command::None:
             break;
     }
     return {};
 }
 
+bool FleetCommandController::_resends(Command command)
+{
+    return (command == Command::RTL) || (command == Command::Land) || (command == Command::Hold) ||
+           (command == Command::SetMode);
+}
+
 QString FleetCommandController::_actionText() const
 {
-    QString action = _commandName(_activeCommand);
+    QString action = _commandName(_activeCommand, _activeMode);
     if (!action.isEmpty() && _staggered) {
         action += QStringLiteral(" (one by one, %1 s)").arg(_staggerIntervalMs / 1000.0);
     }
@@ -298,7 +355,7 @@ void FleetCommandController::_recordFinished()
 }
 
 FleetCommandController::VehicleEntry FleetCommandController::_classify(Command command, Vehicle* vehicle,
-                                                                       bool armingSent) const
+                                                                       bool armingSent, const QString& mode) const
 {
     VehicleEntry entry;
     entry.vehicle = vehicle;
@@ -325,6 +382,47 @@ FleetCommandController::VehicleEntry FleetCommandController::_classify(Command c
             entry.state = VehicleState::Skipped;
         } else {
             entry.attempt = 1;
+        }
+        return entry;
+    }
+
+    if (command == Command::StartMission) {
+        MissionManager* const missionManager = vehicle->missionManager();
+        if (!missionManager || (missionManager->missionItems().count() < kStartMissionMinItems)) {
+            entry.state = VehicleState::Skipped;
+            entry.detail = tr("no mission");
+        } else if (vehicle->missionFlightMode().isEmpty()) {
+            entry.state = VehicleState::Unsupported;
+            entry.detail = tr("no mission mode");
+        } else {
+            entry.attempt = 1;
+            entry.fromGround = !vehicle->underway();
+        }
+        return entry;
+    }
+
+    if (command == Command::SetMode) {
+        entry.targetMode = mode;
+        if (!vehicle->flightModes().contains(mode)) {
+            entry.state = VehicleState::Unsupported;
+            entry.detail = tr("no %1 mode").arg(mode);
+        } else if (vehicle->flightMode() == mode) {
+            entry.state = VehicleState::Skipped;
+            entry.detail = tr("already in %1").arg(mode);
+        }
+        return entry;
+    }
+
+    if (command == Command::Hold) {
+        entry.targetMode = vehicle->pauseFlightMode();
+        if (entry.targetMode.isEmpty()) {
+            entry.state = VehicleState::Unsupported;
+            entry.detail = tr("no hold mode");
+        } else if (!vehicle->underway()) {
+            entry.state = VehicleState::Skipped;
+            entry.detail = tr("not flying");
+        } else {
+            entry.confirmed = (vehicle->flightMode() == entry.targetMode);
         }
         return entry;
     }
@@ -363,13 +461,21 @@ void FleetCommandController::_begin(quint32 id)
         // Sent once, never retried
         vehicle->forceArm();
         _startStepTimer(id, kForceArmTimeoutMs);
-    } else if (_activeCommand == Command::Takeoff) {
+    } else if ((_activeCommand == Command::Takeoff) || (_activeCommand == Command::StartMission)) {
         it->connections.append(
             connect(vehicle, &Vehicle::flightModeChanged, this, [this, id]() { _takeoffProgress(id); }));
         it->connections.append(connect(vehicle, &Vehicle::armedChanged, this, [this, id]() { _takeoffProgress(id); }));
         it->connections.append(
             connect(vehicle, &Vehicle::airborneChanged, this, [this, id]() { _takeoffProgress(id); }));
-        _enterTakeoffStep(id, TakeoffStep::Mode);
+        if (_activeCommand == Command::StartMission) {
+            it->connections.append(connect(vehicle, &Vehicle::mavCommandResult, this,
+                                           [this, id](quint32, int, int command, int ackResult, int) {
+                                               _missionStartResult(id, command, ackResult);
+                                           }));
+        }
+        // A vehicle in the air only switches to the mission mode
+        const bool flying = (_activeCommand == Command::StartMission) && !it->fromGround;
+        _enterTakeoffStep(id, flying ? TakeoffStep::Start : TakeoffStep::Mode);
     } else {
         it->modeConnection = connect(vehicle, &Vehicle::flightModeChanged, this,
                                      [this, id](const QString& mode) { _flightModeChanged(id, mode); });
@@ -414,11 +520,12 @@ void FleetCommandController::_beginStaggered(quint32 id)
     }
 
     it->startsAtMs = 0;
-    if (_activeCommand == Command::Takeoff) {
+    if ((_activeCommand == Command::Takeoff) || (_activeCommand == Command::StartMission)) {
         it->attempt = 1;
     }
     _begin(id);
-    _publish();
+    // A vehicle in the air that is already in the mission mode is done at once
+    _settle();
 }
 
 QSet<quint32> FleetCommandController::_targetIds() const
@@ -494,7 +601,7 @@ void FleetCommandController::_takeoffProgress(quint32 id)
             break;
         case TakeoffStep::Arm:
             if (it->vehicle->armed()) {
-                _enterTakeoffStep(id, TakeoffStep::Climb);
+                _enterTakeoffStep(id, _stepAfterArm());
             }
             break;
         case TakeoffStep::Climb:
@@ -503,11 +610,35 @@ void FleetCommandController::_takeoffProgress(quint32 id)
             }
             break;
         case TakeoffStep::Start:
+            if (it->vehicle->flightMode() == it->targetMode) {
+                _resolve(id, VehicleState::Succeeded);
+            }
+            break;
         case TakeoffStep::None:
             break;
     }
 
     _settle();
+}
+
+FleetCommandController::TakeoffStep FleetCommandController::_stepAfterArm() const
+{
+    return (_activeCommand == Command::StartMission) ? TakeoffStep::Start : TakeoffStep::Climb;
+}
+
+void FleetCommandController::_missionStartResult(quint32 id, int command, int ackResult)
+{
+    const auto it = _entries.find(id);
+    if ((command != MAV_CMD_MISSION_START) || (it == _entries.end()) || (it->state != VehicleState::Pending) ||
+        (it->step != TakeoffStep::Start)) {
+        return;
+    }
+
+    // Anything but an accepted ack waits for the mission mode until the step times out
+    if (ackResult == MAV_RESULT_ACCEPTED) {
+        _resolve(id, VehicleState::Succeeded);
+        _settle();
+    }
 }
 
 void FleetCommandController::_enterTakeoffStep(quint32 id, TakeoffStep step)
@@ -535,7 +666,7 @@ void FleetCommandController::_enterTakeoffStep(quint32 id, TakeoffStep step)
         }
         case TakeoffStep::Arm:
             if (vehicle->armed()) {
-                _enterTakeoffStep(id, TakeoffStep::Climb);
+                _enterTakeoffStep(id, _stepAfterArm());
                 return;
             }
             // Arming is sent once, never retried
@@ -547,6 +678,18 @@ void FleetCommandController::_enterTakeoffStep(quint32 id, TakeoffStep step)
             _startStepTimer(id, kTakeoffClimbTimeoutMs);
             break;
         case TakeoffStep::Start:
+            it->targetMode = vehicle->missionFlightMode();
+            if (it->fromGround) {
+                // Armed in the takeoff mode, the mission takes over from there (like the firmware's own start)
+                vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_MISSION_START, false);
+            } else if (vehicle->flightMode() == it->targetMode) {
+                _resolve(id, VehicleState::Succeeded);
+                return;
+            } else {
+                vehicle->setFlightMode(it->targetMode);
+            }
+            _startStepTimer(id, kStartMissionStepTimeoutMs);
+            break;
         case TakeoffStep::None:
             break;
     }
@@ -650,8 +793,7 @@ void FleetCommandController::_settle()
             _recordFinished();
             emit finished(_activeCommand);
         }
-    } else if (((_activeCommand == Command::RTL) || (_activeCommand == Command::Land)) && !_staggered &&
-               !_attemptTimer->isActive()) {
+    } else if (_resends(_activeCommand) && !_staggered && !_attemptTimer->isActive()) {
         _attemptTimer->start();
     }
 }
@@ -667,6 +809,7 @@ void FleetCommandController::_publish()
                                                      {QStringLiteral("confirmed"), it->confirmed},
                                                      {QStringLiteral("step"), static_cast<int>(it->step)},
                                                      {QStringLiteral("startsAtMs"), it->startsAtMs},
+                                                     {QStringLiteral("detail"), it->detail},
                                                  });
     }
 

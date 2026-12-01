@@ -18,6 +18,9 @@ private slots:
     void _testSbcLogUrl();
     void _testGroupsAndRtlOriginals();
     void _testSettingsPersist();
+    void _testProximityDefaults();
+    void _testProximityRadiusClamped();
+    void _testMissionOffsets();
 
 private:
     static void _clearGroup();

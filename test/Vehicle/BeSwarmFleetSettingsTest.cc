@@ -2,7 +2,9 @@
 
 #include <cmath>
 
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
+#include <QtTest/QSignalSpy>
 
 #include "BeSwarmFleetSettings.h"
 
@@ -157,6 +159,84 @@ void BeSwarmFleetSettingsTest::_testSettingsPersist()
     QCOMPARE(reloaded.minSatellites(), 12);
     QCOMPARE(reloaded.profileExclusions(), QStringList{QStringLiteral("A*")});
     QCOMPARE(reloaded.currentProfile(), QStringLiteral("Survey"));
+}
+
+void BeSwarmFleetSettingsTest::_testProximityDefaults()
+{
+    BeSwarmFleetSettings settings;
+
+    QVERIFY(settings.proximityAlertEnabled());
+    QCOMPARE(settings.proximityRadiusM(), 2.0);
+
+    QSignalSpy spy(&settings, &BeSwarmFleetSettings::proximityChanged);
+    QVERIFY(spy.isValid());
+    settings.setProximityAlertEnabled(false);
+    settings.setProximityRadiusM(3.5);
+    QCOMPARE(spy.count(), 2);
+
+    BeSwarmFleetSettings reloaded;
+    QVERIFY(!reloaded.proximityAlertEnabled());
+    QCOMPARE(reloaded.proximityRadiusM(), 3.5);
+}
+
+void BeSwarmFleetSettingsTest::_testProximityRadiusClamped()
+{
+    BeSwarmFleetSettings settings;
+
+    settings.setProximityRadiusM(0.1);
+    QCOMPARE(settings.proximityRadiusM(), BeSwarmFleetSettings::kMinProximityRadiusM);
+    settings.setProximityRadiusM(500);
+    QCOMPARE(settings.proximityRadiusM(), BeSwarmFleetSettings::kMaxProximityRadiusM);
+
+    // A value stored out of range by hand is limited when it is read back
+    QSettings stored;
+    stored.beginGroup(kGroup);
+    stored.setValue(QStringLiteral("proximityRadiusM"), 0.01);
+    stored.endGroup();
+    BeSwarmFleetSettings reloaded;
+    QCOMPARE(reloaded.proximityRadiusM(), BeSwarmFleetSettings::kMinProximityRadiusM);
+}
+
+void BeSwarmFleetSettingsTest::_testMissionOffsets()
+{
+    BeSwarmFleetSettings settings;
+
+    QCOMPARE(settings.missionOffsetMode(), QStringLiteral("step"));
+    QCOMPARE(settings.missionStepX(), 0.0);
+    QCOMPARE(settings.missionStepY(), 0.0);
+    QCOMPARE(settings.missionStepZ(), 5.0);
+    QCOMPARE(settings.missionOffset(3), (QVariantList{0.0, 0.0, 0.0}));
+
+    QSignalSpy spy(&settings, &BeSwarmFleetSettings::missionOffsetsChanged);
+    QVERIFY(spy.isValid());
+    settings.setMissionOffsetMode(QStringLiteral("perVehicle"));
+    settings.setMissionStepX(3);
+    settings.setMissionStepY(-4);
+    settings.setMissionStepZ(2.5);
+    settings.setMissionOffset(3, 1, -2, 4);
+    QCOMPARE(spy.count(), 5);
+    QCOMPARE(settings.missionOffset(3), (QVariantList{1.0, -2.0, 4.0}));
+
+    settings.setMissionOffset(4, 5000, -5000, 12);
+    QCOMPARE(settings.missionOffset(4), (QVariantList{1000.0, -1000.0, 12.0}));
+    settings.setMissionStepX(-2000);
+    QCOMPARE(settings.missionStepX(), -BeSwarmFleetSettings::kMaxMissionOffsetM);
+
+    // Only the two known modes are kept
+    expectLogMessage("Vehicle.BeSwarmFleetSettings", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("unknown mission offset mode: \"sideways\"")));
+    settings.setMissionOffsetMode(QStringLiteral("sideways"));
+    verifyExpectedLogMessage();
+    QCOMPARE(settings.missionOffsetMode(), QStringLiteral("perVehicle"));
+
+    BeSwarmFleetSettings reloaded;
+    QCOMPARE(reloaded.missionOffsetMode(), QStringLiteral("perVehicle"));
+    QCOMPARE(reloaded.missionStepX(), -1000.0);
+    QCOMPARE(reloaded.missionStepY(), -4.0);
+    QCOMPARE(reloaded.missionStepZ(), 2.5);
+    QCOMPARE(reloaded.missionOffset(3), (QVariantList{1.0, -2.0, 4.0}));
+    QCOMPARE(reloaded.missionOffset(4), (QVariantList{1000.0, -1000.0, 12.0}));
+    QCOMPARE(reloaded.missionOffset(7), (QVariantList{0.0, 0.0, 0.0}));
 }
 
 UT_REGISTER_TEST(BeSwarmFleetSettingsTest, TestLabel::Unit, TestLabel::Vehicle)

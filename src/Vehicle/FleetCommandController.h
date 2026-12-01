@@ -17,7 +17,8 @@ class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetCommandControllerLog)
 
-/// Sends RTL, Land, Takeoff, Reboot or Force Arm to the connected vehicles and tracks the result per vehicle.
+/// Sends RTL, Land, Hold, a flight mode, Takeoff, Start mission, Reboot or Force Arm to the connected vehicles and
+/// tracks the result per vehicle.
 class FleetCommandController : public QObject
 {
     Q_OBJECT
@@ -137,6 +138,8 @@ private:
         VehicleState state = VehicleState::Pending;
         int attempt = 0;
         bool confirmed = false;
+        QString detail;           ///< Why the vehicle was skipped or is unsupported
+        bool fromGround = false;  ///< Start mission: arms and sends MAV_CMD_MISSION_START instead of switching mode
         TakeoffStep step = TakeoffStep::None;
         QTimer* stepTimer = nullptr;
         QTimer* startTimer = nullptr;   ///< Staggered commands: starts this vehicle later
@@ -146,8 +149,8 @@ private:
         QList<QMetaObject::Connection> connections;
     };
 
-    void _start(Command command, const QSet<quint32>& chosenIds = {});
-    VehicleEntry _classify(Command command, Vehicle* vehicle, bool armingSent) const;
+    void _start(Command command, const QSet<quint32>& chosenIds = {}, const QString& mode = {});
+    VehicleEntry _classify(Command command, Vehicle* vehicle, bool armingSent, const QString& mode) const;
     void _begin(quint32 id);
     void _sendAttempt(quint32 id);
     void _attemptWindowElapsed();
@@ -157,6 +160,8 @@ private:
     void _flightModeChanged(quint32 id, const QString& mode);
     void _takeoffProgress(quint32 id);
     void _enterTakeoffStep(quint32 id, TakeoffStep step);
+    TakeoffStep _stepAfterArm() const;
+    void _missionStartResult(quint32 id, int command, int ackResult);
     void _startStepTimer(quint32 id, int timeoutMs);
     void _stepTimedOut(quint32 id);
     void _vehicleRemoved(Vehicle* vehicle);
@@ -168,11 +173,14 @@ private:
     void _releaseEntries();
     void _record(const QString& result);
     void _recordFinished();
-    static QString _commandName(Command command);
+    static QString _commandName(Command command, const QString& mode = {});
+    /// Mode changes that go out "Send N times, every N s"
+    static bool _resends(Command command);
     QString _actionText() const;
 
     bool _busy = false;
     Command _activeCommand = Command::None;
+    QString _activeMode;  ///< The mode of SetMode
     QVariantMap _vehicleStatus;
     QVariantList _targetVehicleIds;
     bool _restrictToTargets = false;

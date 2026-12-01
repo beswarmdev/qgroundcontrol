@@ -230,6 +230,7 @@ private:
 
     /// An invalid value removes the key
     void _save(const QString& key, const QVariant& value) const;
+    void _setMissionStep(double& step, const QString& key, double value);
 
     bool _autoColors = true;
     QString _sbcLogUrlTemplate = QStringLiteral("http://192.168.1.{100+sysid}:25000/");
@@ -266,4 +267,5 @@ private:
     QMap<int, QString> _sbcLogUrls;
     QMap<int, double> _rtlOriginalAltitudes;
     QMap<int, double> _rtlLayerAltitudes;
+    QMap<int, QVariantList> _missionOffsets;  ///< [x, y, z] in metres
 };

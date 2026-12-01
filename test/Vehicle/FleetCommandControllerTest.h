@@ -50,10 +50,23 @@ private slots:
     void _testRestrictedEmptyTargetSendsNothing();
     void _testStaggeredTakeoff();
     void _testRtlIsNeverStaggered();
+    void _testHoldAll();
+    void _testHoldSkipsGround();
+    void _testHoldLostVehicle();
+    void _testSetModeAll();
+    void _testSetModeSkipsSameMode();
+    void _testCommonFlightModes();
+    void _testStartMissionSkipsNoMission();
+    void _testStartMissionFromGround();
+    void _testStartMissionStaggered();
 
 private:
     MockLink* _startLink(MAV_AUTOPILOT autopilot);
     Vehicle* _connectVehicle(MockLink* link, bool arm);
+    /// Takes the vehicles off with a Takeoff of their own and waits until all of them are underway
+    bool _takeOff(const QList<Vehicle*>& vehicles);
+    /// Writes home, a takeoff and a waypoint to the vehicle
+    bool _writeMission(Vehicle* vehicle);
     void _setCommLost(MockLink* link, bool lost);
     void _setAttempts(int attempts);
     void _setInterval(int seconds);
@@ -68,6 +81,7 @@ private:
     static int _maxAttempts(const FleetCommandController& controller, const Vehicle* vehicle);
     static int _step(const FleetCommandController& controller, const Vehicle* vehicle);
     static bool _confirmed(const FleetCommandController& controller, const Vehicle* vehicle);
+    static QString _detail(const FleetCommandController& controller, const Vehicle* vehicle);
     static QVariantMap _entry(const FleetCommandController& controller, const Vehicle* vehicle);
 
     QList<QPointer<MockLink>> _links;
