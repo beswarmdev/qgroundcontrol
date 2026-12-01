@@ -7,6 +7,8 @@
 #include <QtCore/QVariantList>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "FleetParameterProfiles.h"
+
 class Fact;
 class Vehicle;
 
@@ -112,6 +114,9 @@ private:
     void _scheduleRefresh();
     void _watchParametersReady();
     Cell _makeCell(Vehicle* source, Fact* sourceFact, Vehicle* target, const QString& rowName) const;
+    Cell _makeProfileCell(Vehicle* target, const FleetParameterProfiles::Entry& entry) const;
+    QList<Row> _buildRows(Vehicle* source, const QList<QPointer<Vehicle>>& targets) const;
+    QList<Row> _buildProfileRows(const QList<QPointer<Vehicle>>& targets) const;
 
     QPointer<Vehicle> _sourceVehicle;
     QString _searchText;

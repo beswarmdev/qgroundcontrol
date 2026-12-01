@@ -482,3 +482,107 @@ QString FleetParameterController::mismatchReason(Mismatch mismatch, Fact* source
 
     return QString();
 }
+
+FleetParameterWriter::FleetParameterWriter(QObject* parent)
+    : QObject(parent)
+{}
+
+void FleetParameterWriter::write(Vehicle* vehicle, int componentId, const QString& name, const QVariant& rawValue,
+                                 int timeoutMs, QObject* context, Done done)
+{
+    auto* const writer = new FleetParameterWriter(context);
+    writer->_done = std::move(done);
+    writer->_start(vehicle, componentId, name, rawValue, timeoutMs);
+}
+
+bool FleetParameterWriter::rawValuesEqual(FactMetaData::ValueType_t type, const QVariant& a, const QVariant& b)
+{
+    if ((type == FactMetaData::valueTypeFloat) || (type == FactMetaData::valueTypeDouble)) {
+        return qFuzzyCompare(1.0 + a.toDouble(), 1.0 + b.toDouble());
+    }
+
+    return a == b;
+}
+
+void FleetParameterWriter::_start(Vehicle* vehicle, int componentId, const QString& name, const QVariant& rawValue,
+                                  int timeoutMs)
+{
+    const auto failLater = [this](const QString& reason) {
+        QMetaObject::invokeMethod(this, [this, reason]() { _finish(false, reason); }, Qt::QueuedConnection);
+    };
+
+    ParameterManager* const parameterManager = vehicle ? vehicle->parameterManager() : nullptr;
+    if (!parameterManager) {
+        failLater(tr("Vehicle disconnected"));
+        return;
+    }
+    if (!parameterManager->parameterExists(componentId, QStringLiteral("noremap.") + name)) {
+        failLater(tr("Not on this vehicle"));
+        return;
+    }
+
+    Fact* const fact = parameterManager->getParameter(componentId, QStringLiteral("noremap.") + name);
+    QVariant typed;
+    QString error;
+    if (fact->readOnly()) {
+        failLater(tr("Read-only on this vehicle"));
+        return;
+    }
+    if (!fact->metaData() || !fact->metaData()->convertAndValidateRaw(rawValue, false, typed, error)) {
+        failLater(error.isEmpty() ? tr("Invalid value") : error);
+        return;
+    }
+    if (rawValuesEqual(fact->type(), fact->rawValue(), typed)) {
+        QMetaObject::invokeMethod(this, [this]() { _finish(true, QString()); }, Qt::QueuedConnection);
+        return;
+    }
+
+    const int factComponentId = fact->componentId();
+    const QString factName = fact->name();
+    _connections.append(connect(parameterManager, &ParameterManager::_paramSetSuccess, this,
+                                [this, factComponentId, factName](int successComponentId, const QString& successName) {
+                                    if ((successComponentId == factComponentId) && (successName == factName)) {
+                                        _finish(true, QString());
+                                    }
+                                }));
+    _connections.append(connect(parameterManager, &ParameterManager::_paramSetFailure, this,
+                                [this, factComponentId, factName](int failedComponentId, const QString& failedName) {
+                                    if ((failedComponentId == factComponentId) && (failedName == factName)) {
+                                        _finish(false, tr("The vehicle did not confirm the value"));
+                                    }
+                                }));
+    _connections.append(connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this,
+                                [this, vehicle](Vehicle* removed) {
+                                    if (removed == vehicle) {
+                                        _finish(false, tr("Vehicle disconnected"));
+                                    }
+                                }));
+
+    _timer = new QTimer(this);
+    _timer->setSingleShot(true);
+    (void) connect(_timer, &QTimer::timeout, this, [this]() { _finish(false, tr("No answer from the vehicle")); });
+    _timer->start(timeoutMs);
+
+    fact->setRawValue(typed);
+}
+
+void FleetParameterWriter::_finish(bool succeeded, const QString& reason)
+{
+    if (_finished) {
+        return;
+    }
+    _finished = true;
+
+    for (const QMetaObject::Connection& connection : std::as_const(_connections)) {
+        QObject::disconnect(connection);
+    }
+    _connections.clear();
+    if (_timer) {
+        _timer->stop();
+    }
+
+    if (_done) {
+        _done(succeeded, reason);
+    }
+    deleteLater();
+}

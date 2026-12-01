@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
@@ -7,6 +9,7 @@
 #include <QtCore/QVariant>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "FactMetaData.h"
 #include "FirmwarePlugin.h"
 #include "QmlObjectListModel.h"
 
@@ -76,6 +79,34 @@ private:
     ApplyState _state = ApplyState::Idle;
     QTimer* _timer = nullptr;
     QList<QMetaObject::Connection> _connections;
+};
+
+/// Writes one raw parameter value to one vehicle and reports whether the vehicle confirmed it
+class FleetParameterWriter : public QObject
+{
+    Q_OBJECT
+
+public:
+    using Done = std::function<void(bool succeeded, const QString& reason)>;
+
+    /// Writes rawValue to the parameter name (no renaming) of componentId. done is called once, never from inside
+    /// this call, and not at all when context is destroyed first.
+    static void write(Vehicle* vehicle, int componentId, const QString& name, const QVariant& rawValue, int timeoutMs,
+                      QObject* context, Done done);
+
+    /// Float and double values compare with qFuzzyCompare, the other types exactly
+    static bool rawValuesEqual(FactMetaData::ValueType_t type, const QVariant& a, const QVariant& b);
+
+private:
+    explicit FleetParameterWriter(QObject* parent);
+
+    void _start(Vehicle* vehicle, int componentId, const QString& name, const QVariant& rawValue, int timeoutMs);
+    void _finish(bool succeeded, const QString& reason);
+
+    Done _done;
+    bool _finished = false;
+    QList<QMetaObject::Connection> _connections;
+    QTimer* _timer = nullptr;
 };
 
 /// Lists the vehicles for a parameter being edited and copies its raw value to the ones the user selected

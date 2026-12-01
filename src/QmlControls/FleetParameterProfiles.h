@@ -10,7 +10,9 @@
 #include <QtCore/QVariantMap>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+class Fact;
 class QJSEngine;
+class QJsonObject;
 class QmlObjectListModel;
 class QQmlEngine;
 class Vehicle;
@@ -36,8 +38,37 @@ public:
         QString rawUnits;
     };
 
+    /// How a profile entry stands on a vehicle (rule PF4)
+    struct Resolution
+    {
+        enum class Status
+        {
+            Same,
+            Different,
+            NotApplicable
+        };
+
+        Status status = Status::NotApplicable;
+        QString reason;         ///< Why it is not applicable
+        QString parameterName;  ///< Name on the vehicle, which differs from the entry's when the firmware renamed it
+        Fact* fact = nullptr;   ///< The vehicle's parameter, when it has one
+        QVariant typedValue;    ///< The entry's value converted for fact
+        bool readOnly = false;  ///< fact cannot be written: it still compares, but is not applicable for writing
+    };
+
     static FleetParameterProfiles* instance();
     static FleetParameterProfiles* create(QQmlEngine*, QJSEngine*);
+
+    static Resolution resolveEntry(Vehicle* vehicle, const Entry& entry);
+    /// The text of a raw value on fact the way the fleet shows values: cooked, with the cooked units
+    static QString valueText(Fact* fact, const QVariant& rawValue);
+    /// False when the profile was made for another vehicle class than vehicle's
+    bool profileFitsVehicle(const QString& name, Vehicle* vehicle) const;
+    /// The user visible reason a vehicle cannot take any of the profile, or an empty string
+    QString vehicleBlockedReason(const QString& name, Vehicle* vehicle) const;
+#ifdef QGC_UNITTEST_BUILD
+    void setProfileDirectoryForTest(const QString& directory);
+#endif
 
     QStringList profiles() const { return _profiles; }
 
@@ -63,7 +94,14 @@ signals:
 private:
     explicit FleetParameterProfiles(QObject* parent = nullptr);
 
+    void _reload();
+    QString _filePath(const QString& name) const;
+    QString _validateNewName(const QString& name) const;
+    bool _read(const QString& name, QJsonObject* profile) const;
+    QString _write(const QString& name, const QJsonObject& profile) const;
+
     QStringList _profiles;
+    QString _directoryOverride;
 };
 
 /// One vehicle in "Apply profile"
@@ -104,6 +142,8 @@ signals:
     void progressChanged();
 
 private:
+    friend class FleetProfileApplyController;
+
     int _vehicleId = 0;
     QString _vehicleLabel;
     QVariantList _changes;
@@ -146,6 +186,12 @@ signals:
     void finished(int succeeded, int failed);
 
 private:
+    void _updateSelection();
+    void _finishIfDone();
+
+    QString _profileName;
+    int _pending = 0;
+    QStringList _failures;
     QmlObjectListModel* _vehicles = nullptr;
     int _selectedChanges = 0;
     int _selectedVehicles = 0;

@@ -5,6 +5,7 @@
 #include "Fact.h"
 #include "FactMetaData.h"
 #include "FleetParameterController.h"
+#include "FleetParameterProfiles.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QmlObjectListModel.h"
@@ -118,6 +119,7 @@ void FleetParameterCompareModel::setProfileName(const QString& profileName)
     if (_profileName != profileName) {
         _profileName = profileName;
         emit profileNameChanged();
+        _scheduleRefresh();
     }
 }
 
@@ -126,6 +128,7 @@ void FleetParameterCompareModel::setComponentId(int componentId)
     if (_componentId != componentId) {
         _componentId = componentId;
         emit componentIdChanged();
+        _scheduleRefresh();
     }
 }
 
@@ -218,6 +221,121 @@ FleetParameterCompareModel::Cell FleetParameterCompareModel::_makeCell(Vehicle* 
     return cell;
 }
 
+FleetParameterCompareModel::Cell FleetParameterCompareModel::_makeProfileCell(
+    Vehicle* target, const FleetParameterProfiles::Entry& entry) const
+{
+    FleetParameterProfiles* const profiles = FleetParameterProfiles::instance();
+
+    Cell cell;
+    cell.vehicleId = static_cast<int>(target->id());
+
+    const QString blocked = profiles->vehicleBlockedReason(_profileName, target);
+    if (!blocked.isEmpty()) {
+        cell.note = blocked.toLower();
+        return cell;
+    }
+
+    const FleetParameterProfiles::Resolution resolution = FleetParameterProfiles::resolveEntry(target, entry);
+    if (resolution.fact && (resolution.parameterName != entry.name)) {
+        cell.parameterName = resolution.parameterName;
+    }
+
+    switch (resolution.status) {
+        case FleetParameterProfiles::Resolution::Status::Same:
+        case FleetParameterProfiles::Resolution::Status::Different:
+            cell.fact = resolution.fact;
+            cell.valueText = compareValueText(resolution.fact);
+            cell.state = (resolution.status == FleetParameterProfiles::Resolution::Status::Same) ? CellState::Same
+                                                                                                 : CellState::Different;
+            break;
+        case FleetParameterProfiles::Resolution::Status::NotApplicable:
+            if (resolution.fact) {
+                cell.fact = resolution.fact;
+                cell.valueText = compareValueText(resolution.fact);
+            }
+            cell.note = resolution.reason.startsWith(QStringLiteral("Different units")) ? tr("different units")
+                                                                                        : resolution.reason.toLower();
+            break;
+    }
+
+    return cell;
+}
+
+QList<FleetParameterCompareModel::Row> FleetParameterCompareModel::_buildRows(
+    Vehicle* source, const QList<QPointer<Vehicle>>& targets) const
+{
+    QList<Row> rows;
+    ParameterManager* const sourceParameters = source ? source->parameterManager() : nullptr;
+    if (!sourceParameters || !sourceParameters->parametersReady()) {
+        return rows;
+    }
+
+    const int parameterComponent = (_componentId == MAV_COMP_ID_ONBOARD_COMPUTER)
+                                       ? static_cast<int>(MAV_COMP_ID_ONBOARD_COMPUTER)
+                                       : ParameterManager::defaultComponentId;
+    if ((parameterComponent != ParameterManager::defaultComponentId) &&
+        !sourceParameters->componentIds().contains(parameterComponent)) {
+        return rows;
+    }
+
+    QStringList names = sourceParameters->parameterNames(parameterComponent);
+    std::sort(names.begin(), names.end());
+
+    for (const QString& name : std::as_const(names)) {
+        if (!_searchText.isEmpty() && !name.contains(_searchText, Qt::CaseInsensitive)) {
+            continue;
+        }
+
+        Fact* const sourceFact = sourceParameters->getParameter(parameterComponent, QStringLiteral("noremap.") + name);
+        Row row;
+        row.name = name;
+        row.sourceFact = sourceFact;
+        row.sourceValueText = compareValueText(sourceFact);
+
+        for (const QPointer<Vehicle>& target : std::as_const(targets)) {
+            if (target) {
+                row.cells.append(_makeCell(source, sourceFact, target, name));
+            }
+        }
+        rows.append(row);
+    }
+
+    return rows;
+}
+
+QList<FleetParameterCompareModel::Row> FleetParameterCompareModel::_buildProfileRows(
+    const QList<QPointer<Vehicle>>& targets) const
+{
+    FleetParameterProfiles* const profiles = FleetParameterProfiles::instance();
+
+    QList<FleetParameterProfiles::Entry> entries = profiles->entries(_profileName, _componentId);
+    std::sort(
+        entries.begin(), entries.end(),
+        [](const FleetParameterProfiles::Entry& a, const FleetParameterProfiles::Entry& b) { return a.name < b.name; });
+
+    QList<Row> rows;
+    for (const FleetParameterProfiles::Entry& entry : std::as_const(entries)) {
+        if (profiles->isExcluded(entry.name) ||
+            (!_searchText.isEmpty() && !entry.name.contains(_searchText, Qt::CaseInsensitive))) {
+            continue;
+        }
+
+        Row row;
+        row.name = entry.name;
+        row.sourceValueText = entry.rawUnits.isEmpty()
+                                  ? entry.rawValue.toString()
+                                  : (entry.rawValue.toString() + QStringLiteral(" ") + entry.rawUnits);
+        for (const QPointer<Vehicle>& target : std::as_const(targets)) {
+            if (target) {
+                row.cells.append(_makeProfileCell(target, entry));
+            }
+        }
+        rows.append(row);
+    }
+
+    return rows;
+}
+
 void FleetParameterCompareModel::refresh()
 {
     _refreshTimer.stop();
@@ -226,56 +344,40 @@ void FleetParameterCompareModel::refresh()
     }
     _factConnections.clear();
 
-    QVariantList columns;
+    const bool profileMode = !_profileName.isEmpty();
+
     QList<QPointer<Vehicle>> targets;
     const QmlObjectListModel* const vehicles = MultiVehicleManager::instance()->vehicles();
     for (int i = 0; i < vehicles->count(); i++) {
         Vehicle* const vehicle = vehicles->value<Vehicle*>(i);
-        if (!vehicle || (vehicle == _sourceVehicle)) {
-            continue;
+        if (vehicle && (profileMode || (vehicle != _sourceVehicle))) {
+            targets.append(vehicle);
         }
+    }
 
-        targets.append(vehicle);
+    QList<Row> allRows = profileMode ? _buildProfileRows(targets) : _buildRows(_sourceVehicle, targets);
+
+    QVariantList columns;
+    for (qsizetype column = 0; column < targets.size(); column++) {
+        int differences = 0;
+        for (const Row& row : std::as_const(allRows)) {
+            if ((column < row.cells.size()) && (row.cells.at(column).state == CellState::Different)) {
+                differences++;
+            }
+        }
         columns.append(QVariantMap{
-            {QStringLiteral("vehicleId"), static_cast<int>(vehicle->id())},
-            {QStringLiteral("label"), tr("Vehicle %1").arg(vehicle->id())},
-            {QStringLiteral("differences"), 0},
+            {QStringLiteral("vehicleId"), targets.at(column) ? static_cast<int>(targets.at(column)->id()) : 0},
+            {QStringLiteral("label"), tr("Vehicle %1").arg(targets.at(column) ? targets.at(column)->id() : 0)},
+            {QStringLiteral("differences"), differences},
         });
     }
 
     QList<Row> rows;
-    Vehicle* const source = _sourceVehicle;
-    ParameterManager* const sourceParameters = source ? source->parameterManager() : nullptr;
-    if (sourceParameters && sourceParameters->parametersReady()) {
-        QStringList names = sourceParameters->parameterNames(ParameterManager::defaultComponentId);
-        std::sort(names.begin(), names.end());
-
-        for (const QString& name : std::as_const(names)) {
-            if (!_searchText.isEmpty() && !name.contains(_searchText, Qt::CaseInsensitive)) {
-                continue;
-            }
-
-            Fact* const sourceFact =
-                sourceParameters->getParameter(ParameterManager::defaultComponentId, QStringLiteral("noremap.") + name);
-            Row row;
-            row.name = name;
-            row.sourceFact = sourceFact;
-            row.sourceValueText = compareValueText(sourceFact);
-
-            bool hasDifference = false;
-            for (const QPointer<Vehicle>& target : std::as_const(targets)) {
-                if (!target) {
-                    continue;
-                }
-
-                const Cell cell = _makeCell(source, sourceFact, target, name);
-                hasDifference = hasDifference || (cell.state == CellState::Different);
-                row.cells.append(cell);
-            }
-
-            if (!_onlyDifferences || hasDifference) {
-                rows.append(row);
-            }
+    for (const Row& row : std::as_const(allRows)) {
+        const bool hasDifference = std::any_of(row.cells.cbegin(), row.cells.cend(),
+                                               [](const Cell& cell) { return cell.state == CellState::Different; });
+        if (!_onlyDifferences || hasDifference) {
+            rows.append(row);
         }
     }
 
