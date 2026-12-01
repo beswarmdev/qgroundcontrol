@@ -43,6 +43,11 @@ ApplicationWindow {
         hostWindow: mainWindow
     }
 
+    FleetGoNoGoWindow {
+        id: fleetGoNoGoWindow
+        hostWindow: mainWindow
+    }
+
     QGCPopupDialogFactory {
         id: restartAllDialogFactory
         dialogComponent: restartAllDialogComponent
@@ -198,6 +203,11 @@ ApplicationWindow {
     /// Shows the messages of the vehicle with this id, or of every vehicle with -1, in a window of their own
     function showFleetMessages(vehicleId) {
         fleetMessagesWindow.showForVehicle(vehicleId)
+    }
+
+    /// Shows the pre-flight checks of every vehicle in a window of their own
+    function showFleetGoNoGo() {
+        fleetGoNoGoWindow.showBoard()
     }
 
     /// Asks before the application forgets every vehicle; the dialog lives here because the menu that opens it closes

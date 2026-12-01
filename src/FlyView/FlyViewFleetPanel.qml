@@ -592,6 +592,21 @@ Item {
                 }
 
                 QGCColoredImage {
+                    objectName: "fleetGoNoGoButton"
+                    width: root._iconSize
+                    height: width
+                    source: "/InstrumentValueIcons/clipboard.svg"
+                    color: qgcPal.textPrimary
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize.height: height
+
+                    QGCMouseArea {
+                        anchors.fill: parent
+                        onClicked: mainWindow.showFleetGoNoGo()
+                    }
+                }
+
+                QGCColoredImage {
                     objectName: "fleetMessagesButton"
                     width: root._iconSize
                     height: width

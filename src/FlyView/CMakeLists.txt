@@ -15,6 +15,7 @@ qt_add_qml_module(
         DefaultChecklist.qml
         FixedWingChecklist.qml
         FleetConfirmOverlay.qml
+        FleetGoNoGoWindow.qml
         FleetArmReasonPopup.qml
         FleetMessagesWindow.qml
         FleetSbcPopup.qml
