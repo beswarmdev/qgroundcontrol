@@ -143,4 +143,105 @@ void FleetGeoControllerTest::_testNoCentreDoesNothing()
     verifyExpectedLogMessage();
 }
 
+void FleetGeoControllerTest::_testArmedVehicleIsSkipped()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const flying = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, true);
+    QVERIFY(flying);
+    Vehicle* const landed = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(landed);
+    Fact* const flyingFenceEnable =
+        flying->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("FENCE_ENABLE"));
+    const int fenceEnableBefore = flyingFenceEnable->rawValue().toInt();
+
+    PlanMasterController plan(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_QUADROTOR);
+    plan.geoFenceController()->addInclusionPolygon(kCentre.atDistanceAndAzimuth(100, 315),
+                                                   kCentre.atDistanceAndAzimuth(100, 135));
+    plan.rallyPointController()->addPoint(kCentre);
+
+    FleetGeoController controller;
+    QSignalSpy finished(&controller, &FleetGeoController::finished);
+    expectAppMessage(
+        QRegularExpression(QStringLiteral("Fence and rally: 1 of 1 vehicles\\.\\\\n1 armed vehicles were skipped")));
+    controller.sendToFleet(&plan, true);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 2 * FleetGeoController::kSendTimeoutMs);
+    QCOMPARE(finished[0][0].toInt(), 1);
+    QCOMPARE(finished[0][1].toInt(), 0);
+    QCOMPARE(finished[0][2].toInt(), 1);
+
+    // Nothing was sent to the armed vehicle, and the other one got everything
+    QCOMPARE(flying->geoFenceManager()->polygons().count(), 0);
+    QCOMPARE(flying->rallyPointManager()->points().size(), 0);
+    QCOMPARE(flyingFenceEnable->rawValue().toInt(), fenceEnableBefore);
+    QCOMPARE(FleetGeoController::fenceSentState(static_cast<int>(flying->id())), -1);
+    QVERIFY(!FleetGeoController::expectedRallySlot(static_cast<int>(flying->id())).isValid());
+    QCOMPARE(landed->geoFenceManager()->polygons().count(), 1);
+    QCOMPARE(landed->rallyPointManager()->points().size(), 1);
+
+    QCOMPARE(controller.results()->count(), 2);
+    for (int i = 0; i < controller.results()->count(); i++) {
+        const auto* const result = qobject_cast<FleetGeoResult*>(controller.results()->get(i));
+        QVERIFY(result);
+        if (static_cast<quint32>(result->vehicleId()) == flying->id()) {
+            QCOMPARE(result->fenceState(), FleetGeoResult::State::Skipped);
+            QCOMPARE(result->rallyState(), FleetGeoResult::State::Skipped);
+            QCOMPARE(result->detail(), QStringLiteral("skipped: armed, land first"));
+        }
+    }
+    verifyExpectedLogMessage();
+}
+
+void FleetGeoControllerTest::_testPlanWithoutFenceLeavesTheFences()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(a);
+
+    FleetGeoController controller;
+    QSignalSpy finished(&controller, &FleetGeoController::finished);
+
+    PlanMasterController withFence(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_QUADROTOR);
+    withFence.geoFenceController()->addInclusionPolygon(kCentre.atDistanceAndAzimuth(100, 315),
+                                                        kCentre.atDistanceAndAzimuth(100, 135));
+    withFence.rallyPointController()->addPoint(kCentre);
+    expectAppMessage(QRegularExpression(QStringLiteral("Fence and rally: 1 of 1 vehicles\\.")));
+    controller.sendToFleet(&withFence, true);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 2 * FleetGeoController::kSendTimeoutMs);
+    verifyExpectedLogMessage();
+    QCOMPARE(a->geoFenceManager()->polygons().count(), 1);
+
+    // A plan with a rally point only: the fence the vehicle has stays, and so does FENCE_ENABLE
+    Fact* const fenceEnable =
+        a->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("FENCE_ENABLE"));
+    fenceEnable->setRawValue(0);
+    QTRY_COMPARE_WITH_TIMEOUT(fenceEnable->rawValue().toInt(), 0, TestTimeout::longMs());
+
+    PlanMasterController withoutFence(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_QUADROTOR);
+    withoutFence.rallyPointController()->addPoint(kCentre.atDistanceAndAzimuth(50, 0));
+    expectAppMessage(QRegularExpression(
+        QStringLiteral("Fence and rally: 1 of 1 vehicles\\.\\\\nThere is no fence in this plan: the fences of the "
+                       "vehicles were left unchanged")));
+    controller.sendToFleet(&withoutFence, true);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 2 * FleetGeoController::kSendTimeoutMs);
+    verifyExpectedLogMessage();
+    QCOMPARE(finished[1][0].toInt(), 1);
+    QCOMPARE(finished[1][1].toInt(), 0);
+    QCOMPARE(a->geoFenceManager()->polygons().count(), 1);
+    QCOMPARE(fenceEnable->rawValue().toInt(), 0);
+    QCOMPARE(FleetGeoController::fenceSentState(static_cast<int>(a->id())), 1);
+    QCOMPARE(a->rallyPointManager()->points().size(), 1);
+    QVERIFY(a->rallyPointManager()->points().first().coordinate.distanceTo(kCentre.atDistanceAndAzimuth(50, 0)) < 0.5);
+
+    const auto* const result = qobject_cast<FleetGeoResult*>(controller.results()->get(0));
+    QVERIFY(result);
+    QCOMPARE(result->fenceState(), FleetGeoResult::State::Skipped);
+    QCOMPARE(result->detail(), QStringLiteral("no fence in this plan: fence left unchanged"));
+}
+
 UT_REGISTER_TEST(FleetGeoControllerTest, TestLabel::Integration, TestLabel::MissionManager)

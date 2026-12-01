@@ -21,6 +21,7 @@ Rectangle {
     readonly property var _rallyPoints: planMasterController.rallyPointController.points
     readonly property var _fence: planMasterController.geoFenceController
     readonly property var _vehicleIds: _buildVehicleIds()
+    readonly property int _armedCount: _countArmed()
     readonly property var _centre: _findCentre()
     readonly property bool _hasCentre: _centre.isValid
     readonly property real _margin: ScreenTools.defaultFontPixelWidth
@@ -70,18 +71,32 @@ Rectangle {
         return coordinate.latitude.toFixed(6) + ", " + coordinate.longitude.toFixed(6)
     }
 
-    function _stateText(state, doneText, failedText, pendingText) {
+    function _stateText(state, doneText, failedText, pendingText, skippedText) {
         switch (state) {
         case FleetGeoResult.State.Done:
             return doneText
         case FleetGeoResult.State.Failed:
             return failedText
+        case FleetGeoResult.State.Skipped:
+            return skippedText
         }
         return pendingText
     }
 
-    function _showResults(ok, failed) {
-        resultDialogFactory.open({ okCount: ok, totalCount: ok + failed })
+    function _showResults(ok, failed, skipped) {
+        resultDialogFactory.open({ okCount: ok, totalCount: ok + failed, skippedCount: skipped })
+    }
+
+    // Armed vehicles are left out: a fence sent to a drone in the air takes effect at once
+    function _countArmed() {
+        let count = 0
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (vehicle && vehicle.armed) {
+                count++
+            }
+        }
+        return count
     }
 
     width: ScreenTools.defaultFontPixelWidth * 40
@@ -94,7 +109,7 @@ Rectangle {
     FleetGeoController {
         id: geo
 
-        onFinished: (succeeded, failed) => root._showResults(succeeded, failed)
+        onFinished: (succeeded, failed, skipped) => root._showResults(succeeded, failed, skipped)
     }
 
     Connections {
@@ -116,11 +131,13 @@ Rectangle {
         QGCPopupDialog {
             id: resultDialog
             objectName: "fleetGeoResultDialog"
-            title: qsTr("Fence and rally: %1 of %2 drones").arg(okCount).arg(totalCount)
+            title: skippedCount > 0 ? qsTr("Fence and rally: %1 of %2 drones, %3 skipped").arg(okCount).arg(totalCount).arg(skippedCount)
+                                    : qsTr("Fence and rally: %1 of %2 drones").arg(okCount).arg(totalCount)
             buttons: Dialog.Close
 
             property int okCount: 0
             property int totalCount: 0
+            property int skippedCount: 0
 
             ColumnLayout {
                 width: ScreenTools.defaultFontPixelWidth * 70
@@ -163,7 +180,7 @@ Rectangle {
                             QGCLabel {
                                 Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
                                 color: resultItem.object.fenceState === FleetGeoResult.State.Failed ? qgcPal.errorText : qgcPal.textPrimary
-                                text: root._stateText(resultItem.object.fenceState, qsTr("✓ fence"), qsTr("✕ fence"), qsTr("… fence"))
+                                text: root._stateText(resultItem.object.fenceState, qsTr("✓ fence"), qsTr("✕ fence"), qsTr("… fence"), qsTr("– fence"))
                             }
 
                             QGCLabel {
@@ -171,7 +188,7 @@ Rectangle {
                                 color: resultItem.object.rallyState === FleetGeoResult.State.Failed ? qgcPal.errorText : qgcPal.textPrimary
                                 text: resultItem.object.rallyState === FleetGeoResult.State.Done
                                       ? qsTr("✓ rally slot %1").arg(resultItem.object.slot)
-                                      : root._stateText(resultItem.object.rallyState, "", qsTr("✕ rally"), qsTr("… rally"))
+                                      : root._stateText(resultItem.object.rallyState, "", qsTr("✕ rally"), qsTr("… rally"), qsTr("– rally"))
                             }
 
                             QGCLabel {
@@ -225,8 +242,17 @@ Rectangle {
             QGCLabel {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("The fence of this plan (%1 polygons, %2 circles) goes to every drone.")
+                text: qsTr("The fence of this plan (%1 polygons, %2 circles) goes to every drone that is not armed.")
                       .arg(root._fence.polygons.count).arg(root._fence.circles.count)
+            }
+
+            QGCLabel {
+                objectName: "fleetGeoNoFenceText"
+                Layout.fillWidth: true
+                visible: root._fence.polygons.count + root._fence.circles.count === 0
+                wrapMode: Text.WordWrap
+                color: qgcPal.warningText
+                text: qsTr("No fence in this plan: the fences of the drones are left unchanged.")
             }
 
             QGCCheckBox {
@@ -382,6 +408,15 @@ Rectangle {
                         text: qsTr("slot %1").arg(slotRow.index + 1)
                     }
                 }
+            }
+
+            QGCLabel {
+                objectName: "fleetGeoArmedText"
+                Layout.fillWidth: true
+                visible: root._armedCount > 0
+                wrapMode: Text.WordWrap
+                color: qgcPal.warningText
+                text: qsTr("%1 armed drones will be skipped: land them first.").arg(root._armedCount)
             }
 
             QGCButton {

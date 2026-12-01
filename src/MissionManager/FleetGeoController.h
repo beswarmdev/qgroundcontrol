@@ -14,7 +14,8 @@ class QmlObjectListModel;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetGeoLog)
 
-/// Sends the plan's fence and one rally point per vehicle (spaced on a line or grid) to every connected vehicle
+/// Sends the plan's fence and one rally point per vehicle (spaced on a line or grid) to every connected vehicle that
+/// is not armed; a plan without a fence leaves the fences of the vehicles as they are
 class FleetGeoController : public QObject
 {
     Q_OBJECT
@@ -49,7 +50,7 @@ public:
 
 signals:
     void busyChanged();
-    void finished(int succeeded, int failed);
+    void finished(int succeeded, int failed, int skipped);
 
 private:
     void _start(const QList<FleetGeoResult*>& results);
@@ -89,7 +90,8 @@ public:
         Waiting,
         Sending,
         Done,
-        Failed
+        Failed,
+        Skipped
     };
     Q_ENUM(State)
 

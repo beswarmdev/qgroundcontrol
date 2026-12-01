@@ -263,6 +263,25 @@ void FleetGeoController::_runFence(FleetGeoResult* result)
         return;
     }
 
+    // A new fence takes effect at once, so a vehicle in the air would run its breach action on the spot
+    if (vehicle->armed()) {
+        result->_fenceState = FleetGeoResult::State::Skipped;
+        result->_rallyState = FleetGeoResult::State::Skipped;
+        result->_detail = tr("skipped: armed, land first");
+        emit result->changed();
+        _vehicleDone();
+        return;
+    }
+
+    // Sending nothing would erase the fences of the vehicles, which is not what a plan without one asks for
+    if ((_polygons->count() == 0) && (_circles->count() == 0)) {
+        result->_fenceState = FleetGeoResult::State::Skipped;
+        result->_detail = tr("no fence in this plan: fence left unchanged");
+        emit result->changed();
+        _runRally(result);
+        return;
+    }
+
     result->_fenceState = FleetGeoResult::State::Sending;
     emit result->changed();
 
@@ -356,6 +375,8 @@ void FleetGeoController::_finish()
 {
     int succeeded = 0;
     int failed = 0;
+    int skipped = 0;
+    bool noFence = false;
     QStringList failures;
     QList<int> ids;
     for (int i = 0; i < _results->count(); i++) {
@@ -364,8 +385,12 @@ void FleetGeoController::_finish()
             continue;
         }
         ids.append(result->vehicleId());
-        if ((result->fenceState() == FleetGeoResult::State::Done) &&
-            (result->rallyState() == FleetGeoResult::State::Done)) {
+        if (result->rallyState() == FleetGeoResult::State::Skipped) {
+            skipped++;
+        } else if (((result->fenceState() == FleetGeoResult::State::Done) ||
+                    (result->fenceState() == FleetGeoResult::State::Skipped)) &&
+                   (result->rallyState() == FleetGeoResult::State::Done)) {
+            noFence = noFence || (result->fenceState() == FleetGeoResult::State::Skipped);
             succeeded++;
         } else {
             failed++;
@@ -374,12 +399,25 @@ void FleetGeoController::_finish()
     }
 
     _setBusy(false);
-    qCDebug(FleetGeoLog) << "succeeded:" << succeeded << "failed:" << failed;
-    FleetOperatorLog::instance()->record(QStringLiteral("Fence and rally"), ids,
-                                         tr("%1 of %2 vehicles").arg(succeeded).arg(succeeded + failed));
-    emit finished(succeeded, failed);
+    qCDebug(FleetGeoLog) << "succeeded:" << succeeded << "failed:" << failed << "skipped:" << skipped;
+    QString logResult = tr("%1 of %2 vehicles").arg(succeeded).arg(succeeded + failed);
+    if (skipped > 0) {
+        logResult += tr(", %1 skipped (armed)").arg(skipped);
+    }
+    if (noFence) {
+        logResult += tr(", no fence in the plan");
+    }
+    FleetOperatorLog::instance()->record(QStringLiteral("Fence and rally"), ids, logResult);
+    emit finished(succeeded, failed, skipped);
 
     QString text = tr("Fence and rally: %1 of %2 vehicles.").arg(succeeded).arg(succeeded + failed);
+    if (skipped > 0) {
+        text += QStringLiteral("\n") + tr("%1 armed vehicles were skipped: land them and send again.").arg(skipped);
+    }
+    if (noFence) {
+        text += QStringLiteral("\n") +
+                tr("There is no fence in this plan: the fences of the vehicles were left unchanged.");
+    }
     for (const QString& failure : std::as_const(failures)) {
         text += QStringLiteral("\n") + failure;
     }

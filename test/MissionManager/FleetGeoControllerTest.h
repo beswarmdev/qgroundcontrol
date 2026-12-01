@@ -14,4 +14,6 @@ private slots:
     void _testGridSlots();
     void _testSendsFenceAndOneRallyPerVehicle();
     void _testNoCentreDoesNothing();
+    void _testArmedVehicleIsSkipped();
+    void _testPlanWithoutFenceLeavesTheFences();
 };

@@ -160,6 +160,12 @@ void FleetTestBase::_setCommLost(const Vehicle* vehicle, bool lost)
 
 void FleetTestBase::_disconnectLinks()
 {
+    MultiVehicleManager* const manager = MultiVehicleManager::instance();
+    QList<QPointer<Vehicle>> vehicles;
+    for (int i = 0; i < manager->vehicles()->count(); i++) {
+        vehicles.append(manager->vehicles()->value<Vehicle*>(i));
+    }
+
     for (const QPointer<MockLink>& link : std::as_const(_links)) {
         if (link) {
             link->disconnect();
@@ -168,10 +174,19 @@ void FleetTestBase::_disconnectLinks()
     _links.clear();
 
     // QSignalSpy::wait returns immediately once the test has failed, so poll
-    MultiVehicleManager* const manager = MultiVehicleManager::instance();
     const bool vehiclesRemoved =
         QTest::qWaitFor([manager] { return manager->vehicles()->count() == 0; }, TestTimeout::longMs());
     _sharedLinks.clear();
+
+    // A removed vehicle is deleted a little later; one that outlives the last test would be destroyed after the
+    // application, which a vehicle holding a fence cannot survive
+    const bool vehiclesDeleted = QTest::qWaitFor(
+        [&vehicles] {
+            return std::all_of(vehicles.cbegin(), vehicles.cend(),
+                               [](const QPointer<Vehicle>& v) { return v.isNull(); });
+        },
+        TestTimeout::longMs());
     UnitTest::settleEventLoopForCleanup();
     QVERIFY2(vehiclesRemoved, "Timeout waiting for the vehicles to disconnect");
+    QVERIFY2(vehiclesDeleted, "Timeout waiting for the vehicles to be deleted");
 }
