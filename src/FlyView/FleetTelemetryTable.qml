@@ -1,0 +1,295 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+
+import QGroundControl
+import QGroundControl.Controls
+
+/// Flight telemetry of every connected vehicle, one row each, colored by the MAV_SYSID. Compact: the columns of the
+/// fleet panel; otherwise the columns of the Flight status page. Clicking a row makes that vehicle the active one.
+Item {
+    id: root
+
+    property bool compact: false
+    property real fontPointSize: ScreenTools.defaultFontPointSize
+    /// objectName of each row: this prefix + the vehicle id
+    property string rowNamePrefix: ""
+    /// objectName of each cell: this prefix + "<id>_<column key>"; the cells have no name when it is empty
+    property string cellNamePrefix: ""
+
+    /// Size of the whole table; the table scrolls when it gets less
+    readonly property real contentWidth: tableColumn.width
+    readonly property real contentHeight: tableColumn.height
+
+    readonly property var _vehicles: QGroundControl.multiVehicleManager.vehicles
+    readonly property real _charWidth: ScreenTools.defaultFontPixelWidth * fontPointSize / ScreenTools.defaultFontPointSize
+    readonly property real _cellPadding: _charWidth
+    readonly property real _rowHeight: ScreenTools.defaultFontPixelHeight * fontPointSize / ScreenTools.defaultFontPointSize * 1.6
+    readonly property real _stripeWidth: _charWidth * 0.6
+    readonly property var _columns: compact ? [
+        { key: "vehicle", title: qsTr("Vehicle"), chars: 10 },
+        { key: "mode", title: qsTr("Mode"), chars: 9 },
+        { key: "alt", title: qsTr("Alt"), chars: 6 },
+        { key: "battery", title: qsTr("Battery"), chars: 7 },
+        { key: "nearest", title: qsTr("Nearest"), chars: 9 },
+        { key: "link", title: qsTr("Link"), chars: 9 }
+    ] : [
+        { key: "vehicle", title: qsTr("Vehicle"), chars: 10 },
+        { key: "mode", title: qsTr("Mode"), chars: 11 },
+        { key: "alt", title: qsTr("Alt (m)"), chars: 7 },
+        { key: "speed", title: qsTr("Speed (m/s)"), chars: 11 },
+        { key: "battery", title: qsTr("Battery (% · V)"), chars: 15 },
+        { key: "timeLeft", title: qsTr("Time left"), chars: 9 },
+        { key: "gps", title: qsTr("GPS (sats · HDOP)"), chars: 17 },
+        { key: "waypoint", title: qsTr("Waypoint"), chars: 9 },
+        { key: "linkLoss", title: qsTr("Link loss (%)"), chars: 13 },
+        { key: "home", title: qsTr("Home (m)"), chars: 9 },
+        { key: "nearest", title: qsTr("Nearest"), chars: 17 }
+    ]
+    readonly property string _unknown: "—"
+    // Clock for the "lost N s" of the vehicles without a link
+    property real _nowMs: Date.now()
+    // Read by _vehicleColor() so that bindings follow the colors, which are not properties
+    property int _colorsRevision: 0
+
+    function _columnWidth(column) {
+        return column.chars * _charWidth + _cellPadding
+    }
+
+    function _vehicleColor(vehicle) {
+        _colorsRevision
+        return vehicle ? BeSwarmFleetSettings.vehicleColor(vehicle.id) : null
+    }
+
+    function _number(value, decimals) {
+        return value === undefined || value === null || isNaN(value) ? _unknown : Number(value).toFixed(decimals)
+    }
+
+    function _battery(vehicle) {
+        return vehicle.batteries.count > 0 ? vehicle.batteries.get(0) : null
+    }
+
+    function _batteryLow(vehicle) {
+        const battery = _battery(vehicle)
+        const percent = battery ? battery.percentRemaining.rawValue : NaN
+        return !isNaN(percent) && percent < BeSwarmFleetSettings.batteryWarnPct
+    }
+
+    function _timeText(seconds) {
+        if (isNaN(seconds) || seconds <= 0) {
+            return _unknown
+        }
+        const whole = Math.round(seconds)
+        const secondsPart = whole % 60
+        return Math.floor(whole / 60) + ":" + (secondsPart < 10 ? "0" : "") + secondsPart
+    }
+
+    function _nearest(vehicle) {
+        return FleetProximityMonitor.nearest[String(vehicle.id)]
+    }
+
+    function _nearestText(vehicle) {
+        const nearest = _nearest(vehicle)
+        if (!nearest) {
+            return _unknown
+        }
+        const distance = Number(nearest.distance).toFixed(1)
+        return compact ? qsTr("%1 m (%2)").arg(distance).arg(nearest.vehicleId)
+                       : qsTr("%1 m · Vehicle %2").arg(distance).arg(nearest.vehicleId)
+    }
+
+    function _cellText(vehicle, key, lostSeconds) {
+        if (!vehicle) {
+            return ""
+        }
+        const battery = _battery(vehicle)
+        switch (key) {
+        case "mode":
+            return vehicle.flightMode
+        case "alt":
+            return _number(vehicle.altitudeRelative.rawValue, 1)
+        case "speed":
+            return _number(vehicle.groundSpeed.rawValue, 1)
+        case "battery": {
+            const percent = battery ? battery.percentRemaining.rawValue : NaN
+            const voltage = battery ? battery.voltage.rawValue : NaN
+            const percentText = isNaN(percent) ? _unknown : qsTr("%1%").arg(percent.toFixed(0))
+            if (compact) {
+                return percentText
+            }
+            if (isNaN(percent) && isNaN(voltage)) {
+                return _unknown
+            }
+            return percentText + " · " + (isNaN(voltage) ? _unknown : qsTr("%1 V").arg(voltage.toFixed(1)))
+        }
+        case "timeLeft":
+            return battery ? _timeText(battery.timeRemaining.rawValue) : _unknown
+        case "gps":
+            return qsTr("%1 · %2").arg(_number(vehicle.gps.count.rawValue, 0)).arg(_number(vehicle.gps.hdop.rawValue, 1))
+        case "waypoint":
+            // QML knows the item the vehicle flies to, not how many items its mission has
+            return vehicle.missionFlightMode !== "" && vehicle.flightMode === vehicle.missionFlightMode
+                    ? String(vehicle.missionItemIndex.rawValue)
+                    : _unknown
+        case "link":
+        case "linkLoss":
+            if (vehicle.vehicleLinkManager.communicationLost) {
+                return qsTr("lost %1 s").arg(lostSeconds)
+            }
+            return key === "link" ? qsTr("%1%").arg(vehicle.mavlinkLossPercent.toFixed(0)) : vehicle.mavlinkLossPercent.toFixed(0)
+        case "home":
+            return _number(vehicle.distanceToHome.rawValue, 0)
+        case "nearest":
+            return _nearestText(vehicle)
+        }
+        return ""
+    }
+
+    function _cellColor(vehicle, key) {
+        if (!vehicle) {
+            return qgcPal.textPrimary
+        }
+        if (vehicle.vehicleLinkManager.communicationLost) {
+            return qgcPal.colorGrey
+        }
+        switch (key) {
+        case "battery":
+        case "timeLeft":
+            return _batteryLow(vehicle) ? qgcPal.colorOrange : qgcPal.textPrimary
+        case "nearest": {
+            const nearest = _nearest(vehicle)
+            return nearest && nearest.distance < BeSwarmFleetSettings.proximityRadiusM ? qgcPal.colorRed : qgcPal.textPrimary
+        }
+        }
+        return qgcPal.textPrimary
+    }
+
+    implicitWidth: tableColumn.width
+    implicitHeight: tableColumn.height
+
+    QGCPalette { id: qgcPal }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.visible && QGroundControl.multiVehicleManager.vehicles.count > 0
+        onTriggered: root._nowMs = Date.now()
+    }
+
+    Connections {
+        target: BeSwarmFleetSettings
+
+        function onColorsChanged() {
+            root._colorsRevision++
+        }
+    }
+
+    QGCFlickable {
+        anchors.fill: parent
+        contentWidth: tableColumn.width
+        contentHeight: tableColumn.height
+        clip: true
+
+        Column {
+            id: tableColumn
+
+            Row {
+                height: root._rowHeight
+
+                Repeater {
+                    model: root._columns
+
+                    QGCLabel {
+                        required property var modelData
+
+                        width: root._columnWidth(modelData)
+                        height: parent.height
+                        leftPadding: modelData.key === "vehicle" ? root._stripeWidth + root._cellPadding / 2 : root._cellPadding / 2
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        font.pointSize: root.fontPointSize
+                        color: qgcPal.textSecondary
+                        text: modelData.title
+                    }
+                }
+            }
+
+            Repeater {
+                model: root._vehicles
+
+                Rectangle {
+                    id: tableRow
+
+                    required property var object
+                    required property int index
+
+                    readonly property var _vehicle: object
+                    readonly property bool _commLost: _vehicle ? _vehicle.vehicleLinkManager.communicationLost : false
+                    readonly property var _nearest: _vehicle ? FleetProximityMonitor.nearest[String(_vehicle.id)] : undefined
+                    readonly property bool _inAlert: _nearest !== undefined && _nearest.inAlert === true
+                    readonly property var _color: root._vehicleColor(_vehicle)
+                    readonly property bool _hasColor: _color !== null && _color.valid
+                    readonly property int _lostSeconds: _lostAtMs > 0 ? Math.max(0, Math.round((root._nowMs - _lostAtMs) / 1000)) : 0
+                    property real _lostAtMs: 0
+
+                    objectName: _vehicle ? root.rowNamePrefix + _vehicle.id : ""
+                    width: cellRow.width
+                    height: root._rowHeight
+                    color: _inAlert ? Qt.rgba(qgcPal.colorRed.r, qgcPal.colorRed.g, qgcPal.colorRed.b, 0.3)
+                                    : (index % 2 === 0 ? qgcPal.windowCard : "transparent")
+
+                    on_CommLostChanged: _lostAtMs = _commLost ? Date.now() : 0
+                    Component.onCompleted: _lostAtMs = _commLost ? Date.now() : 0
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: root._stripeWidth
+                        visible: tableRow._hasColor
+                        color: tableRow._hasColor ? tableRow._color : "transparent"
+                    }
+
+                    Row {
+                        id: cellRow
+                        height: parent.height
+
+                        Repeater {
+                            model: root._columns
+
+                            QGCLabel {
+                                id: cell
+
+                                required property var modelData
+
+                                objectName: root.cellNamePrefix !== "" && cell.modelData.key !== "vehicle" && tableRow._vehicle
+                                            ? root.cellNamePrefix + tableRow._vehicle.id + "_" + cell.modelData.key
+                                            : ""
+                                width: root._columnWidth(cell.modelData)
+                                height: parent.height
+                                leftPadding: cell.modelData.key === "vehicle" ? root._stripeWidth + root._cellPadding / 2 : root._cellPadding / 2
+                                verticalAlignment: Text.AlignVCenter
+                                elide: Text.ElideRight
+                                font.pointSize: root.fontPointSize
+                                font.bold: cell.modelData.key === "vehicle"
+                                color: root._cellColor(tableRow._vehicle, cell.modelData.key)
+                                text: cell.modelData.key === "vehicle"
+                                      ? (tableRow._vehicle ? qsTr("Vehicle %1").arg(tableRow._vehicle.id) : "")
+                                      : root._cellText(tableRow._vehicle, cell.modelData.key, tableRow._lostSeconds)
+                            }
+                        }
+                    }
+
+                    QGCMouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (tableRow._vehicle) {
+                                QGroundControl.multiVehicleManager.activeVehicle = tableRow._vehicle
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

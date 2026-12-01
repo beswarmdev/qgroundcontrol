@@ -22,6 +22,7 @@ qt_add_qml_module(
         FleetArmReasonPopup.qml
         FleetMessagesWindow.qml
         FleetSbcPopup.qml
+        FleetTelemetryTable.qml
         FlyView.qml
         FlyViewAdditionalActionsButton.qml
         FlyViewAdditionalActionsList.qml

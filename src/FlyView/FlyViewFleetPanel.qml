@@ -8,14 +8,15 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FactControls
 
-/// Collapsible list of every connected vehicle with its link state, arming readiness, firmware and speech mute, plus the
-/// mute-all and messages buttons, the arm reason balloon and the fleet wide RTL, Takeoff, Land, Force Arm and Reboot buttons
+/// Collapsible list of every connected vehicle with its link state, arming readiness, firmware and speech mute, or a
+/// compact telemetry table of them, plus the mute-all and messages buttons, the arm reason balloon and the fleet wide
+/// Hold, RTL, Land, flight mode, Takeoff, Start mission, Force Arm and Reboot buttons
 Item {
     id: root
     objectName: "flyViewFleetPanel"
 
     property real maximumHeight
-    /// FleetConfirmOverlay which asks for the confirmation of Land, Force Arm and Reboot; shared with the Fleet view
+    /// FleetConfirmOverlay which asks for the confirmation of the commands; shared with the Fleet view
     readonly property var confirmOverlay: mainWindow.fleetConfirmOverlay
 
     /// Fixed enlargement of the whole panel: width, fonts, buttons, fields, dots and icons
@@ -26,6 +27,7 @@ Item {
     readonly property FleetCommandController controller: mainWindow.fleetController
 
     readonly property string _expandedSettingsKey: "FlyViewFleetPanelExpanded"
+    readonly property string _tableLayoutSettingsKey: "FleetPanelTableLayout"
     readonly property real _fontPointSize: baseFontPointSize * contentScale
     readonly property real _smallFontPointSize: ScreenTools.smallFontPointSize * contentScale
     readonly property real _margin: ScreenTools.defaultFontPixelWidth / 2 * contentScale
@@ -42,6 +44,10 @@ Item {
     readonly property var _duplicateIds: QGroundControl.multiVehicleManager.duplicateDetector.duplicateIds
     readonly property real _stripeWidth: ScreenTools.defaultFontPixelWidth * 0.6 * contentScale
     property bool _expanded: true
+    // The vehicles show as a compact telemetry table instead of cards
+    property bool _tableLayout: false
+    // Flight modes every target vehicle has, refreshed when the target changes and when the list opens
+    property var _commonModes: []
     // Clock for the "starts in N s" status of vehicles that wait their turn in a one-by-one command
     property real _nowMs: Date.now()
     // Read by _vehicleColor() so that bindings follow the colors, which are not properties
@@ -445,6 +451,181 @@ Item {
         }], function(vehicleIds) { root.controller.forceArmVehicles(vehicleIds) })
     }
 
+    /// Row of the Hold, mode and start mission confirmations; the caller fills in the outcome
+    function _modeCommandRow(vehicle) {
+        const color = _vehicleColor(vehicle)
+        return {
+            vehicleId: vehicle.id,
+            name: qsTr("Vehicle %1").arg(vehicle.id),
+            dotColor: color !== null && color.valid ? color : qgcPal.colorGrey,
+            selectable: true,
+            now: vehicle.vehicleLinkManager.communicationLost ? qsTr("Comm lost") : vehicle.flightMode,
+            nowColor: qgcPal.textPrimary,
+            outcome: "",
+            outcomeColor: qgcPal.textPrimary,
+            outcomeBold: false
+        }
+    }
+
+    function _skipRow(row, outcome) {
+        row.selectable = false
+        row.outcome = outcome
+        row.outcomeColor = qgcPal.textSecondary
+        return row
+    }
+
+    function _sendOnceRow(row) {
+        row.outcome = qsTr("Sent once, may not arrive")
+        row.outcomeColor = qgcPal.warningText
+        return row
+    }
+
+    function _inMission(vehicle) {
+        return vehicle.missionFlightMode !== "" && vehicle.flightMode === vehicle.missionFlightMode
+    }
+
+    function _leaveMissionText(vehicle, mode) {
+        return _inMission(vehicle) && mode !== vehicle.missionFlightMode ? qsTr("%1 (leaves its mission)").arg(mode) : mode
+    }
+
+    function _holdRow(vehicle) {
+        let row = _modeCommandRow(vehicle)
+        const holdMode = vehicle.pauseFlightMode
+        if (holdMode === "") {
+            return _skipRow(row, qsTr("Not supported (no hold mode)"))
+        }
+        if (!vehicle.underway) {
+            return _skipRow(row, qsTr("Skipped (not flying)"))
+        }
+        if (vehicle.vehicleLinkManager.communicationLost) {
+            return _sendOnceRow(row)
+        }
+        row.outcome = _leaveMissionText(vehicle, holdMode)
+        row.outcomeBold = true
+        return row
+    }
+
+    function _setModeRow(vehicle, mode) {
+        let row = _modeCommandRow(vehicle)
+        if (vehicle.flightModes.indexOf(mode) < 0) {
+            return _skipRow(row, qsTr("Not supported (no %1 mode)").arg(mode))
+        }
+        if (vehicle.flightMode === mode) {
+            return _skipRow(row, qsTr("Skipped (already in %1)").arg(mode))
+        }
+        if (vehicle.vehicleLinkManager.communicationLost) {
+            return _sendOnceRow(row)
+        }
+        row.outcome = _leaveMissionText(vehicle, mode)
+        row.outcomeBold = true
+        return row
+    }
+
+    /// position: place of the vehicle among the ones that start, which delays it in a one by one start
+    function _startMissionRow(vehicle, position) {
+        let row = _modeCommandRow(vehicle)
+        if (vehicle.missionFlightMode === "") {
+            return _skipRow(row, qsTr("Not supported (no mission mode)"))
+        }
+        if (vehicle.vehicleLinkManager.communicationLost) {
+            return _sendOnceRow(row)
+        }
+        row.outcomeBold = true
+        if (vehicle.underway) {
+            row.outcome = qsTr("Switch to %1").arg(vehicle.missionFlightMode)
+        } else if (position > 0 && root.controller.staggerIntervalMs > 0) {
+            row.outcome = qsTr("Take off %1 s later").arg(position * root.controller.staggerIntervalMs / 1000)
+        } else {
+            row.outcome = qsTr("Take off and fly it")
+        }
+        return row
+    }
+
+    /// The target vehicles in the order the controller handles them
+    function _sortedTargetVehicles() {
+        return _targetVehicles().sort((a, b) => a.id - b.id)
+    }
+
+    function _modeCommandStep(rows) {
+        return {
+            vehicles: rows,
+            vehicleColumns: [qsTr("Vehicle"), qsTr("Now"), qsTr("Will be")],
+            listOnly: true
+        }
+    }
+
+    function _confirmHold() {
+        if (!confirmOverlay) {
+            return
+        }
+        const rows = _sortedTargetVehicles().map(vehicle => _holdRow(vehicle))
+        let step = _modeCommandStep(rows)
+        step.title = qsTr("HOLD %1 VEHICLES").arg(_targetWord)
+        step.message = qsTr("Every flying vehicle stops where it is until you send another command.")
+        step.confirmText = qsTr("HOLD %1").arg(_targetWord)
+        step.accentColor = qgcPal.colorBlue
+        confirmOverlay.show([step], function() { root.controller.holdAll() })
+    }
+
+    function _confirmSetMode(mode) {
+        if (!confirmOverlay || mode === "") {
+            return
+        }
+        const rows = _sortedTargetVehicles().map(vehicle => _setModeRow(vehicle, mode))
+        let step = _modeCommandStep(rows)
+        step.title = qsTr("%1 FOR %2 VEHICLES").arg(mode.toUpperCase()).arg(_targetWord)
+        step.message = qsTr("%1 vehicles will switch to %2.").arg(rows.filter(row => row.selectable).length).arg(mode)
+        step.confirmText = qsTr("%1 %2").arg(mode.toUpperCase()).arg(_targetWord)
+        step.accentColor = qgcPal.colorBlue
+        confirmOverlay.show([step], function() { root.controller.setModeAll(mode) })
+    }
+
+    function _confirmStartMission() {
+        if (!confirmOverlay) {
+            return
+        }
+        let rows = []
+        let position = 0
+        for (const vehicle of _sortedTargetVehicles()) {
+            const row = _startMissionRow(vehicle, position)
+            if (row.selectable) {
+                position++
+            }
+            rows.push(row)
+        }
+        const count = rows.filter(row => row.selectable).length
+        let message = qsTr("%1 vehicles will arm, take off and fly their mission.").arg(count)
+        if (root.controller.staggerIntervalMs > 0) {
+            message += qsTr(" Takeoff: one at a time, every %1 s.").arg(root.controller.staggerIntervalMs / 1000)
+        }
+        let step = _modeCommandStep(rows)
+        step.title = qsTr("START MISSION %1").arg(_targetWord)
+        step.message = message
+        step.confirmText = qsTr("START MISSION %1").arg(count)
+        step.accentColor = qgcPal.colorGreen
+        confirmOverlay.show([step], function() { root.controller.startMissionAll() })
+    }
+
+    function _refreshCommonModes() {
+        const current = modeCombo.currentText
+        _commonModes = root.controller ? root.controller.commonFlightModes() : []
+        modeCombo.currentIndex = _commonModes.length > 0 ? Math.max(0, _commonModes.indexOf(current)) : -1
+    }
+
+    /// Font size that fits the text of a button in its width, so that three or two buttons fit in a row
+    function _fittedPointSize(text, width) {
+        const needed = buttonFontMetrics.advanceWidth(text)
+        if (needed <= width || needed <= 0 || width <= 0) {
+            return _fontPointSize
+        }
+        return Math.max(ScreenTools.smallFontPointSize, _fontPointSize * width / needed)
+    }
+
+    function _setTableLayout(value) {
+        _tableLayout = value
+        QGroundControl.saveBoolGlobalSetting(_tableLayoutSettingsKey, value)
+    }
+
     function _commandName() {
         switch (root.controller.activeCommand) {
         case FleetCommandController.Command.Land:
@@ -455,6 +636,12 @@ Item {
             return qsTr("Reboot")
         case FleetCommandController.Command.ForceArm:
             return qsTr("Force arm")
+        case FleetCommandController.Command.Hold:
+            return qsTr("Hold")
+        case FleetCommandController.Command.SetMode:
+            return qsTr("Mode")
+        case FleetCommandController.Command.StartMission:
+            return qsTr("Start mission")
         }
         return qsTr("RTL")
     }
@@ -490,13 +677,37 @@ Item {
         case FleetCommandController.VehicleState.Failed:
             return qsTr("%1: failed after %2 attempts").arg(command).arg(entry.attempt)
         case FleetCommandController.VehicleState.Unsupported:
-            return qsTr("%1: not supported").arg(command)
+            return entry.detail ? qsTr("%1: not supported (%2)").arg(command).arg(entry.detail) : qsTr("%1: not supported").arg(command)
         case FleetCommandController.VehicleState.Skipped:
-            return qsTr("%1: skipped (disarmed)").arg(command)
+            return entry.detail ? qsTr("%1: skipped (%2)").arg(command).arg(entry.detail) : qsTr("%1: skipped (disarmed)").arg(command)
         case FleetCommandController.VehicleState.Cancelled:
             return qsTr("%1: stopped").arg(command)
         }
         return ""
+    }
+
+    function _startMissionStatusText(entry) {
+        switch (entry.state) {
+        case FleetCommandController.VehicleState.Pending:
+            switch (entry.step) {
+            case FleetCommandController.TakeoffStep.Mode:
+                return qsTr("Start mission: setting mode")
+            case FleetCommandController.TakeoffStep.Arm:
+                return qsTr("Start mission: arming")
+            }
+            return qsTr("Start mission: starting")
+        case FleetCommandController.VehicleState.Succeeded:
+            return qsTr("Start mission: flying it")
+        case FleetCommandController.VehicleState.Failed:
+            switch (entry.step) {
+            case FleetCommandController.TakeoffStep.Mode:
+                return qsTr("Start mission: failed (mode)")
+            case FleetCommandController.TakeoffStep.Arm:
+                return qsTr("Start mission: failed (arming)")
+            }
+            return qsTr("Start mission: failed (start)")
+        }
+        return _resendStatusText(entry)
     }
 
     function _takeoffStatusText(entry) {
@@ -573,6 +784,8 @@ Item {
             return _rebootStatusText(entry)
         case FleetCommandController.Command.ForceArm:
             return _forceArmStatusText(entry)
+        case FleetCommandController.Command.StartMission:
+            return _startMissionStatusText(entry)
         }
         return _resendStatusText(entry)
     }
@@ -608,11 +821,22 @@ Item {
         return qsTr("%1: %2 of %3 confirmed, %4 failed").arg(_commandName()).arg(confirmed).arg(total).arg(failed)
     }
 
-    width: ScreenTools.defaultFontPixelWidth * 36 * contentScale
+    // Wider in the table layout, so the columns of the table fit
+    width: Math.max(ScreenTools.defaultFontPixelWidth * 36 * contentScale,
+                    _tableLayout && _expanded ? telemetryTable.contentWidth + _margin * 2 : 0)
     height: Math.min(maximumHeight + _commandExtrasHeight, column.implicitHeight + _margin * 2)
     visible: !QGroundControl.videoManager.fullScreen && _vehicles.count > 0
 
+    on_TargetIdsChanged: _refreshCommonModes()
+    on_LostCountChanged: _refreshCommonModes()
+
     QGCPalette { id: qgcPal }
+
+    FontMetrics {
+        id: buttonFontMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: root._fontPointSize
+    }
 
     Timer {
         interval: 500
@@ -620,6 +844,14 @@ Item {
         running: root.controller.busy
         onTriggered: root._nowMs = Date.now()
         onRunningChanged: if (running) { root._nowMs = Date.now() }
+    }
+
+    Connections {
+        target: root._vehicles
+
+        function onCountChanged() {
+            root._refreshCommonModes()
+        }
     }
 
     // The main window stops the command and closes the confirmation
@@ -928,7 +1160,7 @@ Item {
             id: headerItem
             objectName: "fleetPanelHeader"
             Layout.fillWidth: true
-            implicitHeight: headerRow.implicitHeight
+            implicitHeight: headerColumn.implicitHeight
 
             // Below the header buttons, which handle their own clicks
             QGCMouseArea {
@@ -936,112 +1168,184 @@ Item {
                 onClicked: root._setExpanded(!root._expanded)
             }
 
-            RowLayout {
-                id: headerRow
+            ColumnLayout {
+                id: headerColumn
                 anchors.fill: parent
-                spacing: root._margin
+                spacing: root._margin / 2
 
-                QGCLabel {
-                    text: qsTr("Fleet (%1)").arg(root._vehicles.count)
-                    font.bold: true
-                    font.pointSize: root._fontPointSize
-                }
-
-                QGCLabel {
-                    objectName: "fleetArmedCountLabel"
-                    visible: root._armedCount > 0
-                    text: qsTr("%1 armed").arg(root._armedCount)
-                    color: qgcPal.colorGreen
-                    font.pointSize: root._fontPointSize
-                }
-
-                QGCLabel {
-                    visible: root._lostCount > 0
-                    text: qsTr("%1 lost").arg(root._lostCount)
-                    color: qgcPal.colorRed
-                    font.pointSize: root._fontPointSize
-                }
-
-                Item {
+                RowLayout {
+                    id: headerRow
                     Layout.fillWidth: true
-                }
+                    spacing: root._margin
 
-                QGCColoredImage {
-                    id: muteAllButton
-                    objectName: "fleetMuteAllButton"
+                    QGCLabel {
+                        text: qsTr("Fleet (%1)").arg(root._vehicles.count)
+                        font.bold: true
+                        font.pointSize: root._fontPointSize
+                    }
 
-                    property bool allMuted: root._allMuted
+                    QGCLabel {
+                        objectName: "fleetArmedCountLabel"
+                        visible: root._armedCount > 0
+                        text: qsTr("%1 armed").arg(root._armedCount)
+                        color: qgcPal.colorGreen
+                        font.pointSize: root._fontPointSize
+                    }
 
-                    width: root._iconSize
-                    height: width
-                    source: muteAllButton.allMuted ? "/InstrumentValueIcons/volume-off.svg" : "/InstrumentValueIcons/volume-up.svg"
-                    color: qgcPal.textPrimary
-                    fillMode: Image.PreserveAspectFit
-                    sourceSize.height: height
+                    QGCLabel {
+                        visible: root._lostCount > 0
+                        text: qsTr("%1 lost").arg(root._lostCount)
+                        color: qgcPal.colorRed
+                        font.pointSize: root._fontPointSize
+                    }
 
-                    QGCMouseArea {
-                        anchors.fill: parent
-                        onClicked: QGroundControl.multiVehicleManager.setAllVehiclesAudioMuted(!muteAllButton.allMuted)
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    QGCColoredImage {
+                        id: muteAllButton
+                        objectName: "fleetMuteAllButton"
+
+                        property bool allMuted: root._allMuted
+
+                        width: root._iconSize
+                        height: width
+                        source: muteAllButton.allMuted ? "/InstrumentValueIcons/volume-off.svg" : "/InstrumentValueIcons/volume-up.svg"
+                        color: qgcPal.textPrimary
+                        fillMode: Image.PreserveAspectFit
+                        sourceSize.height: height
+
+                        QGCMouseArea {
+                            anchors.fill: parent
+                            onClicked: QGroundControl.multiVehicleManager.setAllVehiclesAudioMuted(!muteAllButton.allMuted)
+                        }
+                    }
+
+                    QGCColoredImage {
+                        objectName: "fleetGoNoGoButton"
+                        width: root._iconSize
+                        height: width
+                        source: "/InstrumentValueIcons/clipboard.svg"
+                        color: qgcPal.textPrimary
+                        fillMode: Image.PreserveAspectFit
+                        sourceSize.height: height
+
+                        QGCMouseArea {
+                            anchors.fill: parent
+                            onClicked: mainWindow.showFleetGoNoGo()
+                        }
+                    }
+
+                    QGCColoredImage {
+                        objectName: "fleetMessagesButton"
+                        width: root._iconSize
+                        height: width
+                        source: "/InstrumentValueIcons/chat-bubble-dots.svg"
+                        color: qgcPal.textPrimary
+                        fillMode: Image.PreserveAspectFit
+                        sourceSize.height: height
+
+                        QGCMouseArea {
+                            anchors.fill: parent
+                            onClicked: mainWindow.showFleetMessages(-1)
+                        }
+                    }
+
+                    QGCColoredImage {
+                        objectName: "fleetPanelToggle"
+                        width: root._iconSize
+                        height: width
+                        source: root._expanded ? "/res/chevron-double-down.svg" : "/res/chevron-double-up.svg"
+                        color: qgcPal.textPrimary
+                        fillMode: Image.PreserveAspectFit
+                        sourceSize.height: height
                     }
                 }
 
-                QGCColoredImage {
-                    objectName: "fleetGoNoGoButton"
-                    width: root._iconSize
-                    height: width
-                    source: "/InstrumentValueIcons/clipboard.svg"
-                    color: qgcPal.textPrimary
-                    fillMode: Image.PreserveAspectFit
-                    sourceSize.height: height
+                // On a line of its own: the first line has no room left when vehicles are armed and lost
+                RowLayout {
+                    id: headerViewRow
+                    Layout.fillWidth: true
+                    visible: root._expanded
+                    spacing: root._margin
 
-                    QGCMouseArea {
-                        anchors.fill: parent
-                        onClicked: mainWindow.showFleetGoNoGo()
-                    }
-                }
+                    Rectangle {
+                        implicitWidth: layoutSwitchRow.implicitWidth
+                        implicitHeight: layoutSwitchRow.implicitHeight
+                        radius: root._margin
+                        color: "transparent"
+                        border.color: qgcPal.borderSubtle
+                        border.width: 1
 
-                QGCColoredImage {
-                    objectName: "fleetMessagesButton"
-                    width: root._iconSize
-                    height: width
-                    source: "/InstrumentValueIcons/chat-bubble-dots.svg"
-                    color: qgcPal.textPrimary
-                    fillMode: Image.PreserveAspectFit
-                    sourceSize.height: height
+                        Row {
+                            id: layoutSwitchRow
 
-                    QGCMouseArea {
-                        anchors.fill: parent
-                        onClicked: mainWindow.showFleetMessages(-1)
-                    }
-                }
+                            Repeater {
+                                model: [
+                                    { name: "fleetPanel_layoutCards", text: qsTr("Cards"), table: false },
+                                    { name: "fleetPanel_layoutTable", text: qsTr("Table"), table: true }
+                                ]
 
-                QGCColoredImage {
-                    objectName: "fleetPanel_openFleetView"
-                    width: root._iconSize
-                    height: width
-                    source: "/InstrumentValueIcons/drone.svg"
-                    color: qgcPal.textPrimary
-                    fillMode: Image.PreserveAspectFit
-                    sourceSize.height: height
+                                Item {
+                                    id: layoutChoice
+                                    objectName: layoutChoice.modelData.name
 
-                    QGCMouseArea {
-                        anchors.fill: parent
-                        onClicked: {
-                            if (mainWindow.allowViewSwitch()) {
-                                mainWindow.showFleetView("flightStatus")
+                                    required property var modelData
+
+                                    readonly property bool _selected: root._tableLayout === layoutChoice.modelData.table
+
+                                    width: layoutChoiceLabel.implicitWidth + root._margin * 2
+                                    height: layoutChoiceLabel.implicitHeight + root._margin
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: root._margin
+                                        color: qgcPal.colorBlue
+                                        opacity: 0.35
+                                        visible: layoutChoice._selected
+                                    }
+
+                                    QGCLabel {
+                                        id: layoutChoiceLabel
+                                        anchors.centerIn: parent
+                                        font.pointSize: root._smallFontPointSize
+                                        font.bold: layoutChoice._selected
+                                        color: layoutChoice._selected ? qgcPal.textPrimary : qgcPal.textSecondary
+                                        text: layoutChoice.modelData.text
+                                    }
+
+                                    QGCMouseArea {
+                                        anchors.fill: parent
+                                        onClicked: root._setTableLayout(layoutChoice.modelData.table)
+                                    }
+                                }
                             }
                         }
                     }
-                }
 
-                QGCColoredImage {
-                    objectName: "fleetPanelToggle"
-                    width: root._iconSize
-                    height: width
-                    source: root._expanded ? "/res/chevron-double-down.svg" : "/res/chevron-double-up.svg"
-                    color: qgcPal.textPrimary
-                    fillMode: Image.PreserveAspectFit
-                    sourceSize.height: height
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    QGCColoredImage {
+                        objectName: "fleetPanel_openFleetView"
+                        width: root._iconSize
+                        height: width
+                        source: "/InstrumentValueIcons/drone.svg"
+                        color: qgcPal.textPrimary
+                        fillMode: Image.PreserveAspectFit
+                        sourceSize.height: height
+
+                        QGCMouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                if (mainWindow.allowViewSwitch()) {
+                                    mainWindow.showFleetView("flightStatus")
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1056,13 +1360,25 @@ Item {
             text: qsTr("Mixed firmware: check each vehicle before changing parameters")
         }
 
+        FleetTelemetryTable {
+            id: telemetryTable
+            objectName: "fleetPanel_table"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredHeight: Math.min(contentHeight, ScreenTools.defaultFontPixelHeight * 12 * root.contentScale)
+            visible: root._expanded && root._tableLayout
+            compact: true
+            fontPointSize: root._smallFontPointSize
+            rowNamePrefix: "fleetPanel_tableRow_"
+        }
+
         QGCListView {
             id: vehicleList
             objectName: "fleetVehicleList"
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: Math.min(contentHeight, ScreenTools.defaultFontPixelHeight * 12 * root.contentScale)
-            visible: root._expanded
+            visible: root._expanded && !root._tableLayout
             clip: true
             spacing: root._margin / 2
             model: QGroundControl.multiVehicleManager.vehicles
@@ -1522,26 +1838,92 @@ Item {
         }
 
         RowLayout {
-            objectName: "fleetRtlRow"
+            objectName: "fleetStopRow"
             Layout.fillWidth: true
             spacing: root._margin
             visible: root._expanded
 
             QGCButton {
+                objectName: "fleetHoldAllButton"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                enabled: !root._targetEmpty
+                pointSize: root._fittedPointSize(text, availableWidth)
+                heightFactor: 0.3 * root.contentScale
+                text: qsTr("HOLD %1").arg(root._targetWord)
+                backgroundColor: qgcPal.colorBlue
+                textColor: qgcPal.mapWidgetBorderLight
+                onClicked: root._confirmHold()
+            }
+
+            QGCButton {
                 objectName: "fleetRtlAllButton"
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 enabled: !root._targetEmpty
-                pointSize: root._fontPointSize
+                pointSize: root._fittedPointSize(text, availableWidth)
                 heightFactor: 0.3 * root.contentScale
                 text: qsTr("RTL %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorYellow
                 textColor: qgcPal.mapWidgetBorderDark
                 onClicked: root.controller.rtlAll()
             }
+
+            QGCButton {
+                objectName: "fleetLandAllButton"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                enabled: !root._targetEmpty
+                pointSize: root._fittedPointSize(text, availableWidth)
+                heightFactor: 0.3 * root.contentScale
+                text: qsTr("LAND %1").arg(root._targetWord)
+                backgroundColor: qgcPal.colorRed
+                textColor: qgcPal.mapWidgetBorderLight
+                onClicked: root._confirmLand()
+            }
         }
 
         RowLayout {
-            objectName: "fleetTakeoffLandRow"
+            objectName: "fleetModeRow"
+            Layout.fillWidth: true
+            spacing: root._margin
+            visible: root._expanded
+
+            QGCLabel {
+                font.pointSize: root._fontPointSize
+                text: qsTr("Mode for %1").arg(root._targetWord)
+            }
+
+            QGCComboBox {
+                id: modeCombo
+                objectName: "fleetModeCombo"
+                Layout.fillWidth: true
+                enabled: !root._targetEmpty && root._commonModes.length > 0
+                font.pointSize: root._fontPointSize
+                model: root._commonModes
+                alternateText: root._commonModes.length === 0 ? qsTr("The target vehicles share no flight mode") : ""
+            }
+
+            QGCButton {
+                objectName: "fleetModeSetButton"
+                enabled: modeCombo.enabled && modeCombo.currentIndex >= 0
+                pointSize: root._fontPointSize
+                heightFactor: 0.3 * root.contentScale
+                text: qsTr("SET")
+                onClicked: root._confirmSetMode(modeCombo.currentText)
+            }
+
+            Connections {
+                target: modeCombo.popup
+
+                function onAboutToShow() {
+                    root._refreshCommonModes()
+                }
+            }
+        }
+
+        RowLayout {
+            objectName: "fleetTakeoffMissionRow"
             Layout.fillWidth: true
             spacing: root._margin
             visible: root._expanded
@@ -1549,8 +1931,9 @@ Item {
             QGCButton {
                 objectName: "fleetTakeoffAllButton"
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 enabled: !root._targetEmpty
-                pointSize: root._fontPointSize
+                pointSize: root._fittedPointSize(text, availableWidth)
                 heightFactor: 0.3 * root.contentScale
                 text: qsTr("TAKEOFF %1 %2 m").arg(root._targetWord).arg(root.controller.takeoffAltitude)
                 backgroundColor: qgcPal.colorGreen
@@ -1559,15 +1942,16 @@ Item {
             }
 
             QGCButton {
-                objectName: "fleetLandAllButton"
+                objectName: "fleetStartMissionAllButton"
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 enabled: !root._targetEmpty
-                pointSize: root._fontPointSize
+                pointSize: root._fittedPointSize(text, availableWidth)
                 heightFactor: 0.3 * root.contentScale
-                text: qsTr("LAND %1").arg(root._targetWord)
-                backgroundColor: qgcPal.colorRed
-                textColor: qgcPal.mapWidgetBorderLight
-                onClicked: root._confirmLand()
+                text: qsTr("START MISSION %1").arg(root._targetWord)
+                backgroundColor: qgcPal.colorGreen
+                textColor: qgcPal.mapWidgetBorderDark
+                onClicked: root._confirmStartMission()
             }
         }
 
@@ -1634,5 +2018,9 @@ Item {
         }
     }
 
-    Component.onCompleted: _expanded = QGroundControl.loadBoolGlobalSetting(_expandedSettingsKey, true)
+    Component.onCompleted: {
+        _expanded = QGroundControl.loadBoolGlobalSetting(_expandedSettingsKey, true)
+        _tableLayout = QGroundControl.loadBoolGlobalSetting(_tableLayoutSettingsKey, false)
+        _refreshCommonModes()
+    }
 }

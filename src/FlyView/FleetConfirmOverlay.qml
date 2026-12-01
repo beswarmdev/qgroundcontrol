@@ -4,8 +4,8 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 
-/// Confirmation for the fleet wide commands: a dimmed backdrop over the whole Fly View and a card with a blinking
-/// frame in the middle of the screen. Steps are accepted one after the other, and the callback runs after the last.
+/// Confirmation for the fleet wide commands: a dimmed backdrop over the views and a card with a blinking frame in the
+/// middle of the screen. Steps are accepted one after the other, and the callback runs after the last.
 /// The first step may list vehicles with a check box each; the callback then receives the ids that are checked.
 Item {
     id: root
@@ -28,8 +28,11 @@ Item {
 
     readonly property var _step: _currentStep > 0 ? _steps[_currentStep - 1] : undefined
     readonly property var _vehicleRows: _steps.length > 0 && _steps[0].vehicles !== undefined ? _steps[0].vehicles : []
-    readonly property bool _selectionActive: _vehicleRows.length > 0
+    readonly property bool _listOnly: _steps.length > 0 && _steps[0].listOnly === true
+    readonly property bool _selectionActive: _vehicleRows.length > 0 && !_listOnly
     readonly property bool _showVehicles: _step !== undefined && _step.vehicles !== undefined
+    // Column of the vehicle names: after the check boxes, or first when the vehicles are only listed
+    readonly property int _nameColumn: _listOnly ? 0 : 1
     readonly property color _accentColor: _step ? _step.accentColor : qgcPal.colorRed
     readonly property real _frameWidth: ScreenTools.defaultFontPixelWidth * 0.6
     readonly property real _margin: ScreenTools.defaultFontPixelWidth * 2
@@ -38,6 +41,8 @@ Item {
     /// The first step may add vehicles (rows { vehicleId, name, dotColor, now, nowColor, outcome, outcomeColor,
     /// outcomeBold, selectable }), vehicleColumns (4 titles) and selectedCountText. Every vehicle that can be selected
     /// starts checked, onAccepted receives selectedVehicleIds, and %1 in the texts of every step is their count.
+    /// With listOnly: true the vehicles are only shown, under 3 column titles: no check box, the rows that are not
+    /// selectable are dimmed, and the texts are used as they are.
     function show(steps, onAccepted) {
         unlockTimer.stop()
         _acceptEnabled = true
@@ -109,8 +114,8 @@ Item {
         id: card
         objectName: "fleetConfirmCard"
         anchors.centerIn: parent
-        width: root._selectionActive ? Math.min(root.width * 0.9, ScreenTools.defaultFontPixelWidth * 90)
-                                     : Math.min(root.width * 0.8, ScreenTools.defaultFontPixelWidth * 60)
+        width: root._vehicleRows.length > 0 ? Math.min(root.width * 0.9, ScreenTools.defaultFontPixelWidth * 90)
+                                            : Math.min(root.width * 0.8, ScreenTools.defaultFontPixelWidth * 60)
         height: cardColumn.implicitHeight + root._margin * 2 + root._frameWidth * 2
         color: qgcPal.window
         radius: ScreenTools.defaultFontPixelWidth
@@ -159,7 +164,7 @@ Item {
                 objectName: "fleetConfirmVehicleList"
                 Layout.fillWidth: true
                 visible: root._showVehicles
-                columns: 4
+                columns: root._nameColumn + 3
                 columnSpacing: root._margin
                 rowSpacing: root._margin / 2
 
@@ -178,7 +183,7 @@ Item {
                 }
 
                 Repeater {
-                    model: root._showVehicles ? root._step.vehicles : []
+                    model: root._showVehicles && !root._listOnly ? root._step.vehicles : []
 
                     Item {
                         id: checkCell
@@ -210,7 +215,7 @@ Item {
                         required property var modelData
 
                         Layout.row: index + 1
-                        Layout.column: 1
+                        Layout.column: root._nameColumn
                         spacing: ScreenTools.defaultFontPixelWidth
                         opacity: modelData.selectable ? 1 : 0.55
 
@@ -235,7 +240,7 @@ Item {
                         required property var modelData
 
                         Layout.row: index + 1
-                        Layout.column: 2
+                        Layout.column: root._nameColumn + 1
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         opacity: modelData.selectable ? 1 : 0.55
@@ -252,7 +257,7 @@ Item {
                         required property var modelData
 
                         Layout.row: index + 1
-                        Layout.column: 3
+                        Layout.column: root._nameColumn + 2
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         opacity: modelData.selectable ? 1 : 0.55
@@ -266,10 +271,10 @@ Item {
             QGCLabel {
                 objectName: "fleetConfirmSelectedCount"
                 Layout.fillWidth: true
-                visible: root._showVehicles
+                visible: root._showVehicles && !root._listOnly
                 horizontalAlignment: Text.AlignHCenter
                 color: qgcPal.textSecondary
-                text: root._showVehicles
+                text: root._showVehicles && !root._listOnly
                       ? root._step.selectedCountText.arg(root.selectedVehicleIds.length)
                                                     .arg(root._vehicleRows.filter(row => row.selectable).length)
                       : ""
