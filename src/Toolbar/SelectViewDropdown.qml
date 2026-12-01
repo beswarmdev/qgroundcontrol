@@ -45,6 +45,20 @@ ToolIndicatorPage {
             }
 
             SubMenuButton {
+                objectName: "toolbar_viewFleet"
+                implicitHeight: root._toolButtonHeight
+                Layout.fillWidth: true
+                text: qsTr("Fleet")
+                imageResource: "/InstrumentValueIcons/drone.svg"
+                onClicked: {
+                    if (mainWindow.allowViewSwitch()) {
+                        mainWindow.closeIndicatorDrawer()
+                        mainWindow.showFleetView()
+                    }
+                }
+            }
+
+            SubMenuButton {
                 objectName: "toolbar_viewAnalyze"
                 implicitHeight: root._toolButtonHeight
                 Layout.fillWidth: true
@@ -105,43 +119,6 @@ ToolIndicatorPage {
                         // run, matching the desktop window-close behavior.
                         mainWindow.close()
                     }
-                }
-            }
-
-            SubMenuButton {
-                objectName: "toolbar_restartAll"
-                implicitHeight: root._toolButtonHeight
-                Layout.fillWidth: true
-                text: qsTr("Restart All")
-                imageResource: "/InstrumentValueIcons/reload.svg"
-                enabled: !FleetRestartController.restarting
-                onClicked: {
-                    mainWindow.closeIndicatorDrawer()
-                    mainWindow.showRestartAllDialog()
-                }
-            }
-
-            SubMenuButton {
-                objectName: "toolbar_fleetLogs"
-                implicitHeight: root._toolButtonHeight
-                Layout.fillWidth: true
-                text: qsTr("Fleet Logs")
-                imageResource: "/InstrumentValueIcons/inbox-download.svg"
-                onClicked: {
-                    mainWindow.closeIndicatorDrawer()
-                    mainWindow.showFleetLogs()
-                }
-            }
-
-            SubMenuButton {
-                objectName: "toolbar_operatorLog"
-                implicitHeight: root._toolButtonHeight
-                Layout.fillWidth: true
-                text: qsTr("Operator Log")
-                imageResource: "/InstrumentValueIcons/list-bullet.svg"
-                onClicked: {
-                    mainWindow.closeIndicatorDrawer()
-                    mainWindow.showOperatorLog()
                 }
             }
 

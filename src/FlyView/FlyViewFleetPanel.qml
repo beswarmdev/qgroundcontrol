@@ -15,14 +15,15 @@ Item {
     objectName: "flyViewFleetPanel"
 
     property real maximumHeight
-    /// FleetConfirmOverlay which asks for the confirmation of Land, Force Arm and Reboot
-    property var confirmOverlay
+    /// FleetConfirmOverlay which asks for the confirmation of Land, Force Arm and Reboot; shared with the Fleet view
+    readonly property var confirmOverlay: mainWindow.fleetConfirmOverlay
 
     /// Fixed enlargement of the whole panel: width, fonts, buttons, fields, dots and icons
     readonly property real contentScale: 1.5
     readonly property real baseFontPointSize: ScreenTools.defaultFontPointSize
     readonly property bool expanded: _expanded
-    readonly property alias controller: fleetController
+    /// The fleet commands, shared with the Fleet view
+    readonly property FleetCommandController controller: mainWindow.fleetController
 
     readonly property string _expandedSettingsKey: "FlyViewFleetPanelExpanded"
     readonly property real _fontPointSize: baseFontPointSize * contentScale
@@ -47,42 +48,14 @@ Item {
     property int _colorsRevision: 0
     // Same for the groups and RTL layers, which the options and the vehicle rows show
     property int _optionsRevision: 0
-    readonly property var _selectedVehicles: QGroundControl.multiVehicleManager.selectedVehicles
     readonly property string _target: BeSwarmFleetSettings.target
-    readonly property var _targetIds: _computeTargetIds()
-    // The controller also refuses to send when a restricted target has no vehicle (restrictToTargets)
-    readonly property bool _targetEmpty: _target !== "all" && _targetIds.length === 0
-    readonly property string _targetWord: _target === "all" ? qsTr("ALL") : (_target === "selected" ? qsTr("SELECTED") : qsTr("GROUP %1").arg(_target))
+    readonly property var _targetIds: mainWindow.fleetTargetIds
+    readonly property bool _targetEmpty: mainWindow.fleetTargetEmpty
+    readonly property string _targetWord: mainWindow.fleetTargetWord
     // The summary and the Stop button of a command may take the panel above its maximum height: the panel grows
     // upwards, so the buttons keep their place instead of moving down when they appear
     readonly property real _commandExtrasHeight: (summaryLabel.visible ? summaryLabel.implicitHeight + column.spacing : 0) +
                                                  (stopButton.visible ? stopButton.implicitHeight + column.spacing : 0)
-
-    /// Ids the fleet commands go to; empty means every connected vehicle
-    function _computeTargetIds() {
-        _optionsRevision
-        const target = BeSwarmFleetSettings.target
-        let ids = []
-        if (target === "all") {
-            return ids
-        }
-        if (target === "selected") {
-            for (let i = 0; i < _selectedVehicles.count; i++) {
-                const selected = _selectedVehicles.get(i)
-                if (selected) {
-                    ids.push(selected.id)
-                }
-            }
-            return ids
-        }
-        for (let i = 0; i < _vehicles.count; i++) {
-            const vehicle = _vehicles.get(i)
-            if (vehicle && BeSwarmFleetSettings.vehicleGroup(vehicle.id) === target) {
-                ids.push(vehicle.id)
-            }
-        }
-        return ids
-    }
 
     function _targetVehicles() {
         let targets = []
@@ -385,7 +358,7 @@ Item {
             message: qsTr("%1 armed vehicles will land at their current position.").arg(_countArmedAmong(_targetVehicles())),
             confirmText: qsTr("LAND %1").arg(_targetWord),
             accentColor: qgcPal.colorRed
-        }], function() { fleetController.landAll() })
+        }], function() { root.controller.landAll() })
     }
 
     function _confirmReboot() {
@@ -409,7 +382,7 @@ Item {
             message: qsTr("Second confirmation: reboot %1 autopilots now?").arg(count),
             confirmText: qsTr("YES, REBOOT NOW"),
             accentColor: qgcPal.colorRed
-        }], function() { fleetController.rebootAll() })
+        }], function() { root.controller.rebootAll() })
     }
 
     function _forceArmRow(vehicle) {
@@ -469,11 +442,11 @@ Item {
             message: qsTr("Second confirmation: force arm %1 vehicles now?"),
             confirmText: qsTr("YES, FORCE ARM NOW"),
             accentColor: qgcPal.colorRed
-        }], function(vehicleIds) { fleetController.forceArmVehicles(vehicleIds) })
+        }], function(vehicleIds) { root.controller.forceArmVehicles(vehicleIds) })
     }
 
     function _commandName() {
-        switch (fleetController.activeCommand) {
+        switch (root.controller.activeCommand) {
         case FleetCommandController.Command.Land:
             return qsTr("Land")
         case FleetCommandController.Command.Takeoff:
@@ -487,7 +460,7 @@ Item {
     }
 
     function _entryFor(vehicleId) {
-        return fleetController.vehicleStatus[String(vehicleId)]
+        return root.controller.vehicleStatus[String(vehicleId)]
     }
 
     function _linkText(vehicle) {
@@ -535,7 +508,7 @@ Item {
             case FleetCommandController.TakeoffStep.Arm:
                 return qsTr("Takeoff: arming")
             }
-            return qsTr("Takeoff: climbing to %1 m").arg(fleetController.takeoffAltitude)
+            return qsTr("Takeoff: climbing to %1 m").arg(root.controller.takeoffAltitude)
         case FleetCommandController.VehicleState.Succeeded:
             return qsTr("Takeoff: airborne")
         case FleetCommandController.VehicleState.Failed:
@@ -593,7 +566,7 @@ Item {
         if (entry.state === FleetCommandController.VehicleState.Pending && entry.attempt === 0 && entry.startsAtMs > 0) {
             return qsTr("%1: starts in %2 s").arg(_commandName()).arg(Math.max(1, Math.ceil((entry.startsAtMs - _nowMs) / 1000)))
         }
-        switch (fleetController.activeCommand) {
+        switch (root.controller.activeCommand) {
         case FleetCommandController.Command.Takeoff:
             return _takeoffStatusText(entry)
         case FleetCommandController.Command.Reboot:
@@ -620,7 +593,7 @@ Item {
     }
 
     function _summaryText() {
-        const status = fleetController.vehicleStatus
+        const status = root.controller.vehicleStatus
         let total = 0
         let confirmed = 0
         let failed = 0
@@ -641,38 +614,22 @@ Item {
 
     QGCPalette { id: qgcPal }
 
-    FleetCommandController { id: fleetController }
-
     Timer {
         interval: 500
         repeat: true
-        running: fleetController.busy
+        running: root.controller.busy
         onTriggered: root._nowMs = Date.now()
         onRunningChanged: if (running) { root._nowMs = Date.now() }
     }
 
-    Connections {
-        target: root._vehicles
-
-        function onCountChanged() {
-            // Nothing is left to command, so a pending confirmation has no meaning
-            if (root._vehicles.count === 0 && root.confirmOverlay) {
-                root.confirmOverlay.cancel()
-            }
-        }
-    }
-
+    // The main window stops the command and closes the confirmation
     Connections {
         target: FleetRestartController
 
         function onRestartStarted() {
-            fleetController.cancelForRestart()
             armReasonPopup.close()
             sbcPopup.close()
             optionsPopup.close()
-            if (root.confirmOverlay) {
-                root.confirmOverlay.cancel()
-            }
         }
     }
 
@@ -705,24 +662,6 @@ Item {
         function onLayersChanged() {
             root._optionsRevision++
         }
-    }
-
-    Binding {
-        target: fleetController
-        property: "targetVehicleIds"
-        value: root._targetIds
-    }
-
-    Binding {
-        target: fleetController
-        property: "restrictToTargets"
-        value: root._target !== "all"
-    }
-
-    Binding {
-        target: fleetController
-        property: "staggerIntervalMs"
-        value: BeSwarmFleetSettings.takeoffLandMode === "oneByOne" ? BeSwarmFleetSettings.staggerIntervalSec * 1000 : 0
     }
 
     QGCPopupDialogFactory {
@@ -1073,6 +1012,25 @@ Item {
                     QGCMouseArea {
                         anchors.fill: parent
                         onClicked: mainWindow.showFleetMessages(-1)
+                    }
+                }
+
+                QGCColoredImage {
+                    objectName: "fleetPanel_openFleetView"
+                    width: root._iconSize
+                    height: width
+                    source: "/InstrumentValueIcons/drone.svg"
+                    color: qgcPal.textPrimary
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize.height: height
+
+                    QGCMouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (mainWindow.allowViewSwitch()) {
+                                mainWindow.showFleetView("flightStatus")
+                            }
+                        }
                     }
                 }
 
@@ -1465,7 +1423,7 @@ Item {
             id: summaryLabel
             objectName: "fleetSummary"
             Layout.fillWidth: true
-            visible: fleetController.activeCommand !== FleetCommandController.Command.None
+            visible: root.controller.activeCommand !== FleetCommandController.Command.None
             elide: Text.ElideRight
             font.pointSize: root._fontPointSize
             text: root._summaryText()
@@ -1475,11 +1433,11 @@ Item {
             id: stopButton
             objectName: "fleetStopButton"
             Layout.fillWidth: true
-            visible: fleetController.busy
+            visible: root.controller.busy
             pointSize: root._fontPointSize
             heightFactor: 0.3 * root.contentScale
             text: qsTr("Stop")
-            onClicked: fleetController.cancel()
+            onClicked: root.controller.cancel()
         }
 
         RowLayout {
@@ -1578,7 +1536,7 @@ Item {
                 text: qsTr("RTL %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorYellow
                 textColor: qgcPal.mapWidgetBorderDark
-                onClicked: fleetController.rtlAll()
+                onClicked: root.controller.rtlAll()
             }
         }
 
@@ -1594,10 +1552,10 @@ Item {
                 enabled: !root._targetEmpty
                 pointSize: root._fontPointSize
                 heightFactor: 0.3 * root.contentScale
-                text: qsTr("TAKEOFF %1 %2 m").arg(root._targetWord).arg(fleetController.takeoffAltitude)
+                text: qsTr("TAKEOFF %1 %2 m").arg(root._targetWord).arg(root.controller.takeoffAltitude)
                 backgroundColor: qgcPal.colorGreen
                 textColor: qgcPal.mapWidgetBorderDark
-                onClicked: fleetController.takeoffAll()
+                onClicked: root.controller.takeoffAll()
             }
 
             QGCButton {

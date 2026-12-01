@@ -70,6 +70,13 @@ Item {
         }
     }
 
+    /// Opens a fleet side panel: "mission" (the fleet mission) or "fenceRally" (the fleet fence & rally)
+    function openFleetPanel(which) {
+        if (which === "fenceRally") {
+            _fleetGeoOpen = true
+        }
+    }
+
     function mapCenter() {
         var coordinate = editorMap.center
         coordinate.latitude  = coordinate.latitude.toFixed(_decimalPlaces)

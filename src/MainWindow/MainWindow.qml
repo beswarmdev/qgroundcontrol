@@ -235,6 +235,92 @@ ApplicationWindow {
         restartAllDialogFactory.open()
     }
 
+    /// Opens the Fleet view on this page or tool: a key of its side menu
+    function showFleetView(section = "flightStatus") {
+        showTool(qsTr("Fleet"), "qrc:/qml/QGroundControl/FleetView/FleetView.qml", "/InstrumentValueIcons/drone.svg")
+        toolDrawerLoader.item.showSection(section)
+    }
+
+    //-------------------------------------------------------------------------
+    //-- Fleet commands, shared by the fleet panel of the Fly View and the Fleet view
+
+    property alias fleetController: fleetCommandController
+    property alias fleetConfirmOverlay: fleetCommandConfirmOverlay
+    /// Ids the fleet commands go to; empty means every connected vehicle
+    readonly property var fleetTargetIds: _computeFleetTargetIds()
+    readonly property bool fleetRestrictToTargets: BeSwarmFleetSettings.target !== "all"
+    // The controller also refuses to send when a restricted target has no vehicle (restrictToTargets)
+    readonly property bool fleetTargetEmpty: fleetRestrictToTargets && fleetTargetIds.length === 0
+    readonly property string fleetTargetWord: BeSwarmFleetSettings.target === "all"
+                                              ? qsTr("ALL")
+                                              : (BeSwarmFleetSettings.target === "selected"
+                                                 ? qsTr("SELECTED")
+                                                 : qsTr("GROUP %1").arg(BeSwarmFleetSettings.target))
+    // Read by _computeFleetTargetIds() so that the target follows the groups, which are not properties
+    property int _fleetGroupsRevision: 0
+
+    function _computeFleetTargetIds() {
+        _fleetGroupsRevision
+        const target = BeSwarmFleetSettings.target
+        let ids = []
+        if (target === "all") {
+            return ids
+        }
+        if (target === "selected") {
+            const selectedVehicles = QGroundControl.multiVehicleManager.selectedVehicles
+            for (let i = 0; i < selectedVehicles.count; i++) {
+                const selected = selectedVehicles.get(i)
+                if (selected) {
+                    ids.push(selected.id)
+                }
+            }
+            return ids
+        }
+        const vehicles = QGroundControl.multiVehicleManager.vehicles
+        for (let i = 0; i < vehicles.count; i++) {
+            const vehicle = vehicles.get(i)
+            if (vehicle && BeSwarmFleetSettings.vehicleGroup(vehicle.id) === target) {
+                ids.push(vehicle.id)
+            }
+        }
+        return ids
+    }
+
+    FleetCommandController {
+        id: fleetCommandController
+        targetVehicleIds: mainWindow.fleetTargetIds
+        restrictToTargets: mainWindow.fleetRestrictToTargets
+        staggerIntervalMs: BeSwarmFleetSettings.takeoffLandMode === "oneByOne" ? BeSwarmFleetSettings.staggerIntervalSec * 1000 : 0
+    }
+
+    Connections {
+        target: BeSwarmFleetSettings
+
+        function onGroupsChanged() {
+            mainWindow._fleetGroupsRevision++
+        }
+    }
+
+    Connections {
+        target: QGroundControl.multiVehicleManager.vehicles
+
+        function onCountChanged() {
+            // Nothing is left to command, so a pending confirmation has no meaning
+            if (QGroundControl.multiVehicleManager.vehicles.count === 0) {
+                fleetCommandConfirmOverlay.cancel()
+            }
+        }
+    }
+
+    Connections {
+        target: FleetRestartController
+
+        function onRestartStarted() {
+            fleetCommandController.cancelForRestart()
+            fleetCommandConfirmOverlay.cancel()
+        }
+    }
+
     //-------------------------------------------------------------------------
     //-- Global simple message dialog
 
@@ -543,6 +629,14 @@ ApplicationWindow {
             anchors.top:    toolDrawerToolbar.bottom
             anchors.bottom: parent.bottom
         }
+    }
+
+    // Over the views and the tool drawer, below the toolbar, so the fleet commands can be confirmed from any of them
+    FleetConfirmOverlay {
+        id:                 fleetCommandConfirmOverlay
+        anchors.fill:       parent
+        anchors.topMargin:  ScreenTools.toolbarHeight
+        z:                  QGroundControl.zOrderTopMost + 2
     }
 
     //-------------------------------------------------------------------------

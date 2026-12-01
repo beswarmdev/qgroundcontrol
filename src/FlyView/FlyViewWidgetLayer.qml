@@ -100,13 +100,6 @@ Item {
         maximumHeight:          Math.min(parent.height * 0.45,
                                          parent.height - bottomRightRowLayout.height - _margins * 2 -
                                          (topRightColumnLayout.visible ? topRightColumnLayout.y + topRightColumnLayout.childrenRect.height + _margins : 0))
-        confirmOverlay:         fleetConfirmOverlay
-    }
-
-    FleetConfirmOverlay {
-        id:                     fleetConfirmOverlay
-        anchors.fill:           parent
-        z:                      QGroundControl.zOrderTopMost + 2
     }
 
     FlyViewMissionCompleteDialog {
