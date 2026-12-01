@@ -446,6 +446,13 @@ void FleetToolsUITest::_testFleetLogsWindow()
         QSKIP("ArduPilot firmware not supported");
     }
 
+    // The default SBC log address is on the fleet network (100 + MAV_SYSID): the download must not reach it
+    BeSwarmFleetSettings* const settings = BeSwarmFleetSettings::instance();
+    const QString savedLogUrlTemplate = settings->sbcLogUrlTemplate();
+    settings->setSbcLogUrlTemplate(QString());
+    const auto restoreTemplate =
+        qScopeGuard([settings, savedLogUrlTemplate] { settings->setSbcLogUrlTemplate(savedLogUrlTemplate); });
+
     runWithMockLink(
         [] { return MockLink::startAPMArduCopterMockLink(); },
         [this](QPointer<MockLink>, Vehicle* vehicle) {

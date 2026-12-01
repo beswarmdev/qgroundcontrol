@@ -188,7 +188,7 @@ private:
     void _save(const QString& key, const QVariant& value) const;
 
     bool _autoColors = true;
-    QString _sbcLogUrlTemplate = QStringLiteral("http://{hostname}.local:25000/");
+    QString _sbcLogUrlTemplate = QStringLiteral("http://192.168.1.{100+sysid}:25000/");
     double _sbcTemperatureWarnC = 80;
     double _linkLossWarnPct = 5;
     double _linkLossFailPct = 20;

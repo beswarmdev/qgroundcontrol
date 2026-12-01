@@ -430,6 +430,14 @@ QString BeSwarmFleetSettings::sbcLogUrl(int sysId, const QString& hostname) cons
             return QString();
         }
     }
+    if (url.contains(QStringLiteral("{100+sysid}"))) {
+        // The IPs of the fleet are 100 + MAV_SYSID, and the last part of an address cannot pass 254
+        const int lastPart = 100 + sysId;
+        if ((sysId < 1) || (lastPart > 254)) {
+            return QString();
+        }
+        url.replace(QStringLiteral("{100+sysid}"), QString::number(lastPart));
+    }
     return url.replace(QStringLiteral("{hostname}"), hostname)
         .replace(QStringLiteral("{sysid}"), QString::number(sysId));
 }

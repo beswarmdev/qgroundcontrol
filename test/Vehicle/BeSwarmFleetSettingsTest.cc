@@ -97,6 +97,13 @@ void BeSwarmFleetSettingsTest::_testSbcLogUrl()
 {
     BeSwarmFleetSettings settings;
 
+    // The IPs of the fleet are 100 + MAV_SYSID
+    QCOMPARE(settings.sbcLogUrl(3, QString()), QStringLiteral("http://192.168.1.103:25000/"));
+    QCOMPARE(settings.sbcLogUrl(154, QString()), QStringLiteral("http://192.168.1.254:25000/"));
+    QCOMPARE(settings.sbcLogUrl(155, QString()), QString());
+    QCOMPARE(settings.sbcLogUrl(0, QString()), QString());
+
+    settings.setSbcLogUrlTemplate(QStringLiteral("http://{hostname}.local:25000/"));
     QCOMPARE(settings.sbcLogUrl(3, QStringLiteral("bsw-pi-03")), QStringLiteral("http://bsw-pi-03.local:25000/"));
     QCOMPARE(settings.sbcLogUrl(3, QString()), QString());
     QCOMPARE(settings.sbcLogUrl(3, QStringLiteral("evil.example/x?")), QString());

@@ -305,7 +305,7 @@ Rectangle {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: qgcPal.textSecondary
-                text: qsTr("{hostname} is the host name the SBC reports; {sysid} is the MAV_SYSID.")
+                text: qsTr("{100+sysid} is 100 + MAV_SYSID, the last part of the SBC's IP; {sysid} is the MAV_SYSID; {hostname} is the host name the SBC reports.")
             }
 
             Repeater {

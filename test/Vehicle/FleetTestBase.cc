@@ -3,6 +3,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QRegularExpression>
 
+#include "BeSwarmFleetSettings.h"
 #include "FleetMessageModel.h"
 #include "LinkManager.h"
 #include "MockLink.h"
@@ -24,6 +25,11 @@ void FleetTestBase::init()
     manager->init();
     manager->clearVehicleAudioMutes();
     manager->fleetMessages()->reset();
+
+    // The default SBC log address is on the fleet network (100 + MAV_SYSID): tests only reach the servers they set
+    BeSwarmFleetSettings* const settings = BeSwarmFleetSettings::instance();
+    _savedSbcLogUrlTemplate = settings->sbcLogUrlTemplate();
+    settings->setSbcLogUrlTemplate(QString());
 }
 
 void FleetTestBase::cleanup()
@@ -34,6 +40,7 @@ void FleetTestBase::cleanup()
     MultiVehicleManager* const manager = MultiVehicleManager::instance();
     manager->clearVehicleAudioMutes();
     manager->fleetMessages()->reset();
+    BeSwarmFleetSettings::instance()->setSbcLogUrlTemplate(_savedSbcLogUrlTemplate);
     UnitTest::cleanup();
 }
 
