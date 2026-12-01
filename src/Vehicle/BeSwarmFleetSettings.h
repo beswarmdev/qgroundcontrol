@@ -163,7 +163,7 @@ public:
     void setRtlOriginalAltitude(int sysId, double meters);
     void clearRtlOriginalAltitude(int sysId);
 
-    static QList<QColor> autoPalette();
+    Q_INVOKABLE static QList<QColor> autoPalette();
     static QStringList defaultExclusions();
 
 signals:

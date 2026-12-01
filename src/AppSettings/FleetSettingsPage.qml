@@ -9,9 +9,7 @@ Rectangle {
     id: root
     objectName: "settingsPage_BeSwarmFleet"
 
-    // The 12 colors of BeSwarmFleetSettings::autoPalette(), in the same order
-    readonly property var _palette: ["#ff4d4d", "#4da6ff", "#ffd24d", "#b36bff", "#7ddc5a", "#ff9f40",
-                                     "#2ecfa8", "#ff6fcf", "#536dff", "#ffffff", "#9aa0a6", "#c98b5a"]
+    readonly property var _palette: BeSwarmFleetSettings.autoPalette()
     readonly property real _margins: ScreenTools.defaultFontPixelHeight
     readonly property real _swatchSize: ScreenTools.defaultFontPixelHeight * 1.5
     readonly property var _vehicles: QGroundControl.multiVehicleManager.vehicles
