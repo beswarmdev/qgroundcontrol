@@ -191,28 +191,12 @@ Rectangle {
     Component {
         id: flightStatusPage
 
-        Item {
-            objectName: "fleetView_flightStatusPage"
-
-            QGCLabel {
-                anchors.centerIn: parent
-                font.pointSize: ScreenTools.largeFontPointSize
-                text: qsTr("Flight status")
-            }
-        }
+        FleetFlightStatusPage { }
     }
 
     Component {
         id: flightSummaryPage
 
-        Item {
-            objectName: "fleetView_flightSummaryPage"
-
-            QGCLabel {
-                anchors.centerIn: parent
-                font.pointSize: ScreenTools.largeFontPointSize
-                text: qsTr("Flight summary")
-            }
-        }
+        FleetFlightSummaryPage { }
     }
 }

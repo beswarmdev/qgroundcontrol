@@ -355,18 +355,6 @@ Item {
         QGroundControl.saveBoolGlobalSetting(_expandedSettingsKey, value)
     }
 
-    function _confirmLand() {
-        if (!confirmOverlay) {
-            return
-        }
-        confirmOverlay.show([{
-            title: qsTr("LAND %1 VEHICLES").arg(_targetWord),
-            message: qsTr("%1 armed vehicles will land at their current position.").arg(_countArmedAmong(_targetVehicles())),
-            confirmText: qsTr("LAND %1").arg(_targetWord),
-            accentColor: qgcPal.colorRed
-        }], function() { root.controller.landAll() })
-    }
-
     function _confirmReboot() {
         if (!confirmOverlay) {
             return
@@ -449,161 +437,6 @@ Item {
             confirmText: qsTr("YES, FORCE ARM NOW"),
             accentColor: qgcPal.colorRed
         }], function(vehicleIds) { root.controller.forceArmVehicles(vehicleIds) })
-    }
-
-    /// Row of the Hold, mode and start mission confirmations; the caller fills in the outcome
-    function _modeCommandRow(vehicle) {
-        const color = _vehicleColor(vehicle)
-        return {
-            vehicleId: vehicle.id,
-            name: qsTr("Vehicle %1").arg(vehicle.id),
-            dotColor: color !== null && color.valid ? color : qgcPal.colorGrey,
-            selectable: true,
-            now: vehicle.vehicleLinkManager.communicationLost ? qsTr("Comm lost") : vehicle.flightMode,
-            nowColor: qgcPal.textPrimary,
-            outcome: "",
-            outcomeColor: qgcPal.textPrimary,
-            outcomeBold: false
-        }
-    }
-
-    function _skipRow(row, outcome) {
-        row.selectable = false
-        row.outcome = outcome
-        row.outcomeColor = qgcPal.textSecondary
-        return row
-    }
-
-    function _sendOnceRow(row) {
-        row.outcome = qsTr("Sent once, may not arrive")
-        row.outcomeColor = qgcPal.warningText
-        return row
-    }
-
-    function _inMission(vehicle) {
-        return vehicle.missionFlightMode !== "" && vehicle.flightMode === vehicle.missionFlightMode
-    }
-
-    function _leaveMissionText(vehicle, mode) {
-        return _inMission(vehicle) && mode !== vehicle.missionFlightMode ? qsTr("%1 (leaves its mission)").arg(mode) : mode
-    }
-
-    function _holdRow(vehicle) {
-        let row = _modeCommandRow(vehicle)
-        const holdMode = vehicle.pauseFlightMode
-        if (holdMode === "") {
-            return _skipRow(row, qsTr("Not supported (no hold mode)"))
-        }
-        if (!vehicle.underway) {
-            return _skipRow(row, qsTr("Skipped (not flying)"))
-        }
-        if (vehicle.vehicleLinkManager.communicationLost) {
-            return _sendOnceRow(row)
-        }
-        row.outcome = _leaveMissionText(vehicle, holdMode)
-        row.outcomeBold = true
-        return row
-    }
-
-    function _setModeRow(vehicle, mode) {
-        let row = _modeCommandRow(vehicle)
-        if (vehicle.flightModes.indexOf(mode) < 0) {
-            return _skipRow(row, qsTr("Not supported (no %1 mode)").arg(mode))
-        }
-        if (vehicle.flightMode === mode) {
-            return _skipRow(row, qsTr("Skipped (already in %1)").arg(mode))
-        }
-        if (vehicle.vehicleLinkManager.communicationLost) {
-            return _sendOnceRow(row)
-        }
-        row.outcome = _leaveMissionText(vehicle, mode)
-        row.outcomeBold = true
-        return row
-    }
-
-    /// position: place of the vehicle among the ones that start, which delays it in a one by one start
-    function _startMissionRow(vehicle, position) {
-        let row = _modeCommandRow(vehicle)
-        if (vehicle.missionFlightMode === "") {
-            return _skipRow(row, qsTr("Not supported (no mission mode)"))
-        }
-        if (vehicle.vehicleLinkManager.communicationLost) {
-            return _sendOnceRow(row)
-        }
-        row.outcomeBold = true
-        if (vehicle.underway) {
-            row.outcome = qsTr("Switch to %1").arg(vehicle.missionFlightMode)
-        } else if (position > 0 && root.controller.staggerIntervalMs > 0) {
-            row.outcome = qsTr("Take off %1 s later").arg(position * root.controller.staggerIntervalMs / 1000)
-        } else {
-            row.outcome = qsTr("Take off and fly it")
-        }
-        return row
-    }
-
-    /// The target vehicles in the order the controller handles them
-    function _sortedTargetVehicles() {
-        return _targetVehicles().sort((a, b) => a.id - b.id)
-    }
-
-    function _modeCommandStep(rows) {
-        return {
-            vehicles: rows,
-            vehicleColumns: [qsTr("Vehicle"), qsTr("Now"), qsTr("Will be")],
-            listOnly: true
-        }
-    }
-
-    function _confirmHold() {
-        if (!confirmOverlay) {
-            return
-        }
-        const rows = _sortedTargetVehicles().map(vehicle => _holdRow(vehicle))
-        let step = _modeCommandStep(rows)
-        step.title = qsTr("HOLD %1 VEHICLES").arg(_targetWord)
-        step.message = qsTr("Every flying vehicle stops where it is until you send another command.")
-        step.confirmText = qsTr("HOLD %1").arg(_targetWord)
-        step.accentColor = qgcPal.colorBlue
-        confirmOverlay.show([step], function() { root.controller.holdAll() })
-    }
-
-    function _confirmSetMode(mode) {
-        if (!confirmOverlay || mode === "") {
-            return
-        }
-        const rows = _sortedTargetVehicles().map(vehicle => _setModeRow(vehicle, mode))
-        let step = _modeCommandStep(rows)
-        step.title = qsTr("%1 FOR %2 VEHICLES").arg(mode.toUpperCase()).arg(_targetWord)
-        step.message = qsTr("%1 vehicles will switch to %2.").arg(rows.filter(row => row.selectable).length).arg(mode)
-        step.confirmText = qsTr("%1 %2").arg(mode.toUpperCase()).arg(_targetWord)
-        step.accentColor = qgcPal.colorBlue
-        confirmOverlay.show([step], function() { root.controller.setModeAll(mode) })
-    }
-
-    function _confirmStartMission() {
-        if (!confirmOverlay) {
-            return
-        }
-        let rows = []
-        let position = 0
-        for (const vehicle of _sortedTargetVehicles()) {
-            const row = _startMissionRow(vehicle, position)
-            if (row.selectable) {
-                position++
-            }
-            rows.push(row)
-        }
-        const count = rows.filter(row => row.selectable).length
-        let message = qsTr("%1 vehicles will arm, take off and fly their mission.").arg(count)
-        if (root.controller.staggerIntervalMs > 0) {
-            message += qsTr(" Takeoff: one at a time, every %1 s.").arg(root.controller.staggerIntervalMs / 1000)
-        }
-        let step = _modeCommandStep(rows)
-        step.title = qsTr("START MISSION %1").arg(_targetWord)
-        step.message = message
-        step.confirmText = qsTr("START MISSION %1").arg(count)
-        step.accentColor = qgcPal.colorGreen
-        confirmOverlay.show([step], function() { root.controller.startMissionAll() })
     }
 
     function _refreshCommonModes() {
@@ -1853,7 +1686,7 @@ Item {
                 text: qsTr("HOLD %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorBlue
                 textColor: qgcPal.mapWidgetBorderLight
-                onClicked: root._confirmHold()
+                onClicked: root.confirmOverlay.confirmHold()
             }
 
             QGCButton {
@@ -1879,7 +1712,7 @@ Item {
                 text: qsTr("LAND %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorRed
                 textColor: qgcPal.mapWidgetBorderLight
-                onClicked: root._confirmLand()
+                onClicked: root.confirmOverlay.confirmLand()
             }
         }
 
@@ -1910,7 +1743,7 @@ Item {
                 pointSize: root._fontPointSize
                 heightFactor: 0.3 * root.contentScale
                 text: qsTr("SET")
-                onClicked: root._confirmSetMode(modeCombo.currentText)
+                onClicked: root.confirmOverlay.confirmSetMode(modeCombo.currentText)
             }
 
             Connections {
@@ -1951,7 +1784,7 @@ Item {
                 text: qsTr("START MISSION %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorGreen
                 textColor: qgcPal.mapWidgetBorderDark
-                onClicked: root._confirmStartMission()
+                onClicked: root.confirmOverlay.confirmStartMission()
             }
         }
 

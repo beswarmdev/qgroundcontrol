@@ -633,11 +633,30 @@ ApplicationWindow {
 
     // Below the toolbar of every view and tool, under the confirmation of the fleet commands and the dialogs
     FleetProximityBanner {
+        id:                 fleetProximityBanner
         anchors.left:       parent.left
         anchors.right:      parent.right
         anchors.top:        parent.top
         anchors.topMargin:  ScreenTools.toolbarHeight
         z:                  QGroundControl.zOrderTopMost + 1
+    }
+
+    // At the top of the Fly view, under the proximity alert when there is one
+    FleetFlightEndedNotice {
+        id:                         fleetFlightEndedNotice
+        anchors.horizontalCenter:   parent.horizontalCenter
+        anchors.top:                parent.top
+        anchors.topMargin:          ScreenTools.toolbarHeight + (fleetProximityBanner.visible ? fleetProximityBanner.height : 0) + _topBottomMargins
+        z:                          QGroundControl.zOrderTopMost + 1
+        visible:                    active && flyView.visible && !toolDrawer.visible
+    }
+
+    Connections {
+        target: FleetFlightRecorder
+
+        function onFlightEnded(fileName, totals) {
+            fleetFlightEndedNotice.showFlight(fileName, totals)
+        }
     }
 
     // Over the views and the tool drawer, below the toolbar, so the fleet commands can be confirmed from any of them

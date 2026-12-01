@@ -11,6 +11,9 @@ qt_add_qml_module(
     VERSION 1.0
     RESOURCE_PREFIX /qml
     QML_FILES
+        FleetFlightStatusPage.qml
+        FleetFlightSummaryPage.qml
+        FleetSummaryTimeline.qml
         FleetView.qml
     NO_PLUGIN
 )
