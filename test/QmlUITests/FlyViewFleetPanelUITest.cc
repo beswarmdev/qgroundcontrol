@@ -816,7 +816,9 @@ void FlyViewFleetPanelUITest::_testArmReasonBalloon()
                             return object && object->property("visible").toBool();
                         };
 
-                        QVERIFY(clickButton(_vehicleObjectName(QStringLiteral("fleetArmableButton_"), vehicle)));
+                        // The options row leaves the list of vehicles little room, so its row needs a scroll
+                        QVERIFY(clickButtonScrolled(_vehicleObjectName(QStringLiteral("fleetArmableButton_"), vehicle),
+                                                    QStringLiteral("fleetVehicleList")));
                         QTRY_VERIFY_WITH_TIMEOUT(popupOpen(), TestTimeout::shortMs());
                         QTRY_COMPARE_WITH_TIMEOUT(_visibleItemText(QStringLiteral("fleetArmReasonTitle")),
                                                   QStringLiteral("Vehicle %1 · Not ready to arm").arg(vehicle->id()),
@@ -883,7 +885,8 @@ void FlyViewFleetPanelUITest::_testMuteButtonsMuteChosenVehicles()
                 return _descendantTexts(button).contains(text);
             };
 
-            QVERIFY(clickButton(firstMute));
+            // The options row leaves the list of vehicles little room, so its rows need a scroll
+            QVERIFY(clickButtonScrolled(firstMute, QStringLiteral("fleetVehicleList")));
             QTRY_VERIFY_WITH_TIMEOUT(firstVehicle->audioMuted(), TestTimeout::shortMs());
             QVERIFY(!secondVehicle->audioMuted());
             QTRY_VERIFY_WITH_TIMEOUT(firstButton->property("muted").toBool(), TestTimeout::shortMs());
