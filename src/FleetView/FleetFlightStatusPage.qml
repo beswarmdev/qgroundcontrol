@@ -58,6 +58,21 @@ Item {
         }
     }
 
+    // The flight modes of a vehicle may come after it connects
+    Instantiator {
+        model: QGroundControl.multiVehicleManager.vehicles
+
+        delegate: Connections {
+            required property var object
+
+            target: object
+
+            function onFlightModesChanged() {
+                root._refreshCommonModes()
+            }
+        }
+    }
+
     Popup {
         id: modeMenu
         objectName: "fleetStatus_modeMenu"
