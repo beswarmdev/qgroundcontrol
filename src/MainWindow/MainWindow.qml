@@ -48,6 +48,16 @@ ApplicationWindow {
         hostWindow: mainWindow
     }
 
+    FleetLogsWindow {
+        id: fleetLogsWindow
+        hostWindow: mainWindow
+    }
+
+    FleetOperatorLogWindow {
+        id: fleetOperatorLogWindow
+        hostWindow: mainWindow
+    }
+
     QGCPopupDialogFactory {
         id: restartAllDialogFactory
         dialogComponent: restartAllDialogComponent
@@ -208,6 +218,16 @@ ApplicationWindow {
     /// Shows the pre-flight checks of every vehicle in a window of their own
     function showFleetGoNoGo() {
         fleetGoNoGoWindow.showBoard()
+    }
+
+    /// Shows the download of the latest flight of every vehicle in a window of their own
+    function showFleetLogs() {
+        fleetLogsWindow.showLogs()
+    }
+
+    /// Shows what the operator did to the fleet in a window of their own
+    function showOperatorLog() {
+        fleetOperatorLogWindow.showLog()
     }
 
     /// Asks before the application forgets every vehicle; the dialog lives here because the menu that opens it closes

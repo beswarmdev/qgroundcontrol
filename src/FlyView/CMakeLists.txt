@@ -17,6 +17,8 @@ qt_add_qml_module(
         FleetConfirmOverlay.qml
         FleetGoNoGoWindow.qml
         FleetGroupsDialog.qml
+        FleetLogsWindow.qml
+        FleetOperatorLogWindow.qml
         FleetArmReasonPopup.qml
         FleetMessagesWindow.qml
         FleetSbcPopup.qml

@@ -121,6 +121,30 @@ ToolIndicatorPage {
                 }
             }
 
+            SubMenuButton {
+                objectName: "toolbar_fleetLogs"
+                implicitHeight: root._toolButtonHeight
+                Layout.fillWidth: true
+                text: qsTr("Fleet Logs")
+                imageResource: "/InstrumentValueIcons/inbox-download.svg"
+                onClicked: {
+                    mainWindow.closeIndicatorDrawer()
+                    mainWindow.showFleetLogs()
+                }
+            }
+
+            SubMenuButton {
+                objectName: "toolbar_operatorLog"
+                implicitHeight: root._toolButtonHeight
+                Layout.fillWidth: true
+                text: qsTr("Operator Log")
+                imageResource: "/InstrumentValueIcons/list-bullet.svg"
+                onClicked: {
+                    mainWindow.closeIndicatorDrawer()
+                    mainWindow.showOperatorLog()
+                }
+            }
+
             ColumnLayout {
                 id: versionColumnLayout
                 Layout.fillWidth: true
