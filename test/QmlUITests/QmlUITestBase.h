@@ -193,6 +193,10 @@ protected:
     /// the flickable cannot be found.
     bool scrollIntoView(QQuickItem* item, const QString& flickableObjectName);
 
+    /// scrollIntoView() for the nearest Flickable that holds \a item, which needs no objectName. Returns true right
+    /// away when no Flickable holds \a item.
+    bool scrollIntoAncestorFlickable(QQuickItem* item);
+
     /// Shared click implementation: waits for the item's mapped scene position to
     /// settle (positioners/animations may still be moving a freshly-visible item),
     /// verifies the click point is inside the window, then clicks. Fails the test
@@ -239,6 +243,10 @@ private:
 
     void _restoreUseTabbedPlanPanel();
     void _restoreUseGeoMapPlanEngine();
+
+    /// Shared implementation of scrollIntoView() and scrollIntoAncestorFlickable(); \a flickableName names the
+    /// Flickable in failure messages.
+    bool _scrollIntoFlickable(QQuickItem* item, QQuickItem* flickable, const QString& flickableName);
     void _setUseGeoMapPlanEngineFact(bool use);
 
     /// Shared implementation for the verify* helpers: find the visible item,

@@ -670,7 +670,30 @@ bool QmlUITestBase::scrollIntoView(QQuickItem* item, const QString& flickableObj
     if (!flickable) {
         return false;
     }
+    return _scrollIntoFlickable(item, flickable, flickableObjectName);
+}
 
+bool QmlUITestBase::scrollIntoAncestorFlickable(QQuickItem* item)
+{
+    if (!item || !_window) {
+        return false;
+    }
+
+    QQuickItem* flickable = item->parentItem();
+    while (flickable && !flickable->inherits("QQuickFlickable")) {
+        flickable = flickable->parentItem();
+    }
+    if (!flickable) {
+        return true;
+    }
+    const QString flickableName = flickable->objectName().isEmpty()
+                                      ? QStringLiteral("holding %1").arg(item->objectName())
+                                      : flickable->objectName();
+    return _scrollIntoFlickable(item, flickable, flickableName);
+}
+
+bool QmlUITestBase::_scrollIntoFlickable(QQuickItem* item, QQuickItem* flickable, const QString& flickableName)
+{
     // Scroll until the item's centre sits inside the flickable's clickable region
     // and stays there. A single scroll is not enough: expand/collapse reflows and
     // pending polish passes can shift content after contentY is applied (a row that
@@ -725,8 +748,7 @@ bool QmlUITestBase::scrollIntoView(QQuickItem* item, const QString& flickableObj
         // rather than letting a click on a still-clipped item surface as a
         // harder-to-diagnose failure later in the test.
         QTest::qFail(
-            qPrintable(
-                QStringLiteral("scrollIntoView: item never settled inside flickable %1").arg(flickableObjectName)),
+            qPrintable(QStringLiteral("scrollIntoView: item never settled inside flickable %1").arg(flickableName)),
             __FILE__, __LINE__);
         return false;
     }

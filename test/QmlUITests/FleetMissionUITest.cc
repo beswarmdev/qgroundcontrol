@@ -26,22 +26,6 @@ namespace {
 constexpr int kFleetMissionWindowWidth = 1280;
 constexpr int kFleetMissionWindowHeight = 720;
 
-/// Scrolls the Flickable that holds \a item, when there is one, so that the middle of \a item is in its viewport.
-void fleetMissionRevealInFlickable(QQuickItem* item)
-{
-    QQuickItem* flickable = item->parentItem();
-    while (flickable && !flickable->inherits("QQuickFlickable")) {
-        flickable = flickable->parentItem();
-    }
-    if (!flickable) {
-        return;
-    }
-    const qreal itemMiddle = item->mapToItem(flickable, QPointF(0, item->height() / 2)).y();
-    const qreal contentY = flickable->property("contentY").toReal();
-    const qreal maxContentY = qMax(0.0, flickable->property("contentHeight").toReal() - flickable->height());
-    flickable->setProperty("contentY", qBound(0.0, contentY + itemMiddle - (flickable->height() / 2), maxContentY));
-}
-
 }  // namespace
 
 void FleetMissionUITest::init()
@@ -158,8 +142,7 @@ bool FleetMissionUITest::_revealAndClick(const QString& objectName)
     if (!item) {
         return false;
     }
-    fleetMissionRevealInFlickable(item);
-    return clickButton(objectName);
+    return scrollIntoAncestorFlickable(item) && clickButton(objectName);
 }
 
 bool FleetMissionUITest::_editField(const QString& objectName, const QString& text)

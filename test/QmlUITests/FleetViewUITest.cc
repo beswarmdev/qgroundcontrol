@@ -64,22 +64,6 @@ constexpr const char* kFleetViewSampleFlight = R"json({
     { "time": "14:40:07", "sec": 545, "vehicleId": 2, "otherId": null, "kind": "commLost",
       "text": "Comm lost", "level": "warning" } ] })json";
 
-/// Scrolls the Flickable that holds \a item, when there is one, so that the middle of \a item is in its viewport.
-void fleetViewRevealInFlickable(QQuickItem* item)
-{
-    QQuickItem* flickable = item->parentItem();
-    while (flickable && !flickable->inherits("QQuickFlickable")) {
-        flickable = flickable->parentItem();
-    }
-    if (!flickable) {
-        return;
-    }
-    const qreal itemMiddle = item->mapToItem(flickable, QPointF(0, item->height() / 2)).y();
-    const qreal contentY = flickable->property("contentY").toReal();
-    const qreal maxContentY = qMax(0.0, flickable->property("contentHeight").toReal() - flickable->height());
-    flickable->setProperty("contentY", qBound(0.0, contentY + itemMiddle - (flickable->height() / 2), maxContentY));
-}
-
 }  // namespace
 
 void FleetViewUITest::init()
@@ -182,10 +166,7 @@ bool FleetViewUITest::_openFleetSection(const QString& key)
     // The side menu scrolls when the window is short
     const QString itemName = QStringLiteral("fleetView_nav_") + key;
     QQuickItem* const item = findVisibleItem(_rootItem, itemName, TestTimeout::shortMs());
-    if (item) {
-        fleetViewRevealInFlickable(item);
-    }
-    if (!item || !clickButton(itemName)) {
+    if (!item || !scrollIntoAncestorFlickable(item) || !clickButton(itemName)) {
         QTest::qFail(qPrintable(QStringLiteral("Fleet view item not clickable: %1").arg(itemName)), __FILE__, __LINE__);
         return false;
     }
