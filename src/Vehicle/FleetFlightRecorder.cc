@@ -85,10 +85,18 @@ FleetFlightRecorder::FleetFlightRecorder(QObject* parent)
     _sampleTimer->setInterval(kSampleIntervalMs);
     (void) connect(_sampleTimer, &QTimer::timeout, this, &FleetFlightRecorder::_sample);
 
-    (void) connect(FleetProximityMonitor::instance(), &FleetProximityMonitor::pairEntered, this,
+    FleetProximityMonitor* const monitor = FleetProximityMonitor::instance();
+    (void) connect(monitor, &FleetProximityMonitor::pairEntered, this,
                    [this](int vehicleA, int vehicleB, double distance) {
                        if (_log) {
                            _log->proximity(vehicleA, vehicleB, flightRecorderNow(), distance);
+                       }
+                   });
+    // A pair can come closer during the alert than when it entered it
+    (void) connect(monitor, &FleetProximityMonitor::pairLeft, this,
+                   [this](int vehicleA, int vehicleB, double closestDistance) {
+                       if (_log) {
+                           _log->closestApproach(vehicleA, vehicleB, flightRecorderNow(), closestDistance);
                        }
                    });
 
@@ -119,7 +127,8 @@ FleetFlightRecorder::FleetFlightRecorder(QObject* parent)
 
 FleetFlightRecorder::~FleetFlightRecorder()
 {
-    // Normally saved at aboutToQuit; here only the log and the folder kept at the start are safe to use
+    // Normally saved by saveIncompleteFlight() before the links close; here only the log and the folder kept at the
+    // start are safe to use
     if (_log) {
         (void) _write(_log->toJson(true));
     }
@@ -201,6 +210,8 @@ bool FleetFlightRecorder::exportCsv(const QString& fileName, const QString& path
 
 void FleetFlightRecorder::saveIncompleteFlight()
 {
+    // Closing the links next removes every vehicle, which must not end the flight as if they were all lost
+    _stopped = true;
     if (_log) {
         _endFlight(true);
     }
@@ -232,6 +243,10 @@ void FleetFlightRecorder::_connectVehicle(Vehicle* vehicle)
 
 void FleetFlightRecorder::_startFlight(Vehicle* vehicle, qint64 ms)
 {
+    if (_stopped) {
+        return;
+    }
+
     if (!_log) {
         _log = std::make_unique<FleetFlightLog>();
         _flightStartMs = ms;
@@ -244,6 +259,8 @@ void FleetFlightRecorder::_startFlight(Vehicle* vehicle, qint64 ms)
     const int id = static_cast<int>(vehicle->id());
     _log->vehicleMode(id, ms, vehicle->flightMode());
     _log->vehicleArmed(id, ms);
+    // The state at arming: battery at the start and the vehicles around it
+    _sample();
 }
 
 void FleetFlightRecorder::_armedChanged(Vehicle* vehicle, bool armed)
@@ -322,11 +339,19 @@ void FleetFlightRecorder::_sample()
     }
 
     const qint64 now = flightRecorderNow();
+    const QVariantMap nearest = FleetProximityMonitor::instance()->nearest();
     const QmlObjectListModel* const vehicles = MultiVehicleManager::instance()->vehicles();
     for (int i = 0; vehicles && (i < vehicles->count()); i++) {
         Vehicle* const vehicle = vehicles->value<Vehicle*>(i);
         if (!vehicle || !vehicle->armed() || vehicle->vehicleLinkManager()->communicationLost()) {
             continue;
+        }
+
+        const int id = static_cast<int>(vehicle->id());
+        const QVariantMap closest = nearest.value(QString::number(id)).toMap();
+        if (!closest.isEmpty()) {
+            _log->closestApproach(id, closest.value(QStringLiteral("vehicleId")).toInt(), now,
+                                  closest.value(QStringLiteral("distance")).toDouble());
         }
 
         FleetFlightLog::VehicleSample sample;
@@ -349,7 +374,7 @@ void FleetFlightRecorder::_sample()
             sample.missionCount = count;
         }
         sample.linkLossPct = vehicle->mavlinkLossPercent();
-        _log->vehicleSample(static_cast<int>(vehicle->id()), now, sample);
+        _log->vehicleSample(id, now, sample);
     }
 }
 

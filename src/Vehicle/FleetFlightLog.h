@@ -38,6 +38,8 @@ public:
     void vehicleCommRegained(int vehicleId, qint64 ms);
     void vehicleWarning(int vehicleId, qint64 ms, int severity, const QString& text);  ///< severity <= 4
     void proximity(int vehicleA, int vehicleB, qint64 ms, double distance);
+    /// Two vehicles seen this far apart; keeps the closest approach of each vehicle and of the flight, alert or not
+    void closestApproach(int vehicleA, int vehicleB, qint64 ms, double distance);
     void operatorCommand(qint64 ms, const QString& action, const QString& result);
 
     bool active() const;  ///< some vehicle with a link is armed

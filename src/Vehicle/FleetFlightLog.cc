@@ -292,10 +292,19 @@ void FleetFlightLog::proximity(int vehicleA, int vehicleB, qint64 ms, double dis
                   .arg(std::round(distance * 10.0) / 10.0)
                   .arg(std::round(radius * 10.0) / 10.0),
               Level::Error);
+    closestApproach(vehicleA, vehicleB, ms, distance);
+}
+
+void FleetFlightLog::closestApproach(int vehicleA, int vehicleB, qint64 ms, double distance)
+{
+    if (std::isnan(distance) || (vehicleA == vehicleB)) {
+        return;
+    }
+    _seen(ms);
 
     if (std::isnan(_closestDistance) || (distance < _closestDistance)) {
-        _closestA = vehicleA;
-        _closestB = vehicleB;
+        _closestA = qMin(vehicleA, vehicleB);
+        _closestB = qMax(vehicleA, vehicleB);
         _closestDistance = distance;
         _closestMs = ms;
     }

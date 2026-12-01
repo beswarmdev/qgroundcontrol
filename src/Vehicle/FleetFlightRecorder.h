@@ -39,8 +39,9 @@ public:
     Q_INVOKABLE bool exportCsv(const QString& fileName, const QString& path) const;
     /// <savePath>/BeSwarm/FleetFlights
     QString folder() const;
-    /// Called on application shutdown
-    void saveIncompleteFlight();
+    /// Called when the program closes, before the links close: saves a flight in progress with "incomplete": true,
+    /// and from then on records nothing more
+    Q_INVOKABLE void saveIncompleteFlight();
 
     static constexpr int kSampleIntervalMs = 1000;
 
@@ -70,4 +71,5 @@ private:
     qint64 _flightStartMs = 0;
     QString _flightFolder;  ///< folder() when the flight started: at shutdown the settings may already be gone
     QTimer* _sampleTimer = nullptr;
+    bool _stopped = false;  ///< saveIncompleteFlight() was called: the program is closing
 };

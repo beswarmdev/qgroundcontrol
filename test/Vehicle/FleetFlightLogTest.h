@@ -19,7 +19,13 @@ private slots:
     void _testEventsAndTotals();
     void _testIncompleteOnShutdown();
     void _testCsv();
+    void _testClosestApproachWithoutAlert();
+    void _testClosestApproachDuringAlert();
     void _testRecorderSavesFile();
+    void _testRecorderClosestFromNearest();
+    void _testRecorderClosestFromAlert();
+    /// Last: the recorder stops recording for good, as when the program closes
+    void _testSaveIncompleteStopsRecording();
 
 private:
     double _savedRadius = 0;
