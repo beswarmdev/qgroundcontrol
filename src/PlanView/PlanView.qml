@@ -40,6 +40,7 @@ Item {
     property bool   _addROIOnClick: false
     property bool   _addWaypointOnClick: false
     property bool   _fleetGeoOpen: false
+    property bool   _fleetMissionOpen: false
     readonly property bool _multiVehicle: QGroundControl.multiVehicleManager.vehicles.count > 1
 
     // The map is created by editorMapLoader: QtLocation FlightMap or, when enabled, the experimental GeoMap engine
@@ -72,9 +73,8 @@ Item {
 
     /// Opens a fleet side panel: "mission" (the fleet mission) or "fenceRally" (the fleet fence & rally)
     function openFleetPanel(which) {
-        if (which === "fenceRally") {
-            _fleetGeoOpen = true
-        }
+        _fleetMissionOpen = which === "mission"
+        _fleetGeoOpen = which === "fenceRally"
     }
 
     function mapCenter() {
@@ -534,6 +534,24 @@ Item {
                     opacity: _editingLayer != _layerRally ? qtLocationMap._nonInteractiveOpacity : 1
                 }
 
+                // The mission of each vehicle moved by its fleet offset, in the color of the vehicle
+                MapItemView {
+                    model: fleetMissionPanel.visible ? fleetMissionPanel.movedPaths : []
+                    delegate: MapPolyline {
+                        id: movedPath
+                        objectName: "planView_fleetMissionPath_" + movedPath.modelData.vehicleId
+
+                        required property var modelData
+
+                        readonly property color _vehicleColor: BeSwarmFleetSettings.vehicleColor(movedPath.modelData.vehicleId)
+
+                        path: movedPath.modelData.path
+                        line.width: 3
+                        line.color: movedPath._vehicleColor.valid ? movedPath._vehicleColor : QGroundControl.globalPalette.colorBlue
+                        z: QGroundControl.zOrderWaypointLines
+                    }
+                }
+
                 // Where the fleet panel would put the rally point of each vehicle
                 MapItemView {
                     model: fleetGeoPanel.visible ? fleetGeoPanel.previewSlots : []
@@ -713,7 +731,20 @@ Item {
             visible: _root._multiVehicle
             checked: _root._fleetGeoOpen
             text: qsTr("Fleet fence & rally")
-            onClicked: _root._fleetGeoOpen = !_root._fleetGeoOpen
+            onClicked: _root.openFleetPanel(_root._fleetGeoOpen ? "" : "fenceRally")
+        }
+
+        QGCButton {
+            id: fleetMissionButton
+            objectName: "planView_fleetMissionButton"
+            anchors.right: fleetGeoButton.left
+            anchors.rightMargin: _toolsMargin
+            anchors.top: fleetGeoButton.top
+            z: QGroundControl.zOrderWidgets
+            visible: fleetGeoButton.visible
+            checked: _root._fleetMissionOpen
+            text: qsTr("Fleet mission")
+            onClicked: _root.openFleetPanel(_root._fleetMissionOpen ? "" : "mission")
         }
 
         FleetGeoPanel {
@@ -724,6 +755,17 @@ Item {
             anchors.bottom: parent.bottom
             z: QGroundControl.zOrderWidgets
             visible: _root._multiVehicle && _root._fleetGeoOpen
+            planMasterController: _planMasterController
+        }
+
+        FleetMissionPanel {
+            id: fleetMissionPanel
+            anchors.right: rightPanel.left
+            anchors.top: fleetGeoButton.bottom
+            anchors.topMargin: _toolsMargin
+            anchors.bottom: parent.bottom
+            z: QGroundControl.zOrderWidgets
+            visible: _root._multiVehicle && _root._fleetMissionOpen
             planMasterController: _planMasterController
         }
 
