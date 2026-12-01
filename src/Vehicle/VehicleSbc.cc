@@ -9,6 +9,7 @@
 
 #include "AppMessages.h"
 #include "BeSwarmFleetSettings.h"
+#include "FleetOperatorLog.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 
@@ -198,6 +199,11 @@ void VehicleSbc::_commandResultHandler(void* resultHandlerData, int compId, cons
 void VehicleSbc::_commandFinished(const QString& command, bool accepted)
 {
     qCDebug(VehicleSbcLog) << "command:" << command << "accepted:" << accepted;
+
+    const QString action = (command == QStringLiteral("reboot")) ? QStringLiteral("SBC: reboot")
+                                                                 : QStringLiteral("SBC: %1 script").arg(command);
+    FleetOperatorLog::instance()->record(action, {static_cast<int>(_vehicle->id())},
+                                         accepted ? QStringLiteral("accepted") : QStringLiteral("failed"));
 
     if (!accepted) {
         QGC::showAppMessage(tr("Vehicle %1 SBC did not accept: %2").arg(_vehicle->id()).arg(command));

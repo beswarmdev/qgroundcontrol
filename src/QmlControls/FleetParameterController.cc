@@ -5,6 +5,7 @@
 #include "AppMessages.h"
 #include "Fact.h"
 #include "FactMetaData.h"
+#include "FleetOperatorLog.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
@@ -157,6 +158,7 @@ void FleetParameterController::selectNone()
 void FleetParameterController::applyRawValue(const QVariant& rawValue)
 {
     _batch.clear();
+    _appliedValueText = rawValue.toString();
     QList<FleetParameterTarget*> toSend;
     QList<QVariant> typedValues;
 
@@ -292,6 +294,15 @@ void FleetParameterController::_finishBatchIfDone()
             failures += QStringLiteral("\n") + tr("Vehicle %1: %2").arg(target->vehicleId()).arg(target->reason());
         }
     }
+
+    QList<int> ids;
+    for (const QPointer<FleetParameterTarget>& target : std::as_const(_batch)) {
+        if (target) {
+            ids.append(target->vehicleId());
+        }
+    }
+    FleetOperatorLog::instance()->record(QStringLiteral("Set %1 = %2").arg(_sourceName, _appliedValueText), ids,
+                                         tr("%1 of %2 confirmed").arg(succeeded).arg(succeeded + failed));
 
     _batch.clear();
     qCDebug(FleetParameterControllerLog) << "parameter:" << _sourceName << "succeeded:" << succeeded

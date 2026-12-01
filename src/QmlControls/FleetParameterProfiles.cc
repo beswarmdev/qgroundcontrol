@@ -20,6 +20,7 @@
 #include "BeSwarmFleetSettings.h"
 #include "Fact.h"
 #include "FactMetaData.h"
+#include "FleetOperatorLog.h"
 #include "FleetParameterController.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
@@ -718,14 +719,18 @@ void FleetProfileApplyController::_finishIfDone()
     int succeeded = 0;
     int failed = 0;
     int vehicles = 0;
+    QList<int> ids;
     for (int i = 0; i < _vehicles->count(); i++) {
         const auto* const applyVehicle = qobject_cast<const FleetProfileApplyVehicle*>(_vehicles->get(i));
         if (applyVehicle && applyVehicle->selected() && !applyVehicle->_changes.isEmpty()) {
             succeeded += applyVehicle->succeeded();
             failed += applyVehicle->failed();
             vehicles++;
+            ids.append(applyVehicle->vehicleId());
         }
     }
+    FleetOperatorLog::instance()->record(QStringLiteral("Apply profile %1").arg(_profileName), ids,
+                                         tr("%1 of %2 values").arg(succeeded).arg(succeeded + failed));
 
     _busy = false;
     emit busyChanged();

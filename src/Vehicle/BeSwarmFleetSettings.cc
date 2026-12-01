@@ -13,9 +13,9 @@ QGC_LOGGING_CATEGORY(BeSwarmFleetSettingsLog, "Vehicle.BeSwarmFleetSettings")
 
 namespace {
 
-const QString kSettingsGroup = QStringLiteral("BeSwarmFleet");
+const QString kBeSwarmSettingsGroup = QStringLiteral("BeSwarmFleet");
 
-bool differs(double a, double b)
+bool beSwarmDiffers(double a, double b)
 {
     return !qFuzzyCompare(1.0 + a, 1.0 + b);
 }
@@ -31,7 +31,7 @@ BeSwarmFleetSettings::BeSwarmFleetSettings(QObject* parent)
     : QObject(parent)
 {
     QSettings settings;
-    settings.beginGroup(kSettingsGroup);
+    settings.beginGroup(kBeSwarmSettingsGroup);
 
     _autoColors = settings.value(QStringLiteral("autoColors"), _autoColors).toBool();
     _sbcLogUrlTemplate = settings.value(QStringLiteral("sbcLogUrlTemplate"), _sbcLogUrlTemplate).toString();
@@ -91,7 +91,7 @@ BeSwarmFleetSettings::BeSwarmFleetSettings(QObject* parent)
 void BeSwarmFleetSettings::_save(const QString& key, const QVariant& value) const
 {
     QSettings settings;
-    settings.beginGroup(kSettingsGroup);
+    settings.beginGroup(kBeSwarmSettingsGroup);
     if (value.isValid()) {
         settings.setValue(key, value);
     } else {
@@ -161,7 +161,7 @@ void BeSwarmFleetSettings::setSbcLogUrlTemplate(const QString& value)
 
 void BeSwarmFleetSettings::setSbcTemperatureWarnC(double value)
 {
-    if (differs(_sbcTemperatureWarnC, value)) {
+    if (beSwarmDiffers(_sbcTemperatureWarnC, value)) {
         _sbcTemperatureWarnC = value;
         _save(QStringLiteral("sbcTemperatureWarnC"), _sbcTemperatureWarnC);
         emit thresholdsChanged();
@@ -170,7 +170,7 @@ void BeSwarmFleetSettings::setSbcTemperatureWarnC(double value)
 
 void BeSwarmFleetSettings::setLinkLossWarnPct(double value)
 {
-    if (differs(_linkLossWarnPct, value)) {
+    if (beSwarmDiffers(_linkLossWarnPct, value)) {
         _linkLossWarnPct = value;
         _save(QStringLiteral("linkLossWarnPct"), _linkLossWarnPct);
         emit thresholdsChanged();
@@ -179,7 +179,7 @@ void BeSwarmFleetSettings::setLinkLossWarnPct(double value)
 
 void BeSwarmFleetSettings::setLinkLossFailPct(double value)
 {
-    if (differs(_linkLossFailPct, value)) {
+    if (beSwarmDiffers(_linkLossFailPct, value)) {
         _linkLossFailPct = value;
         _save(QStringLiteral("linkLossFailPct"), _linkLossFailPct);
         emit thresholdsChanged();
@@ -206,7 +206,7 @@ void BeSwarmFleetSettings::setWarnSatellites(int value)
 
 void BeSwarmFleetSettings::setMaxHdop(double value)
 {
-    if (differs(_maxHdop, value)) {
+    if (beSwarmDiffers(_maxHdop, value)) {
         _maxHdop = value;
         _save(QStringLiteral("maxHdop"), _maxHdop);
         emit thresholdsChanged();
@@ -215,7 +215,7 @@ void BeSwarmFleetSettings::setMaxHdop(double value)
 
 void BeSwarmFleetSettings::setFailHdop(double value)
 {
-    if (differs(_failHdop, value)) {
+    if (beSwarmDiffers(_failHdop, value)) {
         _failHdop = value;
         _save(QStringLiteral("failHdop"), _failHdop);
         emit thresholdsChanged();
@@ -260,7 +260,7 @@ void BeSwarmFleetSettings::setReturnMode(const QString& value)
 
 void BeSwarmFleetSettings::setLayerBaseM(double value)
 {
-    if (differs(_layerBaseM, value)) {
+    if (beSwarmDiffers(_layerBaseM, value)) {
         _layerBaseM = value;
         _save(QStringLiteral("layerBaseM"), _layerBaseM);
         emit optionsChanged();
@@ -269,7 +269,7 @@ void BeSwarmFleetSettings::setLayerBaseM(double value)
 
 void BeSwarmFleetSettings::setLayerStepM(double value)
 {
-    if (differs(_layerStepM, value)) {
+    if (beSwarmDiffers(_layerStepM, value)) {
         _layerStepM = value;
         _save(QStringLiteral("layerStepM"), _layerStepM);
         emit optionsChanged();
@@ -296,7 +296,7 @@ void BeSwarmFleetSettings::setStaggerIntervalSec(int value)
 
 void BeSwarmFleetSettings::setRallySpacingM(double value)
 {
-    if (differs(_rallySpacingM, value)) {
+    if (beSwarmDiffers(_rallySpacingM, value)) {
         _rallySpacingM = value;
         _save(QStringLiteral("rallySpacingM"), _rallySpacingM);
         emit rallyChanged();
@@ -314,7 +314,7 @@ void BeSwarmFleetSettings::setRallyLayout(const QString& value)
 
 void BeSwarmFleetSettings::setRallyDirectionDeg(double value)
 {
-    if (differs(_rallyDirectionDeg, value)) {
+    if (beSwarmDiffers(_rallyDirectionDeg, value)) {
         _rallyDirectionDeg = value;
         _save(QStringLiteral("rallyDirectionDeg"), _rallyDirectionDeg);
         emit rallyChanged();
@@ -323,7 +323,7 @@ void BeSwarmFleetSettings::setRallyDirectionDeg(double value)
 
 void BeSwarmFleetSettings::setRallyAltitudeM(double value)
 {
-    if (differs(_rallyAltitudeM, value)) {
+    if (beSwarmDiffers(_rallyAltitudeM, value)) {
         _rallyAltitudeM = value;
         _save(QStringLiteral("rallyAltitudeM"), _rallyAltitudeM);
         emit rallyChanged();

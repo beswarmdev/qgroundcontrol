@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QtCore/QAbstractListModel>
+#include <QtCore/QDate>
+#include <QtCore/QDateTime>
 #include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QString>
@@ -45,6 +47,10 @@ public:
     Q_INVOKABLE void recordFromQml(const QString& action, const QVariantList& vehicleIds, const QString& result);
     /// Copies today's file to path; returns the error or an empty string
     Q_INVOKABLE QString exportCsv(const QString& path) const;
+#ifdef QGC_UNITTEST_BUILD
+    /// Writes under directory instead of the save path; an empty string goes back to the save path
+    void setDirectoryForTest(const QString& directory);
+#endif
 
 signals:
     void countChanged();
@@ -52,5 +58,18 @@ signals:
 private:
     explicit FleetOperatorLog(QObject* parent = nullptr);
 
+    struct Entry
+    {
+        QDateTime time;
+        QString action;
+        QString vehicles;
+        QString result;
+    };
+
+    QString _directory() const;
+    QString _fileForDate(const QDate& date) const;
+
     QString _filePath;
+    QString _directoryOverride;
+    QList<Entry> _entries;
 };

@@ -10,6 +10,7 @@
 
 #include "AppMessages.h"
 #include "BeSwarmFleetSettings.h"
+#include "FleetOperatorLog.h"
 #include "FleetParameterController.h"
 #include "GeoFenceController.h"
 #include "GeoFenceManager.h"
@@ -350,11 +351,13 @@ void FleetGeoController::_finish()
     int succeeded = 0;
     int failed = 0;
     QStringList failures;
+    QList<int> ids;
     for (int i = 0; i < _results->count(); i++) {
         const auto* const result = qobject_cast<FleetGeoResult*>(_results->get(i));
         if (!result) {
             continue;
         }
+        ids.append(result->vehicleId());
         if ((result->fenceState() == FleetGeoResult::State::Done) &&
             (result->rallyState() == FleetGeoResult::State::Done)) {
             succeeded++;
@@ -366,6 +369,8 @@ void FleetGeoController::_finish()
 
     _setBusy(false);
     qCDebug(FleetGeoLog) << "succeeded:" << succeeded << "failed:" << failed;
+    FleetOperatorLog::instance()->record(QStringLiteral("Fence and rally"), ids,
+                                         tr("%1 of %2 vehicles").arg(succeeded).arg(succeeded + failed));
     emit finished(succeeded, failed);
 
     QString text = tr("Fence and rally: %1 of %2 vehicles.").arg(succeeded).arg(succeeded + failed);

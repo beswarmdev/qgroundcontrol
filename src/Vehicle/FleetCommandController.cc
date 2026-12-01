@@ -4,6 +4,7 @@
 #include <QtCore/QTimer>
 
 #include "Fact.h"
+#include "FleetOperatorLog.h"
 #include "FlyViewSettings.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
@@ -179,8 +180,51 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
             _attemptTimer->start();
         }
     } else {
+        _recordFinished(command);
         emit finished(command);
     }
+}
+
+void FleetCommandController::_recordFinished(Command command)
+{
+    QString action;
+    switch (command) {
+        case Command::RTL:
+            action = QStringLiteral("RTL");
+            break;
+        case Command::Land:
+            action = QStringLiteral("Land");
+            break;
+        case Command::Takeoff:
+            action = QStringLiteral("Takeoff %1 m").arg(kTakeoffAltitudeMeters);
+            break;
+        case Command::Reboot:
+            action = QStringLiteral("Reboot");
+            break;
+        case Command::ForceArm:
+            action = QStringLiteral("Force arm");
+            break;
+        case Command::None:
+            return;
+    }
+    if (_staggered) {
+        action += QStringLiteral(" (one by one, %1 s)").arg(_staggerIntervalMs / 1000);
+    }
+
+    QList<int> ids;
+    int confirmed = 0;
+    int total = 0;
+    for (auto it = _entries.cbegin(); it != _entries.cend(); ++it) {
+        ids.append(static_cast<int>(it.key()));
+        if (it->state != VehicleState::Skipped) {
+            total++;
+        }
+        if (it->state == VehicleState::Succeeded) {
+            confirmed++;
+        }
+    }
+
+    FleetOperatorLog::instance()->record(action, ids, tr("%1 of %2 confirmed").arg(confirmed).arg(total));
 }
 
 FleetCommandController::VehicleEntry FleetCommandController::_classify(Command command, Vehicle* vehicle,
@@ -529,6 +573,7 @@ void FleetCommandController::_settle()
     if (!_busy) {
         _attemptTimer->stop();
         if (wasBusy) {
+            _recordFinished(_activeCommand);
             emit finished(_activeCommand);
         }
     } else if (((_activeCommand == Command::RTL) || (_activeCommand == Command::Land)) && !_staggered &&

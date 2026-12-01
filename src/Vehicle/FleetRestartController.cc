@@ -4,6 +4,7 @@
 
 #include "AppMessages.h"
 #include "FleetMessageModel.h"
+#include "FleetOperatorLog.h"
 #include "LinkInterface.h"
 #include "LinkManager.h"
 #include "MultiVehicleManager.h"
@@ -88,6 +89,7 @@ void FleetRestartController::_finish()
 
     _restarting = false;
     emit restartingChanged();
+    FleetOperatorLog::instance()->record(QStringLiteral("Restart All"), {}, tr("all vehicles forgotten"));
     emit restartFinished(reconnected);
     QGC::showAppMessage(
         tr("All vehicles forgotten. Vehicles that are still transmitting will show up again by themselves."));

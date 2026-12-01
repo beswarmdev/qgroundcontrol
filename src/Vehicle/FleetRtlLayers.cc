@@ -9,6 +9,7 @@
 #include "AppMessages.h"
 #include "BeSwarmFleetSettings.h"
 #include "Fact.h"
+#include "FleetOperatorLog.h"
 #include "FleetParameterController.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
@@ -183,6 +184,9 @@ void FleetRtlLayers::_run(const QList<Job>& jobs)
     }
 
     const bool wasBusy = busy();
+    for (const Job& job : jobs) {
+        _batchIds.append(job.sysId);
+    }
     _pending += static_cast<int>(jobs.size());
     if (!wasBusy) {
         emit busyChanged();
@@ -242,6 +246,10 @@ void FleetRtlLayers::_jobFinished(const Job& job, bool succeeded, const QString&
     _failures.clear();
 
     qCDebug(FleetRtlLayersLog) << "succeeded:" << succeededCount << "failed:" << failedCount;
+    FleetOperatorLog::instance()->record(_enabled ? QStringLiteral("RTL layers on") : QStringLiteral("RTL layers off"),
+                                         _batchIds,
+                                         tr("%1 of %2 vehicles").arg(succeededCount).arg(succeededCount + failedCount));
+    _batchIds.clear();
     emit busyChanged();
     emit finished(succeededCount, failedCount);
 

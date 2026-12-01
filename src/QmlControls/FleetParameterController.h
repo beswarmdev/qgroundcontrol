@@ -188,6 +188,7 @@ private:
     QPointer<Vehicle> _sourceVehicle;
     QPointer<Fact> _sourceFact;
     QString _sourceName;
+    QString _appliedValueText;
     QList<QPointer<FleetParameterTarget>> _batch;  ///< Targets of the last apply, until all of them have an outcome
     bool _busy = false;
 };

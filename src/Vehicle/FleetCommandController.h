@@ -144,6 +144,7 @@ private:
     void _publish();
     void _updateBusy();
     void _releaseEntries();
+    void _recordFinished(Command command);
 
     bool _busy = false;
     Command _activeCommand = Command::None;

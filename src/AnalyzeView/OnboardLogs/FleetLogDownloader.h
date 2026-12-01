@@ -1,11 +1,17 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+class FleetLogVehicle;
+class QNetworkAccessManager;
+class QNetworkReply;
 class QmlObjectListModel;
+class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetLogDownloaderLog)
 
@@ -23,6 +29,7 @@ class FleetLogDownloader : public QObject
 
 public:
     explicit FleetLogDownloader(QObject* parent = nullptr);
+    ~FleetLogDownloader() override;
 
     QmlObjectListModel* vehicles() const { return _vehicles; }
 
@@ -37,7 +44,15 @@ public:
     Q_INVOKABLE void downloadLatestFlight();
     Q_INVOKABLE void cancel();
 
+#ifdef QGC_UNITTEST_BUILD
+    /// Puts the flight folders under root instead of the save path
+    void setRootForTest(const QString& root);
+#endif
+
     static constexpr int kHttpTimeoutMs = 10000;
+    static constexpr int kListTimeoutMs = 20000;
+    /// Files of the SBC changed this long before the flight started still belong to it
+    static constexpr int kFlightMarginMin = 5;
 
 signals:
     void busyChanged();
@@ -46,7 +61,33 @@ signals:
     void finished();
 
 private:
+    struct Job;
+    struct SbcFile;
+
+    void _reset();
+    void _setBusy(bool busy);
+    void _startListing(Job* job);
+    void _autopilotListed(Job* job);
+    void _startSbcListing(Job* job);
+    void _sbcHeadFinished(Job* job);
+    void _jobListed(Job* job);
+    void _startAllDownloads();
+    void _startDownloads(Job* job);
+    void _downloadFromMavlink(Job* job);
+    void _startHttpPart(Job* job, const QList<SbcFile>& files, const QString& directory, bool autopilotPart);
+    void _httpNext(Job* job, bool autopilotPart);
+    void _partFinished(Job* job, bool autopilotPart);
+    void _jobFinished(Job* job);
+    void _downloadTlog();
+    void _finish();
+    QString _rootDirectory() const;
+    QNetworkReply* _request(const QUrl& url, bool head);
+
     QmlObjectListModel* _vehicles = nullptr;
+    QNetworkAccessManager* _network = nullptr;
+    QList<Job*> _jobs;
+    QList<QPointer<QNetworkReply>> _replies;
+    QString _rootOverride;
     bool _busy = false;
     QString _folder;
     QString _tlogText;
@@ -99,6 +140,11 @@ signals:
     void changed();
 
 private:
+    friend class FleetLogDownloader;
+
+    void _setAutopilot(State state, const QString& text, double progress);
+    void _setSbc(State state, const QString& text, double progress);
+
     int _vehicleId = 0;
     QString _autopilotText;
     State _autopilotState = State::Waiting;

@@ -50,7 +50,7 @@ QVariantMap unknownCheck(const QString& key)
     return makeCheck(key, CheckState::Unknown, QStringLiteral("—"));
 }
 
-double factValue(const FactGroup* group, const QString& name)
+double goNoGoFactValue(const FactGroup* group, const QString& name)
 {
     const Fact* const fact = group ? group->getFact(name) : nullptr;
     if (!fact) {
@@ -376,9 +376,9 @@ QVariantList FleetGoNoGoModel::_evaluate(Vehicle* vehicle, const QString& common
     // gps
     {
         const FactGroup* const gps = vehicle->gpsFactGroup();
-        const double lock = factValue(gps, QStringLiteral("lock"));
-        const double count = factValue(gps, QStringLiteral("count"));
-        const double hdop = factValue(gps, QStringLiteral("hdop"));
+        const double lock = goNoGoFactValue(gps, QStringLiteral("lock"));
+        const double count = goNoGoFactValue(gps, QStringLiteral("count"));
+        const double hdop = goNoGoFactValue(gps, QStringLiteral("hdop"));
         const QString detail = tr("Fix type %1, %2 satellites, HDOP %3")
                                    .arg(std::isnan(lock) ? 0 : static_cast<int>(lock))
                                    .arg(std::isnan(count) ? 0 : static_cast<int>(count))
@@ -402,8 +402,8 @@ QVariantList FleetGoNoGoModel::_evaluate(Vehicle* vehicle, const QString& common
         if (batteries && (batteries->count() > 0)) {
             battery = qobject_cast<FactGroup*>(batteries->get(0));
         }
-        const double percent = factValue(battery, QStringLiteral("percentRemaining"));
-        const double chargeState = factValue(battery, QStringLiteral("chargeState"));
+        const double percent = goNoGoFactValue(battery, QStringLiteral("percentRemaining"));
+        const double chargeState = goNoGoFactValue(battery, QStringLiteral("chargeState"));
         if (std::isnan(percent)) {
             checks.insert(QStringLiteral("battery"), unknownCheck(QStringLiteral("battery")));
         } else {

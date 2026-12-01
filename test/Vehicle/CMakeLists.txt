@@ -24,8 +24,12 @@ target_sources(
         FleetDuplicateIdDetectorTest.h
         FleetGoNoGoModelTest.cc
         FleetGoNoGoModelTest.h
+        FleetLogDownloaderTest.cc
+        FleetLogDownloaderTest.h
         FleetMessageModelTest.cc
         FleetMessageModelTest.h
+        FleetOperatorLogTest.cc
+        FleetOperatorLogTest.h
         FleetParameterCompareModelTest.cc
         FleetParameterCompareModelTest.h
         FleetParameterControllerTest.cc
@@ -118,7 +122,9 @@ add_qgc_test(FirmwarePluginTest LABELS Unit Vehicle)
 add_qgc_test(FleetCommandControllerTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetDuplicateIdDetectorTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetGoNoGoModelTest LABELS Integration Vehicle TIMEOUT 240)
+add_qgc_test(FleetLogDownloaderTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetMessageModelTest LABELS Integration Vehicle)
+add_qgc_test(FleetOperatorLogTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetParameterCompareModelTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetParameterControllerTest LABELS Integration Vehicle TIMEOUT 240)
 add_qgc_test(FleetParameterProfilesTest LABELS Integration Vehicle TIMEOUT 240)

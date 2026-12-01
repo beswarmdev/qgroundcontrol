@@ -70,6 +70,7 @@ private:
     int _succeeded = 0;
     int _failed = 0;
     QStringList _failures;
+    QList<int> _batchIds;
     double _baseM = 20;
     double _stepM = 5;
     QMap<int, int> _indexes;  ///< Layer index of each vehicle id, this session
