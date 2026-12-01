@@ -89,6 +89,8 @@ public:
     Q_INVOKABLE void startMissionAll();
     /// Flight modes every connected target vehicle has, in the order of the vehicle with the lowest id
     Q_INVOKABLE QStringList commonFlightModes() const;
+    /// Mission items the vehicle with this id holds (missionManager()->missionItems().count()); 0 when unknown
+    Q_INVOKABLE int missionItemCount(int vehicleId) const;
 
     bool busy() const { return _busy; }
 

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QtCore/QJsonObject>
+#include <QtCore/QList>
+#include <QtCore/QMap>
 #include <QtCore/QString>
 #include <QtCore/QtNumeric>
 #include <QtPositioning/QGeoCoordinate>
@@ -41,4 +43,70 @@ public:
     bool active() const;  ///< some vehicle with a link is armed
     QJsonObject toJson(bool incomplete) const;
     static QString csv(const QJsonObject& flight);
+
+private:
+    struct ModeSegment
+    {
+        QString mode;
+        qint64 startMs = 0;
+        qint64 endMs = -1;  ///< -1 while the mode lasts
+    };
+
+    struct VehicleRecord
+    {
+        bool flew = false;  ///< armed at some point of this flight
+        bool armed = false;
+        bool lost = false;
+        bool landed = false;
+        bool tookOff = false;        ///< in the stretch since the last arming
+        qint64 stretchStartMs = -1;  ///< armed with a link since; -1 when not counting flight time
+        qint64 flightTimeMs = 0;
+        qint64 lostAtMs = -1;
+        QString lastMode;
+        QString ended;
+        double maxAlt = qQNaN();
+        double maxHomeDist = qQNaN();
+        double distance = 0;
+        QGeoCoordinate lastCoordinate;  ///< of the last sample, for the flown distance
+        qint64 lastSampleMs = -1;
+        double batteryStart = qQNaN();
+        double batteryEnd = qQNaN();
+        double minVoltage = qQNaN();
+        int waypointsReached = 0;
+        int waypointsTotal = 0;
+        double closest = qQNaN();
+        int closestId = 0;
+        int warnings = 0;
+        double linkLossPct = 0;
+        QList<ModeSegment> modes;
+    };
+
+    struct Event
+    {
+        qint64 ms = 0;
+        int vehicleId = 0;  ///< 0 = operator
+        int otherId = 0;    ///< 0 = none
+        QString kind;
+        QString text;
+        Level level = Level::Info;
+    };
+
+    void _seen(qint64 ms);
+    /// Stops counting flight time and closes the mode in progress
+    void _stopStretch(VehicleRecord& record, qint64 ms);
+    void _startStretch(VehicleRecord& record, qint64 ms);
+    void _endIfDone(qint64 ms);
+    void _addEvent(qint64 ms, int vehicleId, int otherId, const QString& kind, const QString& text, Level level);
+
+    QMap<int, VehicleRecord> _vehicles;
+    QList<Event> _events;
+    qint64 _startMs = -1;
+    qint64 _endMs = -1;
+    qint64 _lastMs = -1;  ///< Latest time seen; the end of a flight that is still going on
+    int _proximityAlerts = 0;
+    int _operatorCommands = 0;
+    int _closestA = 0;
+    int _closestB = 0;
+    double _closestDistance = qQNaN();
+    qint64 _closestMs = -1;
 };

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <memory>
+
+#include <QtCore/QJsonObject>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QObject>
 #include <QtCore/QString>
@@ -7,8 +10,11 @@
 #include <QtCore/QVariantMap>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+class FleetFlightLog;
 class QJSEngine;
 class QQmlEngine;
+class QTimer;
+class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetFlightRecorderLog)
 
@@ -45,4 +51,23 @@ signals:
 
 private:
     explicit FleetFlightRecorder(QObject* parent = nullptr);
+    ~FleetFlightRecorder() override;
+
+    void _connectVehicle(Vehicle* vehicle);
+    void _armedChanged(Vehicle* vehicle, bool armed);
+    void _communicationLostChanged(Vehicle* vehicle, bool lost);
+    void _startFlight(Vehicle* vehicle, qint64 ms);
+    void _endIfOver();
+    void _endFlight(bool incomplete);
+    void _sample();
+    /// Operator log lines with a time inside the flight
+    void _addOperatorCommands(qint64 startMs, qint64 endMs);
+    /// Writes the flight to the folder of its start; returns the file name, empty on failure
+    QString _write(const QJsonObject& flight) const;
+    QJsonObject _readFlight(const QString& fileName) const;
+
+    std::unique_ptr<FleetFlightLog> _log;
+    qint64 _flightStartMs = 0;
+    QString _flightFolder;  ///< folder() when the flight started: at shutdown the settings may already be gone
+    QTimer* _sampleTimer = nullptr;
 };

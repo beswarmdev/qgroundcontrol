@@ -1413,4 +1413,67 @@ void FleetCommandControllerTest::_testStartMissionStaggered()
     QVERIFY2(secondStartedAt >= 950, qPrintable(QString::number(secondStartedAt)));
 }
 
+void FleetCommandControllerTest::_testMissionItemCount()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    FleetCommandController controller;
+    QCOMPARE(controller.missionItemCount(1), 0);
+
+    Vehicle* const vehicle = _connectVehicle(_startLink(MAV_AUTOPILOT_ARDUPILOTMEGA), false);
+    QVERIFY(vehicle);
+    const int id = static_cast<int>(vehicle->id());
+
+    // Without a mission the vehicle does not count as having one (ArduPilot may still report its home)
+    const int before = controller.missionItemCount(id);
+    QVERIFY2(before < 2, qPrintable(QString::number(before)));
+    QCOMPARE(before, static_cast<int>(vehicle->missionManager()->missionItems().count()));
+    QCOMPARE(controller.missionItemCount(250), 0);
+    QCOMPARE(controller.missionItemCount(-1), 0);
+
+    // Home, a takeoff and a waypoint
+    QVERIFY(_writeMission(vehicle));
+    QCOMPARE(controller.missionItemCount(id), 3);
+}
+
+void FleetCommandControllerTest::_testStartMissionSkipsLost()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const linkedLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const linked = _connectVehicle(linkedLink, false);
+    QVERIFY(linked);
+    MockLink* const lostLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const lost = _connectVehicle(lostLink, false);
+    QVERIFY(lost);
+    QVERIFY(_writeMission(linked));
+    QVERIFY(_writeMission(lost));
+
+    _setCommLost(lostLink, true);
+    QTRY_VERIFY_WITH_TIMEOUT(lost->vehicleLinkManager()->communicationLost(), TestTimeout::longMs());
+    lostLink->clearReceivedMavCommandCounts();
+
+    FleetCommandController controller;
+    controller.startMissionAll();
+
+    QCOMPARE(_state(controller, lost), int(FleetCommandController::VehicleState::Skipped));
+    QCOMPARE(_detail(controller, lost), QStringLiteral("comm lost"));
+    QCOMPARE(_attempt(controller, lost), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(
+        _state(controller, linked), int(FleetCommandController::VehicleState::Succeeded),
+        2 * FleetCommandController::kTakeoffStepTimeoutMs + FleetCommandController::kStartMissionStepTimeoutMs);
+    QVERIFY(!controller.busy());
+
+    // Nothing reached the lost vehicle once its link is back either
+    _setCommLost(lostLink, false);
+    lostLink->waitForWorkerIdle();
+    QCOMPARE(lostLink->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
+    QCOMPARE(lostLink->receivedMavCommandCount(MAV_CMD_MISSION_START), 0);
+    QVERIFY(!lost->armed());
+}
+
 UT_REGISTER_TEST(FleetCommandControllerTest, TestLabel::Integration, TestLabel::Vehicle)

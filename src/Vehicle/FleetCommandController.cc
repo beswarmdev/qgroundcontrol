@@ -27,6 +27,14 @@ namespace {
 /// Home and at least one mission item
 constexpr int kStartMissionMinItems = 2;
 
+int fleetCommandMissionItemCount(Vehicle* vehicle)
+{
+    if (!vehicle || !vehicle->missionManager()) {
+        return 0;
+    }
+    return static_cast<int>(vehicle->missionManager()->missionItems().count());
+}
+
 }  // namespace
 
 FleetCommandController::FleetCommandController(QObject* parent)
@@ -130,6 +138,15 @@ QStringList FleetCommandController::commonFlightModes() const
         modes.removeIf([&others](const QString& mode) { return !others.contains(mode); });
     }
     return modes;
+}
+
+int FleetCommandController::missionItemCount(int vehicleId) const
+{
+    if (vehicleId <= 0) {
+        return 0;
+    }
+    return fleetCommandMissionItemCount(
+        MultiVehicleManager::instance()->getVehicleById(static_cast<quint32>(vehicleId)));
 }
 
 void FleetCommandController::setTargetVehicleIds(const QVariantList& vehicleIds)
@@ -387,8 +404,11 @@ FleetCommandController::VehicleEntry FleetCommandController::_classify(Command c
     }
 
     if (command == Command::StartMission) {
-        MissionManager* const missionManager = vehicle->missionManager();
-        if (!missionManager || (missionManager->missionItems().count() < kStartMissionMinItems)) {
+        // Unlike a mode change, a mission start that may arrive later is not sent at all
+        if (vehicle->vehicleLinkManager()->communicationLost()) {
+            entry.state = VehicleState::Skipped;
+            entry.detail = tr("comm lost");
+        } else if (fleetCommandMissionItemCount(vehicle) < kStartMissionMinItems) {
             entry.state = VehicleState::Skipped;
             entry.detail = tr("no mission");
         } else if (vehicle->missionFlightMode().isEmpty()) {

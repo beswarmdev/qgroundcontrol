@@ -59,6 +59,8 @@ private slots:
     void _testStartMissionSkipsNoMission();
     void _testStartMissionFromGround();
     void _testStartMissionStaggered();
+    void _testMissionItemCount();
+    void _testStartMissionSkipsLost();
 
 private:
     MockLink* _startLink(MAV_AUTOPILOT autopilot);
