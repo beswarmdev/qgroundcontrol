@@ -40,6 +40,7 @@ MAV_CMD_USER_3 = 31012
 MAV_RESULT_ACCEPTED = 0
 MAV_RESULT_UNSUPPORTED = 3
 MAV_RESULT_FAILED = 4
+MAV_RESULT_IN_PROGRESS = 5
 MAVLINK_MSG_ID_COMPONENT_INFORMATION_BASIC = 396
 
 # "No value" markers of the fields of ONBOARD_COMPUTER_STATUS
@@ -53,6 +54,8 @@ _STATE_TO_MAV_STATE = {
     "running": MAV_STATE_ACTIVE,
     "error": MAV_STATE_CRITICAL,
 }
+
+_SCRIPT_COMMANDS = (MAV_CMD_USER_1, MAV_CMD_USER_2, MAV_CMD_USER_3)
 
 HEARTBEAT_PERIOD_S = 1.0
 STATUS_PERIOD_S = 2.0
@@ -168,6 +171,9 @@ class BeSwarmSbc:
         self._port = port
         self._state = "idle"
         self._state_lock = threading.Lock()
+        self._send_lock = threading.Lock()
+        self._script_lock = threading.Lock()
+        self._script_thread: threading.Thread | None = None
         self._start: Callable[[], bool] | None = None
         self._stop: Callable[[], bool] | None = None
         self._restart: Callable[[], bool] | None = None
@@ -187,7 +193,8 @@ class BeSwarmSbc:
         """Send a status text (the ground station shows it as the last message of the SBC)."""
         if self._connection is None:
             raise RuntimeError("the SBC link is not started")
-        self._connection.mav.statustext_send(severity, _text_field(text, 50))
+        with self._send_lock:
+            self._connection.mav.statustext_send(severity, _text_field(text, 50))
 
     def on_commands(
         self, start: Callable[[], bool], stop: Callable[[], bool], restart: Callable[[], bool]
@@ -246,9 +253,10 @@ class BeSwarmSbc:
     def _send_heartbeat(self) -> None:
         with self._state_lock:
             state = self._state
-        self._connection.mav.heartbeat_send(
-            MAV_TYPE_ONBOARD_CONTROLLER, MAV_AUTOPILOT_INVALID, 0, 0, state_to_mav_state(state)
-        )
+        with self._send_lock:
+            self._connection.mav.heartbeat_send(
+                MAV_TYPE_ONBOARD_CONTROLLER, MAV_AUTOPILOT_INVALID, 0, 0, state_to_mav_state(state)
+            )
 
     def _send_status(self) -> None:
         times = read_cpu_times()
@@ -269,59 +277,101 @@ class BeSwarmSbc:
         temperature_core = [_INT8_INVALID if temperature is None else temperature] + [
             _INT8_INVALID
         ] * 7
-        self._connection.mav.onboard_computer_status_send(
-            time_usec=int(time.time() * 1_000_000),
-            uptime=_UINT32_INVALID if uptime is None else uptime,
-            type=0,
-            cpu_cores=cpu_cores,
-            cpu_combined=[_UINT8_INVALID] * 10,
-            gpu_cores=[_UINT8_INVALID] * 4,
-            gpu_combined=[_UINT8_INVALID] * 10,
-            temperature_board=_INT8_INVALID,
-            temperature_core=temperature_core,
-            fan_speed=[_INT16_INVALID] * 4,
-            ram_usage=_UINT32_INVALID if memory is None else memory[0],
-            ram_total=_UINT32_INVALID if memory is None else memory[1],
-            storage_type=[_UINT32_INVALID] * 4,
-            storage_usage=[disk_used] + [_UINT32_INVALID] * 3,
-            storage_total=[disk_total] + [_UINT32_INVALID] * 3,
-            link_type=[_UINT32_INVALID] * 6,
-            link_tx_rate=[_UINT32_INVALID] * 6,
-            link_rx_rate=[_UINT32_INVALID] * 6,
-            link_tx_max=[_UINT32_INVALID] * 6,
-            link_rx_max=[_UINT32_INVALID] * 6,
-        )
+        with self._send_lock:
+            self._connection.mav.onboard_computer_status_send(
+                time_usec=int(time.time() * 1_000_000),
+                uptime=_UINT32_INVALID if uptime is None else uptime,
+                type=0,
+                cpu_cores=cpu_cores,
+                cpu_combined=[_UINT8_INVALID] * 10,
+                gpu_cores=[_UINT8_INVALID] * 4,
+                gpu_combined=[_UINT8_INVALID] * 10,
+                temperature_board=_INT8_INVALID,
+                temperature_core=temperature_core,
+                fan_speed=[_INT16_INVALID] * 4,
+                ram_usage=_UINT32_INVALID if memory is None else memory[0],
+                ram_total=_UINT32_INVALID if memory is None else memory[1],
+                storage_type=[_UINT32_INVALID] * 4,
+                storage_usage=[disk_used] + [_UINT32_INVALID] * 3,
+                storage_total=[disk_total] + [_UINT32_INVALID] * 3,
+                link_type=[_UINT32_INVALID] * 6,
+                link_tx_rate=[_UINT32_INVALID] * 6,
+                link_rx_rate=[_UINT32_INVALID] * 6,
+                link_tx_max=[_UINT32_INVALID] * 6,
+                link_rx_max=[_UINT32_INVALID] * 6,
+            )
 
     def _send_info(self) -> None:
-        self._connection.mav.component_information_basic_send(
-            time_boot_ms=int(time.monotonic() * 1000) & 0xFFFFFFFF,
-            capabilities=0,
-            time_manufacture_s=0,
-            vendor_name=b"",
-            model_name=_text_field(self._hostname, 32),
-            software_version=_text_field(self._version, 24),
-            hardware_version=b"",
-            serial_number=_text_field(self._serial, 32),
-        )
+        with self._send_lock:
+            self._connection.mav.component_information_basic_send(
+                time_boot_ms=int(time.monotonic() * 1000) & 0xFFFFFFFF,
+                capabilities=0,
+                time_manufacture_s=0,
+                vendor_name=b"",
+                model_name=_text_field(self._hostname, 32),
+                software_version=_text_field(self._version, 24),
+                hardware_version=b"",
+                serial_number=_text_field(self._serial, 32),
+            )
+
+    def _send_ack(self, message: Any, result: int) -> None:
+        with self._send_lock:
+            self._connection.mav.command_ack_send(
+                message.command,
+                result,
+                0,
+                0,
+                message.get_srcSystem(),
+                message.get_srcComponent(),
+            )
 
     def _handle_command_long(self, message: Any) -> None:
         if message.target_system not in (0, self._sysid):
+            return
+        if message.command in _SCRIPT_COMMANDS and (
+            message.target_component == MAV_COMP_ID_ONBOARD_COMPUTER
+        ):
+            self._start_script_command(message)
             return
         result = self.handle_command(
             message.command, message.target_component, message.param1, message.param3
         )
         if result is None:
             return
-        self._connection.mav.command_ack_send(
-            message.command,
-            result,
-            0,
-            0,
-            message.get_srcSystem(),
-            message.get_srcComponent(),
-        )
+        self._send_ack(message, result)
         if result == MAV_RESULT_ACCEPTED and message.command == MAV_CMD_REQUEST_MESSAGE:
             self._send_info()
+
+    def _start_script_command(self, message: Any) -> None:
+        """Run start, stop or restart of the script away from the loop, so that the heartbeat keeps going.
+
+        A callback that takes longer than the ground station waits for the heartbeat would make it report the
+        SBC as lost. While one runs, the same command sent again is answered with IN_PROGRESS.
+        """
+        with self._script_lock:
+            if self._script_thread is not None and self._script_thread.is_alive():
+                busy = True
+            else:
+                busy = False
+                self._script_thread = threading.Thread(
+                    target=self._run_script_command,
+                    args=(message,),
+                    name="beswarm-sbc-command",
+                    daemon=True,
+                )
+                self._script_thread.start()
+        if busy:
+            self._send_ack(message, MAV_RESULT_IN_PROGRESS)
+
+    def _run_script_command(self, message: Any) -> None:
+        try:
+            result = self.handle_command(
+                message.command, message.target_component, message.param1, message.param3
+            )
+            if result is not None:
+                self._send_ack(message, result)
+        except Exception:
+            log.exception("Command %s failed", message.command)
 
     def handle_command(
         self, command: int, target_component: int, param1: float = 0.0, param3: float = 0.0

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import urllib.error
 import urllib.request
 from typing import TYPE_CHECKING, Any
@@ -106,6 +107,55 @@ def test_user_commands_call_the_callbacks(sbc: ModuleType) -> None:
     assert helper.handle_command(sbc.MAV_CMD_USER_2, component) == sbc.MAV_RESULT_FAILED
     assert helper.handle_command(sbc.MAV_CMD_USER_3, component) == sbc.MAV_RESULT_ACCEPTED
     assert calls == ["start", "stop", "restart"]
+
+
+class _FakeMavlink:
+    def __init__(self) -> None:
+        self.acks: list[tuple[int, int]] = []
+        self.acked = threading.Event()
+
+    def command_ack_send(self, command: int, result: int, *_args: Any) -> None:
+        self.acks.append((command, result))
+        self.acked.set()
+
+
+class _FakeMessage:
+    target_system = 1
+    target_component = 191
+    param1 = 0.0
+    param3 = 0.0
+
+    def __init__(self, command: int) -> None:
+        self.command = command
+
+    @staticmethod
+    def get_srcSystem() -> int:
+        return 255
+
+    @staticmethod
+    def get_srcComponent() -> int:
+        return 190
+
+
+def test_slow_script_command_does_not_hold_the_loop(sbc: ModuleType) -> None:
+    helper = sbc.BeSwarmSbc("127.0.0.1", 1, "1.0", hostname="pi", serial="1")
+    mavlink = _FakeMavlink()
+    helper._connection = type("Connection", (), {"mav": mavlink})()
+    release = threading.Event()
+    helper.on_commands(lambda: True, lambda: release.wait(10) or True, lambda: True)
+
+    # The stop takes long: the call returns at once, which is what keeps the heartbeat going
+    helper._handle_command_long(_FakeMessage(sbc.MAV_CMD_USER_2))
+    assert mavlink.acks == []
+
+    # The station asks again while it waits: it is told that the stop is going on
+    helper._handle_command_long(_FakeMessage(sbc.MAV_CMD_USER_2))
+    assert mavlink.acks == [(sbc.MAV_CMD_USER_2, sbc.MAV_RESULT_IN_PROGRESS)]
+
+    mavlink.acked.clear()
+    release.set()
+    assert mavlink.acked.wait(5)
+    assert mavlink.acks[-1] == (sbc.MAV_CMD_USER_2, sbc.MAV_RESULT_ACCEPTED)
 
 
 def test_commands_for_the_autopilot_are_ignored(sbc: ModuleType) -> None:
