@@ -349,6 +349,26 @@ void FleetMissionControllerTest::_testWarnOutsideFence()
         QVERIFY2(warning.startsWith(QStringLiteral("Vehicle %1: waypoint ").arg(b->id())), qPrintable(warning));
     }
     QVERIFY(controller.canSend());
+
+    // A second inclusion zone overlapping the first one around the north waypoint only: ArduPilot breaches outside
+    // any of them, so the east waypoint of the first vehicle is now outside the fence too. The polygon is inset to
+    // 3/4 of the box: it covers 40 to 120 m north and 60 m to each side.
+    const QGeoCoordinate centre = home.atDistanceAndAzimuth(80, 0);
+    plan->geoFenceController()->addInclusionPolygon(
+        centre.atDistanceAndAzimuth(80, 270).atDistanceAndAzimuth(160.0 / 3.0, 0),
+        centre.atDistanceAndAzimuth(80, 90).atDistanceAndAzimuth(160.0 / 3.0, 180));
+    QCOMPARE(plan->geoFenceController()->polygons()->count(), 2);
+
+    outside.clear();
+    for (const QString& warning : _checkTexts(controller, QStringLiteral("warn"))) {
+        if (warning.contains(QStringLiteral("outside the fence"))) {
+            outside.append(warning);
+        }
+    }
+    QCOMPARE(outside.size(), 3);
+    QVERIFY2(outside.contains(QStringLiteral("Vehicle %1: waypoint 2 is outside the fence").arg(a->id())),
+             qPrintable(outside.join(QLatin1Char('|'))));
+    QVERIFY(!outside.contains(QStringLiteral("Vehicle %1: waypoint 1 is outside the fence").arg(a->id())));
 }
 
 void FleetMissionControllerTest::_testSendToFleet()

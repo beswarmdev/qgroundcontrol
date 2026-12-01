@@ -613,18 +613,19 @@ void FleetMissionController::_recalculate() const
             }
         }
     }
+    // ArduPilot breaches as soon as the vehicle leaves any of the inclusion zones
     const auto insideFence = [&inclusionPolygons, &inclusionCircles](const QGeoCoordinate& point) {
         for (const QGCFencePolygon* const polygon : inclusionPolygons) {
-            if (polygon->containsCoordinate(point)) {
-                return true;
+            if (!polygon->containsCoordinate(point)) {
+                return false;
             }
         }
         for (QGCFenceCircle* const circle : inclusionCircles) {
-            if (circle->center().distanceTo(point) <= circle->radius()->rawValue().toDouble()) {
-                return true;
+            if (circle->center().distanceTo(point) > circle->radius()->rawValue().toDouble()) {
+                return false;
             }
         }
-        return false;
+        return true;
     };
 
     for (qsizetype index = 0; index < ids.size(); index++) {
