@@ -8,6 +8,7 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 class FleetLogVehicle;
+class QFutureWatcherBase;
 class QNetworkAccessManager;
 class QNetworkReply;
 class QmlObjectListModel;
@@ -67,6 +68,10 @@ private:
     void _reset();
     void _setBusy(bool busy);
     void _startListing(Job* job);
+    void _vehicleRemoved(Vehicle* vehicle);
+    void _abortJob(Job* job, const QString& reason);
+    static bool _simpleFileName(const QString& name);
+    QString _uniqueFolder(const QString& base) const;
     void _autopilotListed(Job* job);
     void _startSbcListing(Job* job);
     void _sbcHeadFinished(Job* job);
@@ -87,6 +92,7 @@ private:
     QNetworkAccessManager* _network = nullptr;
     QList<Job*> _jobs;
     QList<QPointer<QNetworkReply>> _replies;
+    QPointer<QObject> _tlogCopy;
     QString _rootOverride;
     bool _busy = false;
     QString _folder;

@@ -42,8 +42,9 @@ public:
 
     void checkForLostLogFiles();
 
-    /// Copies what the open telemetry log holds so far to destination, and leaves the log open
-    bool copyCurrentLog(const QString& destination, QString* errorString) const;
+    /// Writes what the open telemetry log holds so far to disk and gives its path, so that it can be copied
+    /// without stopping the log; false with the reason when no log is open
+    bool flushCurrentLog(QString* sourcePath, QString* errorString) const;
 
 signals:
     void vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId, int vehicleFirmwareType,

@@ -316,27 +316,19 @@ bool MAVLinkProtocol::_updateStatus(LinkInterface* link, const SharedLinkInterfa
     return true;
 }
 
-bool MAVLinkProtocol::copyCurrentLog(const QString& destination, QString* errorString) const
+bool MAVLinkProtocol::flushCurrentLog(QString* sourcePath, QString* errorString) const
 {
-    const auto fail = [errorString](const QString& reason) {
+    if (!_tempLogFile->isOpen()) {
         if (errorString) {
-            *errorString = reason;
+            *errorString = tr("no telemetry log is being recorded");
         }
         return false;
-    };
-
-    if (!_tempLogFile->isOpen()) {
-        return fail(tr("no telemetry log is being recorded"));
     }
 
     (void) _tempLogFile->flush();
-    if (QFile::exists(destination) && !QFile::remove(destination)) {
-        return fail(tr("cannot replace %1").arg(destination));
+    if (sourcePath) {
+        *sourcePath = _tempLogFile->fileName();
     }
-    if (!QFile::copy(_tempLogFile->fileName(), destination)) {
-        return fail(tr("cannot copy the telemetry log to %1").arg(destination));
-    }
-
     return true;
 }
 

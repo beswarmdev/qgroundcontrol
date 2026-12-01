@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
 #include <QtCore/QVariantMap>
 #include <QtQml/QJSEngine>
@@ -415,8 +416,12 @@ QString BeSwarmFleetSettings::sbcLogUrl(int sysId, const QString& hostname) cons
     }
 
     QString url = _sbcLogUrlTemplate;
-    if (url.contains(QStringLiteral("{hostname}")) && hostname.isEmpty()) {
-        return QString();
+    if (url.contains(QStringLiteral("{hostname}"))) {
+        // The hostname comes from the vehicle's link, so it only counts when it is a plain DNS name
+        static const QRegularExpression plainHostname(QStringLiteral("^[A-Za-z0-9.-]+$"));
+        if (!plainHostname.match(hostname).hasMatch()) {
+            return QString();
+        }
     }
     return url.replace(QStringLiteral("{hostname}"), hostname)
         .replace(QStringLiteral("{sysid}"), QString::number(sysId));

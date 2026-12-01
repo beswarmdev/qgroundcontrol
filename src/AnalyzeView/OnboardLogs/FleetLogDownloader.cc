@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <memory>
 
+#include <QtConcurrent/QtConcurrentRun>
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QFutureWatcher>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
@@ -60,6 +62,7 @@ struct FleetLogDownloader::Job
     int vehicleId = 0;
     QPointer<Vehicle> vehicle;
     FleetLogVehicle* row = nullptr;
+    bool aborted = false;  ///< The vehicle went away: nothing of this job may touch its row any more
 
     // Autopilot, over MAVLink
     OnboardLogController* controller = nullptr;
@@ -99,7 +102,11 @@ FleetLogDownloader::FleetLogDownloader(QObject* parent)
     : QObject(parent)
     , _vehicles(new QmlObjectListModel(this))
     , _network(new QNetworkAccessManager(this))
-{}
+{
+    // Connected before any OnboardLogController, so the rows hear about the removal first
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this,
+                   &FleetLogDownloader::_vehicleRemoved);
+}
 
 FleetLogDownloader::~FleetLogDownloader()
 {
@@ -108,6 +115,9 @@ FleetLogDownloader::~FleetLogDownloader()
             reply->disconnect(this);
             reply->abort();
         }
+    }
+    if (_tlogCopy) {
+        _tlogCopy->disconnect(this);
     }
     qDeleteAll(_jobs);
 }
@@ -149,6 +159,11 @@ void FleetLogDownloader::_reset()
     _replies.clear();
 
     for (Job* const job : std::as_const(_jobs)) {
+        if (job->controller) {
+            // Gives the link its communication lost detection back if a transfer was left running
+            job->controller->disconnect(this);
+            job->controller->setVehicle(nullptr);
+        }
         delete job->controller;
         delete job->listTimer;
     }
@@ -215,6 +230,12 @@ void FleetLogDownloader::cancel()
         return;
     }
 
+    // Not busy from here on, so the controllers' own end-of-listing signals cannot start the downloads
+    _setBusy(false);
+    if (_tlogCopy) {
+        _tlogCopy->disconnect(this);
+    }
+
     for (const QPointer<QNetworkReply>& reply : std::as_const(_replies)) {
         if (reply) {
             reply->disconnect(this);
@@ -226,6 +247,10 @@ void FleetLogDownloader::cancel()
 
     for (Job* const job : std::as_const(_jobs)) {
         if (job->controller) {
+            job->controller->disconnect(this);
+            if (job->apEntry) {
+                job->apEntry->disconnect(this);
+            }
             job->controller->cancel();
         }
         if (job->listTimer) {
@@ -242,8 +267,50 @@ void FleetLogDownloader::cancel()
         }
     }
 
-    _setBusy(false);
     emit finished();
+}
+
+void FleetLogDownloader::_vehicleRemoved(Vehicle* vehicle)
+{
+    for (Job* const job : std::as_const(_jobs)) {
+        if (vehicle && (job->vehicle == vehicle) && !job->aborted) {
+            _abortJob(job, tr("Vehicle disconnected"));
+        }
+    }
+}
+
+void FleetLogDownloader::_abortJob(Job* job, const QString& reason)
+{
+    job->aborted = true;
+    if (job->listTimer) {
+        job->listTimer->stop();
+    }
+
+    const auto open = [](LogState state) {
+        return (state != LogState::Done) && (state != LogState::Failed) && (state != LogState::Skipped);
+    };
+    if (open(job->row->autopilotState())) {
+        job->row->_setAutopilot(LogState::Failed, reason, 0.0);
+    }
+    if (open(job->row->sbcState())) {
+        job->row->_setSbc(LogState::Failed, reason, 0.0);
+    }
+
+    job->apHttp.queue.clear();
+    job->sbcHttp.queue.clear();
+    job->apListDone = job->sbcListDone = true;
+    job->apFinished = job->sbcFinished = true;
+
+    if (job->controller) {
+        job->controller->disconnect(this);
+        if (job->apEntry) {
+            job->apEntry->disconnect(this);
+        }
+        job->controller->setVehicle(nullptr);
+    }
+
+    _jobListed(job);
+    _jobFinished(job);
 }
 
 void FleetLogDownloader::_startListing(Job* job)
@@ -286,7 +353,7 @@ void FleetLogDownloader::_startListing(Job* job)
 
 void FleetLogDownloader::_autopilotListed(Job* job)
 {
-    if (job->apListDone) {
+    if (job->apListDone || job->aborted) {
         return;
     }
     job->apListDone = true;
@@ -354,8 +421,13 @@ void FleetLogDownloader::_startSbcListing(Job* job)
 
             SbcFile file;
             file.url = base.resolved(QUrl(link));
-            file.name = QUrl::fromPercentEncoding(file.url.fileName().toUtf8());
-            if (file.name.isEmpty() || seen.contains(file.name)) {
+            const bool sameServer = (file.url.scheme() == base.scheme()) && (file.url.host() == base.host()) &&
+                                    (file.url.port() == base.port());
+            // The last segment of the path, decoded once: whatever the SBC lists may become a file name here
+            const QString encodedPath = file.url.path(QUrl::FullyEncoded);
+            file.name =
+                QUrl::fromPercentEncoding(encodedPath.mid(encodedPath.lastIndexOf(QLatin1Char('/')) + 1).toUtf8());
+            if (!sameServer || !_simpleFileName(file.name) || seen.contains(file.name)) {
                 continue;
             }
             seen.insert(file.name);
@@ -382,8 +454,32 @@ void FleetLogDownloader::_startSbcListing(Job* job)
     });
 }
 
+bool FleetLogDownloader::_simpleFileName(const QString& name)
+{
+    if (name.isEmpty() || name.startsWith(QLatin1Char('.')) || name.contains(QStringLiteral(".."))) {
+        return false;
+    }
+
+    return std::none_of(name.cbegin(), name.cend(), [](QChar c) {
+        return (c == QLatin1Char('/')) || (c == QLatin1Char('\\')) || (c == QLatin1Char(':')) || (c.unicode() < 0x20);
+    });
+}
+
+QString FleetLogDownloader::_uniqueFolder(const QString& base) const
+{
+    QString folder = base;
+    for (int suffix = 2; QFileInfo::exists(folder); suffix++) {
+        folder = QStringLiteral("%1_%2").arg(base).arg(suffix);
+    }
+    return folder;
+}
+
 void FleetLogDownloader::_sbcHeadFinished(Job* job)
 {
+    if (job->aborted) {
+        return;
+    }
+
     job->headPending--;
     if (job->headPending > 0) {
         return;
@@ -396,6 +492,10 @@ void FleetLogDownloader::_sbcHeadFinished(Job* job)
 void FleetLogDownloader::_jobListed(Job* job)
 {
     Q_UNUSED(job);
+    if (!_busy) {
+        return;
+    }
+
     for (const Job* const other : std::as_const(_jobs)) {
         if (!other->apListDone || !other->sbcListDone) {
             return;
@@ -407,7 +507,7 @@ void FleetLogDownloader::_jobListed(Job* job)
 
 void FleetLogDownloader::_startAllDownloads()
 {
-    if (!_folder.isEmpty()) {
+    if (!_busy || !_folder.isEmpty()) {
         return;
     }
 
@@ -419,7 +519,8 @@ void FleetLogDownloader::_startAllDownloads()
         }
     }
     const QDateTime folderTime = latest.isValid() ? latest.toLocalTime() : QDateTime::currentDateTime();
-    _folder = QDir(_rootDirectory()).filePath(folderTime.toString(QStringLiteral("yyyy-MM-dd_HHmm")));
+    // Downloading the same flight again, or after the program was restarted, must not replace what is there
+    _folder = _uniqueFolder(QDir(_rootDirectory()).filePath(folderTime.toString(QStringLiteral("yyyy-MM-dd_HHmm"))));
     if (!QDir().mkpath(_folder)) {
         qCWarning(FleetLogDownloaderLog) << "cannot create" << _folder;
     }
@@ -433,6 +534,10 @@ void FleetLogDownloader::_startAllDownloads()
 
 void FleetLogDownloader::_startDownloads(Job* job)
 {
+    if (job->aborted) {
+        return;
+    }
+
     const QString vehicleDirectory = QDir(_folder).filePath(QStringLiteral("Vehicle_%1").arg(job->vehicleId));
     const int marginMin = kFlightMarginMin;
     const auto fromFlight = [&](const SbcFile& file) {
@@ -502,8 +607,13 @@ void FleetLogDownloader::_downloadFromMavlink(Job* job)
     const QString listedText = job->row->autopilotText();
     job->row->_setAutopilot(LogState::Downloading, listedText, 0.0);
 
-    const auto update = [this, job, entry, listedText]() {
-        const QString status = entry->status();
+    const QPointer<QGCOnboardLogEntry> weakEntry = entry;
+    const auto update = [this, job, weakEntry, listedText]() {
+        if (job->aborted || !weakEntry) {
+            return;
+        }
+
+        const QString status = weakEntry->status();
         if (status == tr("Downloaded")) {
             job->row->_setAutopilot(LogState::Done, listedText, 1.0);
             job->apFinished = true;
@@ -518,7 +628,7 @@ void FleetLogDownloader::_downloadFromMavlink(Job* job)
     };
     (void) connect(entry, &QGCOnboardLogEntry::statusChanged, this, update);
     (void) connect(job->controller, &OnboardLogController::downloadingLogsChanged, this, [this, job, update]() {
-        if (!job->controller->property("downloadingLogs").toBool() && !job->apFinished) {
+        if (!job->aborted && !job->controller->property("downloadingLogs").toBool() && !job->apFinished) {
             update();
             if (!job->apFinished) {
                 job->row->_setAutopilot(LogState::Failed, tr("download stopped"), 0.0);
@@ -555,6 +665,10 @@ void FleetLogDownloader::_startHttpPart(Job* job, const QList<SbcFile>& files, c
 
 void FleetLogDownloader::_httpNext(Job* job, bool autopilotPart)
 {
+    if (job->aborted) {
+        return;
+    }
+
     Job::HttpPart& part = autopilotPart ? job->apHttp : job->sbcHttp;
 
     const auto publish = [this, job, autopilotPart](LogState state) {
@@ -585,7 +699,9 @@ void FleetLogDownloader::_httpNext(Job* job, bool autopilotPart)
     }
 
     const SbcFile file = part.queue.takeFirst();
-    auto output = std::make_shared<QFile>(QDir(part.directory).filePath(file.name));
+    // Written under a temporary name, so a failed transfer never leaves a truncated file or replaces an old one
+    const QString target = QDir(part.directory).filePath(file.name);
+    auto output = std::make_shared<QFile>(target + QStringLiteral(".part"));
     if (!output->open(QIODevice::WriteOnly)) {
         qCWarning(FleetLogDownloaderLog) << "cannot write" << output->fileName();
         part.failed++;
@@ -601,20 +717,22 @@ void FleetLogDownloader::_httpNext(Job* job, bool autopilotPart)
                        p.partial = (total > 0) ? (static_cast<double>(received) / total) : 0.0;
                        publish(LogState::Downloading);
                    });
-    (void) connect(reply, &QNetworkReply::finished, this, [this, job, autopilotPart, reply, output, file]() {
+    (void) connect(reply, &QNetworkReply::finished, this, [this, job, autopilotPart, reply, output, file, target]() {
         reply->deleteLater();
         output->write(reply->readAll());
         output->close();
 
         Job::HttpPart& p = autopilotPart ? job->apHttp : job->sbcHttp;
         p.partial = 0.0;
-        if (reply->error() == QNetworkReply::NoError) {
+        const bool stored = (reply->error() == QNetworkReply::NoError) &&
+                            (!QFile::exists(target) || QFile::remove(target)) && output->rename(target);
+        if (stored) {
             p.done++;
             p.names.append(file.name);
         } else {
             qCWarning(FleetLogDownloaderLog) << "vehicle:" << job->vehicleId << file.url << reply->errorString();
             p.failed++;
-            QFile::remove(output->fileName());
+            (void) output->remove();
         }
         _httpNext(job, autopilotPart);
     });
@@ -648,18 +766,42 @@ void FleetLogDownloader::_jobFinished(Job* job)
 
 void FleetLogDownloader::_downloadTlog()
 {
+    QString source;
     QString error;
-    const QString destination = QDir(_folder).filePath(QStringLiteral("telemetry.tlog"));
-    if (MAVLinkProtocol::instance()->copyCurrentLog(destination, &error)) {
-        _tlogText = tr("telemetry.tlog · %1 MB").arg(QFileInfo(destination).size() / (1024.0 * 1024.0), 0, 'f', 1);
-        _tlogDone = true;
-    } else {
+    if (!MAVLinkProtocol::instance()->flushCurrentLog(&source, &error)) {
         _tlogText = error;
         _tlogDone = false;
+        emit tlogChanged();
+        _finish();
+        return;
     }
-    emit tlogChanged();
 
-    _finish();
+    // A session's log can be hundreds of MB, so the copy runs away from the UI thread
+    const QString destination = QDir(_folder).filePath(QStringLiteral("telemetry.tlog"));
+    auto* const watcher = new QFutureWatcher<QString>(this);
+    _tlogCopy = watcher;
+    (void) connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, destination]() {
+        const QString copyError = watcher->result();
+        watcher->deleteLater();
+        if (copyError.isEmpty()) {
+            _tlogText = tr("telemetry.tlog · %1 MB").arg(QFileInfo(destination).size() / (1024.0 * 1024.0), 0, 'f', 1);
+            _tlogDone = true;
+        } else {
+            _tlogText = copyError;
+            _tlogDone = false;
+        }
+        emit tlogChanged();
+        _finish();
+    });
+    watcher->setFuture(QtConcurrent::run([source, destination]() -> QString {
+        if (QFile::exists(destination)) {
+            return QObject::tr("%1 already exists").arg(destination);
+        }
+        if (!QFile::copy(source, destination)) {
+            return QObject::tr("cannot copy the telemetry log to %1").arg(destination);
+        }
+        return QString();
+    }));
 }
 
 void FleetLogDownloader::_finish()

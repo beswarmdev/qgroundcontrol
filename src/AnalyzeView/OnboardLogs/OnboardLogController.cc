@@ -37,6 +37,8 @@ OnboardLogController::OnboardLogController(QObject *parent)
     qCDebug(OnboardLogControllerLog) << this;
 
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, &OnboardLogController::_setActiveVehicle);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this,
+                   &OnboardLogController::_vehicleRemoved);
     (void) connect(_timer, &QTimer::timeout, this, &OnboardLogController::_processDownload);
 
     _timer->setSingleShot(false);
@@ -47,6 +49,11 @@ OnboardLogController::OnboardLogController(QObject *parent)
 OnboardLogController::~OnboardLogController()
 {
     qCDebug(OnboardLogControllerLog) << this;
+
+    // A transfer that is still running switched the link's communication lost detection off
+    if (_vehicle && (_downloadingLogs || _requestingLogEntries)) {
+        _vehicle->vehicleLinkManager()->setCommunicationLostEnabled(true);
+    }
 }
 
 void OnboardLogController::setVehicle(Vehicle* vehicle)
@@ -54,6 +61,14 @@ void OnboardLogController::setVehicle(Vehicle* vehicle)
     (void) disconnect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this,
                       &OnboardLogController::_setActiveVehicle);
     _setActiveVehicle(vehicle);
+}
+
+void OnboardLogController::_vehicleRemoved(Vehicle* vehicle)
+{
+    if (vehicle && (vehicle == _vehicle)) {
+        // The vehicle is still alive while the signal is delivered, so the transfer can be torn down cleanly
+        _setActiveVehicle(nullptr);
+    }
 }
 
 bool OnboardLogController::_vehicleArmed() const

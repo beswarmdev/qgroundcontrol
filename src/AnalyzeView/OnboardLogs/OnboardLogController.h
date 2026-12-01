@@ -2,6 +2,7 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
 #include <QtCore/QQueue>
 #include <QtCore/QStringList>
 #include <QtQmlIntegration/QtQmlIntegration>
@@ -84,6 +85,7 @@ signals:
 
 private slots:
     void _setActiveVehicle(Vehicle *vehicle);
+    void _vehicleRemoved(Vehicle* vehicle);
     void _vehicleArmedChanged(bool armed);
 
     void _logEntry(uint32_t time_utc, uint32_t size, uint16_t id, uint16_t num_logs, uint16_t last_log_num);
@@ -149,7 +151,7 @@ private:
     int _retries = 0;
     std::unique_ptr<OnboardLogDownloadData> _downloadData;
     QString _downloadPath;
-    Vehicle *_vehicle = nullptr;
+    QPointer<Vehicle> _vehicle;
     bool _compressLogs = false;
     bool _compressing = false;
     float _compressionProgress = 0.0F;

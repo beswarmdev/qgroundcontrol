@@ -99,6 +99,8 @@ void BeSwarmFleetSettingsTest::_testSbcLogUrl()
 
     QCOMPARE(settings.sbcLogUrl(3, QStringLiteral("bsw-pi-03")), QStringLiteral("http://bsw-pi-03.local:25000/"));
     QCOMPARE(settings.sbcLogUrl(3, QString()), QString());
+    QCOMPARE(settings.sbcLogUrl(3, QStringLiteral("evil.example/x?")), QString());
+    QCOMPARE(settings.sbcLogUrl(3, QStringLiteral("a b")), QString());
 
     settings.setSbcLogUrlOverride(3, QStringLiteral("http://10.0.0.13:25000/logs/"));
     QCOMPARE(settings.sbcLogUrl(3, QStringLiteral("x")), QStringLiteral("http://10.0.0.13:25000/logs/"));
