@@ -42,6 +42,8 @@ public:
     static QGeoCoordinate expectedRallySlot(int sysId);
     /// Outcome of the last fence sent to sysId in this session: -1 none, 0 failed, 1 sent
     static int fenceSentState(int sysId);
+    /// Forgets what was sent in this session, as when every vehicle is forgotten
+    static void forgetSent();
 
     static constexpr int kSendTimeoutMs = 15000;
 

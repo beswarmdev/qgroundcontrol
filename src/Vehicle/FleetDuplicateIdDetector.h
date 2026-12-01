@@ -32,6 +32,8 @@ public:
     QList<int> duplicateIds() const { return _duplicateIds; }
 
     Q_INVOKABLE bool isDuplicate(int sysId) const;
+    /// Forgets everything seen so far, with the vehicles
+    void reset();
 
     /// Distinct-sequence heartbeat counter of one (link, system id), testable without links
     class HeartbeatCounter
@@ -75,7 +77,6 @@ private:
 
     struct FirstUid
     {
-        LinkInterface* link = nullptr;
         quint64 uid = 0;
         QByteArray uid2;
     };
@@ -83,6 +84,7 @@ private:
     void _handleHeartbeat(LinkInterface* link, const mavlink_message_t& message);
     void _handleAutopilotVersion(LinkInterface* link, const mavlink_message_t& message);
     void _requestAutopilotVersion(Vehicle* vehicle, LinkInterface* link);
+    void _pruneLinks();
     void _markEvidence(int sysId);
     void _mark(int sysId);
 

@@ -10,5 +10,6 @@ class FleetRestartControllerTest : public FleetTestBase
 private slots:
     void _testRestartClearsEverything();
     void _testRestartReconnectsStaticLink();
+    void _testRestartForgetsDuplicateIdsAndGeo();
     void _testSecondCallIgnoredWhileRestarting();
 };

@@ -115,6 +115,10 @@ void FleetGeoControllerTest::_testSendsFenceAndOneRallyPerVehicle()
         QVERIFY(FleetGeoController::expectedRallySlot(static_cast<int>(vehicle->id())).isValid());
         QCOMPARE(FleetGeoController::fenceSentState(static_cast<int>(vehicle->id())), 1);
     }
+
+    FleetGeoController::forgetSent();
+    QCOMPARE(FleetGeoController::fenceSentState(static_cast<int>(a->id())), -1);
+    QVERIFY(!FleetGeoController::expectedRallySlot(static_cast<int>(a->id())).isValid());
     verifyExpectedLogMessage();
 }
 

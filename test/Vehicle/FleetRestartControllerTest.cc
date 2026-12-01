@@ -4,6 +4,8 @@
 #include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
+#include "FleetDuplicateIdDetector.h"
+#include "FleetGeoController.h"
 #include "FleetMessageFilterModel.h"
 #include "FleetMessageModel.h"
 #include "FleetRestartController.h"
@@ -100,6 +102,33 @@ void FleetRestartControllerTest::_testRestartReconnectsStaticLink()
     QCOMPARE(finished[0][0].toInt(), 1);
     QTRY_COMPARE_WITH_TIMEOUT(added.count(), 1, TestTimeout::longMs());
     QTRY_COMPARE_WITH_TIMEOUT(manager->vehicles()->count(), 1, TestTimeout::longMs());
+    verifyExpectedLogMessage();
+}
+
+void FleetRestartControllerTest::_testRestartForgetsDuplicateIdsAndGeo()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const vehicle = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, false, MAV_TYPE_QUADROTOR,
+                                             MockConfiguration::OptionNone, 0, 0x1111);
+    QVERIFY(vehicle);
+    FleetDuplicateIdDetector* const detector = MultiVehicleManager::instance()->duplicateDetector();
+    QVERIFY(detector);
+    expectAppMessage(QRegularExpression(QStringLiteral("Two vehicles are using MAV_SYSID %1\\.").arg(vehicle->id())));
+    QVERIFY(_connectExtraLink(vehicle->id(), 0x2222));
+    QTRY_VERIFY_WITH_TIMEOUT(detector->isDuplicate(vehicle->id()), TestTimeout::longMs());
+    verifyExpectedLogMessage();
+
+    FleetRestartController controller;
+    QSignalSpy finished(&controller, &FleetRestartController::restartFinished);
+    expectAppMessage(forgottenMessage());
+    controller.restartAll();
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1,
+                              FleetRestartController::kVehicleRemovalTimeoutMs + TestTimeout::longMs());
+    QVERIFY(detector->duplicateIds().isEmpty());
+    QCOMPARE(FleetGeoController::fenceSentState(static_cast<int>(vehicle->id())), -1);
     verifyExpectedLogMessage();
 }
 

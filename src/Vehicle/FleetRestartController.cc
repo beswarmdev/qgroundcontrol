@@ -3,6 +3,8 @@
 #include <QtCore/QTimer>
 
 #include "AppMessages.h"
+#include "FleetDuplicateIdDetector.h"
+#include "FleetGeoController.h"
 #include "FleetMessageModel.h"
 #include "FleetOperatorLog.h"
 #include "LinkInterface.h"
@@ -77,6 +79,8 @@ void FleetRestartController::_finish()
     MultiVehicleManager* const manager = MultiVehicleManager::instance();
     manager->clearVehicleAudioMutes();
     manager->fleetMessages()->reset();
+    manager->duplicateDetector()->reset();
+    FleetGeoController::forgetSent();
 
     LinkManager::instance()->setConnectionsAllowed();
     int reconnected = 0;

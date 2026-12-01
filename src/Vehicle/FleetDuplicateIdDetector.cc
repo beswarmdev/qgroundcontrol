@@ -48,6 +48,20 @@ bool FleetDuplicateIdDetector::isDuplicate(int sysId) const
     return _duplicateIds.contains(sysId);
 }
 
+void FleetDuplicateIdDetector::reset()
+{
+    _counters.clear();
+    _lastEvidenceMs.clear();
+    _firstUids.clear();
+    _linksToVerify.clear();
+    _mismatchLinks.clear();
+    _lastRequestMs.clear();
+    if (!_duplicateIds.isEmpty()) {
+        _duplicateIds.clear();
+        emit duplicateIdsChanged();
+    }
+}
+
 bool FleetDuplicateIdDetector::HeartbeatCounter::add(quint8 sequence, qint64 msecs)
 {
     _seen.append({msecs, sequence});
@@ -114,7 +128,7 @@ void FleetDuplicateIdDetector::_handleAutopilotVersion(LinkInterface* link, cons
     const QByteArray uid2(reinterpret_cast<const char*>(version.uid2), sizeof(version.uid2));
     const auto first = _firstUids.constFind(sysId);
     if (first == _firstUids.cend()) {
-        _firstUids.insert(sysId, {link, version.uid, uid2});
+        _firstUids.insert(sysId, {version.uid, uid2});
         return;
     }
     if (!_linksToVerify.contains(link) && !_mismatchLinks.contains(link)) {
@@ -192,9 +206,31 @@ void FleetDuplicateIdDetector::_mark(int sysId)
     AudioOutput::instance()->say(tr("Warning: two vehicles use ID %1").arg(sysId));
 }
 
+void FleetDuplicateIdDetector::_pruneLinks()
+{
+    // The maps are keyed by link addresses, and the address of a closed link can come back for another one
+    const auto closed = [](const LinkInterface* link) {
+        return !LinkManager::instance()->sharedLinkInterfacePointerForLink(link);
+    };
+
+    for (auto it = _counters.begin(); it != _counters.end();) {
+        it = closed(it.key().first) ? _counters.erase(it) : std::next(it);
+    }
+    for (auto it = _linksToVerify.begin(); it != _linksToVerify.end();) {
+        it = closed(it.key()) ? _linksToVerify.erase(it) : std::next(it);
+    }
+    for (auto it = _mismatchLinks.begin(); it != _mismatchLinks.end();) {
+        it = closed(it.key()) ? _mismatchLinks.erase(it) : std::next(it);
+    }
+    for (auto it = _lastRequestMs.begin(); it != _lastRequestMs.end();) {
+        it = closed(it.key()) ? _lastRequestMs.erase(it) : std::next(it);
+    }
+}
+
 void FleetDuplicateIdDetector::_tick()
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    _pruneLinks();
 
     for (auto it = _counters.begin(); it != _counters.end();) {
         if ((now - it->lastMs) > kClearAfterMs) {

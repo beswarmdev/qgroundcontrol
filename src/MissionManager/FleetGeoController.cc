@@ -136,6 +136,12 @@ int FleetGeoController::fenceSentState(int sysId)
     return geoSentFenceStates().value(sysId, -1);
 }
 
+void FleetGeoController::forgetSent()
+{
+    geoSentRallySlots().clear();
+    geoSentFenceStates().clear();
+}
+
 void FleetGeoController::_setBusy(bool busy)
 {
     if (_busy != busy) {
