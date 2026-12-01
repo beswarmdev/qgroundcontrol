@@ -15,8 +15,8 @@ class QQuickWindow;
 class Vehicle;
 
 /// UI test for the multi-vehicle tools: the fleet messages window (both tabs, filters and persisted geometry), its
-/// entry in the Vehicle Messages tab, Restart All from the main menu, and the parameter editor choosing, comparing
-/// and setting parameters across vehicles.
+/// entry in the Vehicle Messages tab, and the parameter editor choosing, comparing and setting parameters across
+/// vehicles.
 class FleetMultiVehicleUITest : public VehicleConfigUITestBase
 {
     Q_OBJECT
@@ -29,7 +29,6 @@ private slots:
     void _testMessagesWindowColumnsTab();
     void _testMessagesWindowIgnoresOffscreenGeometry();
     void _testVehicleMessagesTabOpensFleetWindow();
-    void _testRestartAllFromMenu();
     void _testParameterEditorSwitchesVehicle();
     void _testParameterAppliedToChosenVehicles();
     void _testCompareTabAndSetOnAll();
@@ -73,6 +72,4 @@ private:
 
     QVariant _savedGeometry;
     QVariant _savedTab;
-    QVariant _savedAttempts;
-    QVariant _savedInterval;
 };

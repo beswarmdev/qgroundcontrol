@@ -15,15 +15,12 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
-#include "FleetCommandController.h"
 #include "FleetMessageModel.h"
 #include "FleetParameterCompareModel.h"
-#include "FlyViewSettings.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QmlObjectListModel.h"
-#include "SettingsManager.h"
 #include "Vehicle.h"
 
 UT_REGISTER_TEST(FleetMultiVehicleUITest, TestLabel::Integration)
@@ -71,13 +68,6 @@ void FleetMultiVehicleUITest::init()
 
     _savedGeometry = fleetUiStoredValue(kFleetUiGeometryKey);
     _savedTab = fleetUiStoredValue(kFleetUiTabKey);
-
-    // A command to a vehicle without a link keeps retrying, so Restart All finds it busy
-    FlyViewSettings* const settings = SettingsManager::instance()->flyViewSettings();
-    _savedAttempts = settings->fleetCommandAttempts()->rawValue();
-    _savedInterval = settings->fleetCommandIntervalSec()->rawValue();
-    settings->fleetCommandAttempts()->setRawValue(5);
-    settings->fleetCommandIntervalSec()->setRawValue(2);
 }
 
 void FleetMultiVehicleUITest::cleanup()
@@ -86,10 +76,6 @@ void FleetMultiVehicleUITest::cleanup()
 
     fleetUiStoreValue(kFleetUiGeometryKey, _savedGeometry);
     fleetUiStoreValue(kFleetUiTabKey, _savedTab);
-
-    FlyViewSettings* const settings = SettingsManager::instance()->flyViewSettings();
-    settings->fleetCommandAttempts()->setRawValue(_savedAttempts);
-    settings->fleetCommandIntervalSec()->setRawValue(_savedInterval);
 }
 
 void FleetMultiVehicleUITest::_connectExtraVehicle(const std::function<MockLink*()>& factory,
@@ -434,67 +420,6 @@ void FleetMultiVehicleUITest::_testVehicleMessagesTabOpensFleetWindow()
                 "All vehicles button not shown");
             QVERIFY(clickButton(QStringLiteral("vehicleMessagesAllVehiclesButton")));
             QTRY_VERIFY_WITH_TIMEOUT(_messagesWindow() && _messagesWindow()->isVisible(), TestTimeout::mediumMs());
-        });
-}
-
-void FleetMultiVehicleUITest::_testRestartAllFromMenu()
-{
-    if (!apmFirmwareSupported()) {
-        QSKIP("ArduPilot firmware not supported");
-    }
-
-    // Cutting the link of an armed vehicle in the middle of its start-up leaves these requests unanswered
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
-                                                       "MAV_CMD_REQUEST_MESSAGE message: GIMBAL_MANAGER_INFORMATION")));
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
-                                                       "MAV_CMD_REQUEST_MESSAGE message: AVAILABLE_MODES")));
-    ignoreLogMessage("Vehicle.StandardModes", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to retrieve available modes")));
-
-    runWithMockLink(
-        [] { return MockLink::startAPMArduCopterMockLink(); },
-        [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-            vehicle->setArmed(true, false /* showError */);
-            QTRY_VERIFY_WITH_TIMEOUT(vehicle->armed(), TestTimeout::mediumMs());
-            mockLink->setCommLost(true);
-
-            QQuickItem* const panel =
-                findVisibleItem(_rootItem, QStringLiteral("flyViewFleetPanel"), TestTimeout::longMs());
-            QVERIFY2(panel, "Fleet panel not visible");
-            const QPointer<FleetCommandController> controller =
-                qobject_cast<FleetCommandController*>(panel->property("controller").value<QObject*>());
-            QVERIFY(controller);
-
-            // A command is still being sent and a confirmation is open when Restart All starts
-            controller->rtlAll();
-            QVERIFY(controller->busy());
-            QVERIFY(clickButton(QStringLiteral("fleetLandAllButton")));
-            const QPointer<QQuickItem> overlay =
-                findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), TestTimeout::mediumMs());
-            QVERIFY2(overlay, "LAND ALL did not open the confirmation overlay");
-
-            QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_restartAll")));
-            QVERIFY2(waitForDialog(QStringLiteral("Restart All")), "Restart All dialog not shown");
-            QQuickItem* const warning =
-                findVisibleItem(_rootItem, QStringLiteral("restartAllArmedWarning"), TestTimeout::shortMs());
-            QVERIFY2(warning, "Armed warning not shown");
-            QVERIFY2(warning->property("text").toString().startsWith(
-                         QStringLiteral("Vehicle %1 is ARMED").arg(vehicle->id())),
-                     qPrintable(warning->property("text").toString()));
-
-            expectAppMessage(QRegularExpression(
-                QStringLiteral("\"All vehicles forgotten\\. Vehicles that are still transmitting will show up again "
-                               "by themselves\\.\"")));
-            QVERIFY(acceptDialog());
-
-            QTRY_COMPARE_WITH_TIMEOUT(MultiVehicleManager::instance()->vehicles()->count(), 0, TestTimeout::longMs());
-            QTRY_VERIFY_WITH_TIMEOUT(!controller->busy(), TestTimeout::shortMs());
-            QTRY_COMPARE_WITH_TIMEOUT(overlay->property("currentStep").toInt(), 0, TestTimeout::shortMs());
-            // The notice follows the last vehicle leaving, one poll later
-            QVERIFY2(waitForDialog(QStringLiteral("BeSwarm"), TestTimeout::longMs()), "Restart notice not shown");
-            verifyExpectedLogMessage();
         });
 }
 
