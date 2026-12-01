@@ -1,0 +1,524 @@
+#include "FleetViewUITest.h"
+
+#include <QtCore/QDateTime>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QPointer>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
+#include <QtGui/QGuiApplication>
+#include <QtGui/QWindow>
+#include <QtPositioning/QGeoCoordinate>
+#include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
+#include <QtTest/QTest>
+
+#include "AppSettings.h"
+#include "BeSwarmFleetSettings.h"
+#include "Fact.h"
+#include "FleetFlightRecorder.h"
+#include "FleetProximityMonitor.h"
+#include "MockLink.h"
+#include "MultiVehicleManager.h"
+#include "ParameterManager.h"
+#include "QmlObjectListModel.h"
+#include "SettingsManager.h"
+#include "Vehicle.h"
+
+UT_REGISTER_TEST(FleetViewUITest, TestLabel::Integration)
+
+namespace {
+
+constexpr int kFleetViewWindowWidth = 1280;
+constexpr int kFleetViewWindowHeight = 720;
+
+const QStringList kFleetViewStatusColumns = {
+    QStringLiteral("mode"),     QStringLiteral("alt"),    QStringLiteral("speed"),    QStringLiteral("battery"),
+    QStringLiteral("timeLeft"), QStringLiteral("gps"),    QStringLiteral("waypoint"), QStringLiteral("linkLoss"),
+    QStringLiteral("home"),     QStringLiteral("nearest")};
+
+const QStringList kFleetViewSummaryTotals = {QStringLiteral("duration"), QStringLiteral("vehicles"),
+                                             QStringLiteral("closest"), QStringLiteral("proximity"),
+                                             QStringLiteral("operator")};
+
+/// A fleet flight of vehicles 1 and 2 in the format FleetFlightRecorder saves: vehicle 1 landed, vehicle 2 was lost.
+constexpr const char* kFleetViewSampleFlight = R"json({
+  "start": "2026-12-01T14:31:02", "end": "2026-12-01T14:52:10", "durationSec": 1268, "incomplete": false,
+  "totals": { "flew": 2, "landed": 1, "lost": 1, "proximityAlerts": 1, "operatorCommands": 1,
+              "closest": { "vehicleA": 1, "vehicleB": 2, "distance": 1.6, "time": "14:39:12" } },
+  "vehicles": [
+    { "vehicleId": 1, "flightTimeSec": 1122, "maxAltM": 30.4, "maxHomeDistM": 412, "distanceM": 2900,
+      "batteryStartPct": 96, "batteryEndPct": 31, "minVoltage": 14.9, "waypointsReached": 9, "waypointsTotal": 9,
+      "ended": "RTL, landed", "closestM": 1.6, "closestId": 2, "warnings": 2, "linkLossPct": 0, "lost": false,
+      "lostAt": "",
+      "modes": [ { "mode": "Auto", "start": 30, "end": 492 }, { "mode": "RTL", "start": 492, "end": 1152 } ] },
+    { "vehicleId": 2, "flightTimeSec": 545, "maxAltM": 28.1, "maxHomeDistM": 380, "distanceM": 1400,
+      "batteryStartPct": 95, "batteryEndPct": null, "minVoltage": null, "waypointsReached": 4, "waypointsTotal": 9,
+      "ended": "Comm lost at 14:40:07", "closestM": 1.6, "closestId": 1, "warnings": 0, "linkLossPct": 12,
+      "lost": true, "lostAt": "14:40:07", "modes": [ { "mode": "Auto", "start": 30, "end": 545 } ] } ],
+  "events": [
+    { "time": "14:31:32", "sec": 30, "vehicleId": 0, "otherId": null, "kind": "operator",
+      "text": "START MISSION ALL: sent", "level": "info" },
+    { "time": "14:39:12", "sec": 490, "vehicleId": 1, "otherId": 2, "kind": "proximity",
+      "text": "Proximity alert: 1.6 m (limit 2 m)", "level": "error" },
+    { "time": "14:40:07", "sec": 545, "vehicleId": 2, "otherId": null, "kind": "commLost",
+      "text": "Comm lost", "level": "warning" } ] })json";
+
+/// Scrolls the Flickable that holds \a item, when there is one, so that the middle of \a item is in its viewport.
+void fleetViewRevealInFlickable(QQuickItem* item)
+{
+    QQuickItem* flickable = item->parentItem();
+    while (flickable && !flickable->inherits("QQuickFlickable")) {
+        flickable = flickable->parentItem();
+    }
+    if (!flickable) {
+        return;
+    }
+    const qreal itemMiddle = item->mapToItem(flickable, QPointF(0, item->height() / 2)).y();
+    const qreal contentY = flickable->property("contentY").toReal();
+    const qreal maxContentY = qMax(0.0, flickable->property("contentHeight").toReal() - flickable->height());
+    flickable->setProperty("contentY", qBound(0.0, contentY + itemMiddle - (flickable->height() / 2), maxContentY));
+}
+
+}  // namespace
+
+void FleetViewUITest::init()
+{
+    QmlUITestBase::init();
+
+    const BeSwarmFleetSettings* const settings = BeSwarmFleetSettings::instance();
+    _savedProximityEnabled = settings->proximityAlertEnabled();
+    _savedProximityRadius = settings->proximityRadiusM();
+}
+
+void FleetViewUITest::cleanup()
+{
+    QmlUITestBase::cleanup();
+
+    BeSwarmFleetSettings* const settings = BeSwarmFleetSettings::instance();
+    settings->setProximityAlertEnabled(_savedProximityEnabled);
+    settings->setProximityRadiusM(_savedProximityRadius);
+
+    if (_saveDir) {
+        SettingsManager::instance()->appSettings()->savePath()->setRawValue(_savedSavePath);
+        _saveDir.reset();
+    }
+}
+
+void FleetViewUITest::runWithMockLink(const std::function<MockLink*()>& factory,
+                                      const std::function<void(QPointer<MockLink>, Vehicle*)>& body)
+{
+    QmlUITestBase::runWithMockLink(factory, [this, &body](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+        _resizeWindow();
+        if (QTest::currentTestFailed()) {
+            return;
+        }
+        body(mockLink, vehicle);
+    });
+}
+
+void FleetViewUITest::_startFleetUI()
+{
+    startUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    _resizeWindow();
+}
+
+void FleetViewUITest::_resizeWindow()
+{
+    // MainWindowSavedState sets a minimum size that onscreen platforms enforce
+    _window->setMinimumWidth(0);
+    _window->setMinimumHeight(0);
+    _window->resize(kFleetViewWindowWidth, kFleetViewWindowHeight);
+    QTRY_COMPARE_WITH_TIMEOUT(_window->height(), kFleetViewWindowHeight, TestTimeout::shortMs());
+}
+
+void FleetViewUITest::_connectExtraVehicle(QPointer<MockLink>& linkOut, Vehicle*& vehicleOut)
+{
+    linkOut = nullptr;
+    vehicleOut = nullptr;
+
+    const int connectedCount = MultiVehicleManager::instance()->vehicles()->count();
+    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
+    linkOut = MockLink::startAPMArduCopterMockLink();
+    QVERIFY(linkOut);
+    const quint32 vehicleId = linkOut->vehicleId();
+    QTRY_VERIFY_WITH_TIMEOUT(MultiVehicleManager::instance()->getVehicleById(vehicleId), TestTimeout::longMs());
+    verifyExpectedLogMessage();
+    // The connection notice is a modal dialog that would swallow the clicks of the test
+    QVERIFY2(acceptDialog(TestTimeout::mediumMs()), "Connection notice not shown");
+    vehicleOut = MultiVehicleManager::instance()->getVehicleById(vehicleId);
+    QTRY_VERIFY_WITH_TIMEOUT(vehicleOut->isInitialConnectComplete(), TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(vehicleOut->parameterManager()->parametersReady(), TestTimeout::longMs());
+    QTRY_COMPARE_WITH_TIMEOUT(MultiVehicleManager::instance()->vehicles()->count(), connectedCount + 1,
+                              TestTimeout::shortMs());
+}
+
+void FleetViewUITest::_disconnectExtraVehicle(const QPointer<MockLink>& link, int remainingCount)
+{
+    if (link) {
+        link->disconnect();
+    }
+    QVERIFY2(QTest::qWaitFor(
+                 [remainingCount] { return MultiVehicleManager::instance()->vehicles()->count() == remainingCount; },
+                 TestTimeout::mediumMs()),
+             "Timeout waiting for an extra vehicle to disconnect");
+}
+
+bool FleetViewUITest::_openFleetSection(const QString& key)
+{
+    if (!findVisibleItem(_rootItem, QStringLiteral("fleetView"), 0)) {
+        if (!clickToolSelectDropdownButton(QStringLiteral("toolbar_viewFleet"))) {
+            return false;
+        }
+        if (!findVisibleItem(_rootItem, QStringLiteral("fleetView"), TestTimeout::mediumMs())) {
+            QTest::qFail("Fleet view not shown", __FILE__, __LINE__);
+            return false;
+        }
+    }
+
+    // The side menu scrolls when the window is short
+    const QString itemName = QStringLiteral("fleetView_nav_") + key;
+    QQuickItem* const item = findVisibleItem(_rootItem, itemName, TestTimeout::shortMs());
+    if (item) {
+        fleetViewRevealInFlickable(item);
+    }
+    if (!item || !clickButton(itemName)) {
+        QTest::qFail(qPrintable(QStringLiteral("Fleet view item not clickable: %1").arg(itemName)), __FILE__, __LINE__);
+        return false;
+    }
+    return true;
+}
+
+QString FleetViewUITest::_itemTexts(const QString& objectName)
+{
+    const QQuickItem* const item = findVisibleItem(_rootItem, objectName, 0);
+    return item ? _descendantTexts(item).join(QLatin1Char(' ')) : QString();
+}
+
+QStringList FleetViewUITest::_descendantTexts(const QQuickItem* item)
+{
+    QStringList texts;
+    const QVariant text = item->property("text");
+    if (text.isValid() && !text.toString().isEmpty()) {
+        texts.append(text.toString());
+    }
+    for (const QQuickItem* const child : item->childItems()) {
+        texts.append(_descendantTexts(child));
+    }
+    return texts;
+}
+
+QQuickWindow* FleetViewUITest::_topLevelWindow(const QString& objectName)
+{
+    for (QWindow* const window : QGuiApplication::topLevelWindows()) {
+        if (window->objectName() == objectName) {
+            return qobject_cast<QQuickWindow*>(window);
+        }
+    }
+    return nullptr;
+}
+
+void FleetViewUITest::_useTemporarySavePath()
+{
+    _saveDir = std::make_unique<QTemporaryDir>();
+    QVERIFY(_saveDir->isValid());
+    Fact* const savePath = SettingsManager::instance()->appSettings()->savePath();
+    _savedSavePath = savePath->rawValue();
+    savePath->setRawValue(_saveDir->path());
+}
+
+void FleetViewUITest::_testMenuHasFleet()
+{
+    // The entry is there even before any vehicle connects
+    _startFleetUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QVERIFY(clickButton(QStringLiteral("toolbar_qgcLogo")));
+    QQuickItem* const fleetButton =
+        findVisibleItem(_rootItem, QStringLiteral("toolbar_viewFleet"), TestTimeout::mediumMs());
+    QVERIFY2(fleetButton, "Fleet is not in the main menu");
+    QQuickItem* const planButton = findVisibleItem(_rootItem, QStringLiteral("toolbar_viewPlan"), 0);
+    QVERIFY2(planButton, "Plan is not in the main menu");
+    QCOMPARE(fleetButton->property("text").toString(), QStringLiteral("Fleet"));
+
+    QCOMPARE(fleetButton->parentItem(), planButton->parentItem());
+    const QList<QQuickItem*> menuItems = planButton->parentItem()->childItems();
+    QCOMPARE(menuItems.indexOf(fleetButton), menuItems.indexOf(planButton) + 1);
+
+    // These moved into the Fleet view
+    for (const QString& name : {QStringLiteral("toolbar_restartAll"), QStringLiteral("toolbar_fleetLogs"),
+                                QStringLiteral("toolbar_operatorLog")}) {
+        QVERIFY2(!findItem(_rootItem, name), qPrintable(name + QStringLiteral(" is still in the main menu")));
+    }
+
+    QVERIFY(clickButton(QStringLiteral("toolbar_viewFleet")));
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetView_flightStatusPage"), TestTimeout::mediumMs()),
+             "Fleet did not open the Flight status page");
+
+    stopUI();
+}
+
+void FleetViewUITest::_testNavigation()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink>, Vehicle*) {
+            // The Plan view shows its fleet panels only with more than one vehicle
+            QPointer<MockLink> linkB;
+            Vehicle* vehicleB = nullptr;
+            _connectExtraVehicle(linkB, vehicleB);
+            if (QTest::currentTestFailed()) {
+                return;
+            }
+            const auto disconnectLinkB = qScopeGuard([this, linkB] { _disconnectExtraVehicle(linkB, 1); });
+
+            const QStringList windowNames = {QStringLiteral("fleetMessagesWindow"), QStringLiteral("fleetGoNoGoWindow"),
+                                             QStringLiteral("fleetLogsWindow"),
+                                             QStringLiteral("fleetOperatorLogWindow")};
+            const auto closeWindows = qScopeGuard([&windowNames] {
+                for (const QString& name : windowNames) {
+                    if (QQuickWindow* const window = _topLevelWindow(name)) {
+                        window->close();
+                    }
+                }
+            });
+
+            // The two pages of the view itself
+            QVERIFY(_openFleetSection(QStringLiteral("flightSummary")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetView_flightSummaryPage"), TestTimeout::mediumMs()),
+                     "Flight summary page not shown");
+            QVERIFY(_openFleetSection(QStringLiteral("flightStatus")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetView_flightStatusPage"), TestTimeout::mediumMs()),
+                     "Flight status page not shown");
+
+            // The items that open a window of their own leave the Fleet view where it is
+            const QList<QPair<QString, QString>> windowItems = {
+                {QStringLiteral("messages"), QStringLiteral("fleetMessagesWindow")},
+                {QStringLiteral("goNoGo"), QStringLiteral("fleetGoNoGoWindow")},
+                {QStringLiteral("fleetLogs"), QStringLiteral("fleetLogsWindow")},
+                {QStringLiteral("operatorLog"), QStringLiteral("fleetOperatorLogWindow")}};
+            for (const auto& [key, windowName] : windowItems) {
+                QVERIFY(_openFleetSection(key));
+                QTRY_VERIFY2_WITH_TIMEOUT(_topLevelWindow(windowName) && _topLevelWindow(windowName)->isVisible(),
+                                          qPrintable(windowName + QStringLiteral(" not shown")),
+                                          TestTimeout::mediumMs());
+            }
+
+            QVERIFY(_openFleetSection(QStringLiteral("restartAll")));
+            QVERIFY2(waitForDialog(QStringLiteral("Restart All"), TestTimeout::mediumMs()),
+                     "Restart All dialog not shown");
+            QVERIFY(rejectDialog());
+            QTRY_VERIFY_WITH_TIMEOUT(!dialogVisible(QStringLiteral("Restart All")), TestTimeout::shortMs());
+            QCOMPARE(MultiVehicleManager::instance()->vehicles()->count(), 2);
+
+            // The Plan view opens with the fleet panel of the item
+            const QList<QPair<QString, QString>> planItems = {
+                {QStringLiteral("fleetMission"), QStringLiteral("fleetMissionPanel")},
+                {QStringLiteral("fenceRally"), QStringLiteral("fleetGeoPanel")}};
+            for (const auto& [key, panelName] : planItems) {
+                QVERIFY(_openFleetSection(key));
+                QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), TestTimeout::mediumMs()),
+                         qPrintable(key + QStringLiteral(" did not open the Plan view")));
+                QVERIFY2(findVisibleItem(_rootItem, panelName, TestTimeout::mediumMs()),
+                         qPrintable(key + QStringLiteral(" did not open ") + panelName));
+            }
+
+            QVERIFY(_openFleetSection(QStringLiteral("parameters")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor"), TestTimeout::longMs()),
+                     "Parameters did not open the parameter editor");
+
+            QVERIFY(_openFleetSection(QStringLiteral("parameterProfiles")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor"), TestTimeout::longMs()),
+                     "Parameter profiles did not open the parameter editor");
+            // The item may also open the profile manager of the editor, which is modal
+            if (QTest::qWaitFor([this] { return dialogVisible(QStringLiteral("Fleet parameter profiles")); },
+                                TestTimeout::shortMs())) {
+                QVERIFY(rejectDialog());
+            }
+
+            QVERIFY(_openFleetSection(QStringLiteral("fleetSettings")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("settingsPage_BeSwarmFleet"), TestTimeout::mediumMs()),
+                     "Fleet settings did not open Settings > BeSwarm Fleet");
+        });
+}
+
+void FleetViewUITest::_testFlightStatusTable()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink>, Vehicle* vehicleA) {
+            QPointer<MockLink> linkB;
+            Vehicle* vehicleB = nullptr;
+            _connectExtraVehicle(linkB, vehicleB);
+            if (QTest::currentTestFailed()) {
+                return;
+            }
+            const auto disconnectLinkB = qScopeGuard([this, linkB] { _disconnectExtraVehicle(linkB, 1); });
+
+            QVERIFY(_openFleetSection(QStringLiteral("flightStatus")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetStatus_table"), TestTimeout::mediumMs()),
+                     "Telemetry table not shown");
+            const QString summaryName = QStringLiteral("fleetStatus_summary");
+            const QString summaryText = QStringLiteral("2 vehicles · 0 flying · 0 lost");
+            QTRY_VERIFY2_WITH_TIMEOUT(_itemTexts(summaryName).contains(summaryText),
+                                      qPrintable(_itemTexts(summaryName)), TestTimeout::mediumMs());
+
+            for (const Vehicle* const vehicle : {vehicleA, vehicleB}) {
+                const QString rowName = QStringLiteral("fleetStatus_row_%1").arg(vehicle->id());
+                QVERIFY2(findVisibleItem(_rootItem, rowName, TestTimeout::mediumMs()),
+                         qPrintable(rowName + QStringLiteral(" not listed")));
+            }
+            for (const QString& column : kFleetViewStatusColumns) {
+                const QString cellName = QStringLiteral("fleetStatus_cell_%1_%2").arg(vehicleA->id()).arg(column);
+                QVERIFY2(findItem(_rootItem, cellName), qPrintable(cellName + QStringLiteral(" missing")));
+            }
+
+            QVERIFY(!vehicleA->flightMode().isEmpty());
+            const QString modeCellName = QStringLiteral("fleetStatus_cell_%1_mode").arg(vehicleA->id());
+            QTRY_VERIFY2_WITH_TIMEOUT(_itemTexts(modeCellName).contains(vehicleA->flightMode()),
+                                      qPrintable(_itemTexts(modeCellName)), TestTimeout::mediumMs());
+        });
+}
+
+void FleetViewUITest::_testProximityBanner()
+{
+    BeSwarmFleetSettings* const settings = BeSwarmFleetSettings::instance();
+    settings->setProximityAlertEnabled(true);
+    settings->setProximityRadiusM(2.0);
+
+    FleetProximityMonitor* const monitor = FleetProximityMonitor::instance();
+    // The alert also speaks, which this test leaves out
+    monitor->setSpeakerForTest([](const QString&) {});
+    const auto restoreMonitor = qScopeGuard([monitor] {
+        monitor->evaluateSamples({}, QDateTime::currentMSecsSinceEpoch());
+        monitor->setSpeakerForTest({});
+    });
+
+    _startFleetUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    // Vehicle 1 flies, vehicle 2 stands on the ground at the same height. Without vehicles the monitor's own
+    // evaluation clears the pairs every half second, so every check feeds the pair again.
+    const QGeoCoordinate position(47.397, 8.5455);
+    const auto feedPair = [monitor, &position](double distance) {
+        const FleetProximityMonitor::Sample flying{
+            .vehicleId = 1, .coordinate = position, .altitudeAmsl = 500.0, .underway = true};
+        const FleetProximityMonitor::Sample landed{
+            .vehicleId = 2, .coordinate = position.atDistanceAndAzimuth(distance, 90.0), .altitudeAmsl = 500.0};
+        monitor->evaluateSamples({flying, landed}, QDateTime::currentMSecsSinceEpoch());
+    };
+    const QString bannerName = QStringLiteral("fleetProximityBanner");
+    const auto bannerTextAt = [this, &feedPair, &bannerName](double distance) {
+        feedPair(distance);
+        return _itemTexts(bannerName);
+    };
+
+    const QString expected = QStringLiteral("Vehicle 1 and Vehicle 2 are 1.6 m apart (limit 2 m)");
+    QTRY_VERIFY2_WITH_TIMEOUT(bannerTextAt(1.6).contains(expected), qPrintable(bannerTextAt(1.6)),
+                              TestTimeout::mediumMs());
+
+    // Beyond the radius and its hysteresis the alert ends and the banner goes away
+    QTRY_VERIFY_WITH_TIMEOUT(bannerTextAt(3.0).isEmpty(), TestTimeout::mediumMs());
+
+    stopUI();
+}
+
+void FleetViewUITest::_testFlightSummary()
+{
+    _useTemporarySavePath();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    _startFleetUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QVERIFY(_openFleetSection(QStringLiteral("flightSummary")));
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetSummary_empty"), TestTimeout::mediumMs()),
+             "Empty summary not shown without a saved flight");
+    QVERIFY(_itemTexts(QStringLiteral("fleetSummary_empty")).contains(QStringLiteral("No fleet flight recorded yet")));
+    stopUI();
+
+    // The saved flights are listed when the page is built
+    const QString folder = FleetFlightRecorder::instance()->folder();
+    QVERIFY2(folder.startsWith(_saveDir->path()), qPrintable(folder));
+    QVERIFY(QDir().mkpath(folder));
+    QFile file(QDir(folder).filePath(QStringLiteral("fleet-flight-20261201-143102.json")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QVERIFY(file.write(kFleetViewSampleFlight) > 0);
+    file.close();
+
+    _startFleetUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QVERIFY(_openFleetSection(QStringLiteral("flightSummary")));
+    for (const int vehicleId : {1, 2}) {
+        const QString rowName = QStringLiteral("fleetSummary_row_%1").arg(vehicleId);
+        QVERIFY2(findVisibleItem(_rootItem, rowName, TestTimeout::mediumMs()),
+                 qPrintable(rowName + QStringLiteral(" not listed")));
+    }
+    for (const QString& total : kFleetViewSummaryTotals) {
+        const QString totalName = QStringLiteral("fleetSummary_total_") + total;
+        QVERIFY2(findVisibleItem(_rootItem, totalName, 0), qPrintable(totalName + QStringLiteral(" not shown")));
+    }
+    QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("fleetSummary_empty"), 0));
+
+    // The events belong to the Table tab, the mode bands to the Timeline tab
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetSummary_events"), 0), "Events not shown");
+    QVERIFY(clickButton(QStringLiteral("fleetSummary_tabTimeline")));
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetSummary_timeline"), TestTimeout::shortMs()),
+             "Timeline not shown");
+    QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("fleetSummary_events"), 0),
+                             TestTimeout::shortMs());
+
+    QVERIFY(clickButton(QStringLiteral("fleetSummary_tabTable")));
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetSummary_events"), TestTimeout::shortMs()),
+             "Events not shown back on the Table tab");
+    QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("fleetSummary_timeline"), 0),
+                             TestTimeout::shortMs());
+
+    stopUI();
+}
+
+void FleetViewUITest::_testEmptyFleet()
+{
+    _useTemporarySavePath();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    // Any QML warning on the way fails the test in strict log mode
+    _startFleetUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QCOMPARE(MultiVehicleManager::instance()->vehicles()->count(), 0);
+
+    QVERIFY(_openFleetSection(QStringLiteral("flightStatus")));
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetStatus_empty"), TestTimeout::mediumMs()),
+             "Empty fleet not announced on the Flight status page");
+    QVERIFY(_itemTexts(QStringLiteral("fleetStatus_empty")).contains(QStringLiteral("No vehicles connected")));
+
+    QVERIFY(_openFleetSection(QStringLiteral("flightSummary")));
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetView_flightSummaryPage"), TestTimeout::mediumMs()),
+             "Flight summary page not shown");
+
+    stopUI();
+}

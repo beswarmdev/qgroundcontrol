@@ -16,7 +16,8 @@ class QQuickWindow;
 class Vehicle;
 
 /// UI test for the fleet tools of phase 2: the Go/No-Go board, fleet parameter profiles in the compare tab, the fleet
-/// fence and rally panel of the Plan view, and the fleet logs and operator log windows.
+/// fence and rally panel of the Plan view, and Restart All and the fleet logs and operator log windows, which open from
+/// the Fleet view.
 class FleetToolsUITest : public VehicleConfigUITestBase
 {
     Q_OBJECT
@@ -29,6 +30,7 @@ private slots:
     void _testProfileCompareAndApply();
     void _testFleetGeoFromPlan();
     void _testFleetLogsWindow();
+    void _testRestartAllFromFleetView();
 
 private:
     void runWithMockLink(const std::function<MockLink*()>& factory,
@@ -58,6 +60,10 @@ private:
 
     /// Opens Configure > Parameters and waits for the parameter editor.
     void _openParameterEditor();
+
+    /// Opens the Fleet view from the main menu unless it is shown, then clicks its side menu item
+    /// "fleetView_nav_<key>". Returns false after recording a test failure.
+    bool _openFleetSection(const QString& key);
 
     QMap<QString, QVariant> _savedSettingsKeys;
     QMap<QString, QVariant> _savedGlobalKeys;

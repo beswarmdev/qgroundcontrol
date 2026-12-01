@@ -14,6 +14,7 @@
 
 #include "BeSwarmFleetSettings.h"
 #include "Fact.h"
+#include "FleetCommandController.h"
 #include "FleetOperatorLog.h"
 #include "FleetParameterProfiles.h"
 #include "FlyViewSettings.h"
@@ -99,6 +100,22 @@ void restoreFleetGlobalKeys(const QMap<QString, QVariant>& keys)
 Fact* profileParameter(Vehicle* vehicle)
 {
     return vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, kProfileParameter);
+}
+
+/// Scrolls the Flickable that holds \a item, when there is one, so that the middle of \a item is in its viewport.
+void fleetToolsRevealInFlickable(QQuickItem* item)
+{
+    QQuickItem* flickable = item->parentItem();
+    while (flickable && !flickable->inherits("QQuickFlickable")) {
+        flickable = flickable->parentItem();
+    }
+    if (!flickable) {
+        return;
+    }
+    const qreal itemMiddle = item->mapToItem(flickable, QPointF(0, item->height() / 2)).y();
+    const qreal contentY = flickable->property("contentY").toReal();
+    const qreal maxContentY = qMax(0.0, flickable->property("contentHeight").toReal() - flickable->height());
+    flickable->setProperty("contentY", qBound(0.0, contentY + itemMiddle - (flickable->height() / 2), maxContentY));
 }
 
 }  // namespace
@@ -187,6 +204,31 @@ void FleetToolsUITest::_openParameterEditor()
     }
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor"), TestTimeout::longMs()),
              "Parameter editor not shown");
+}
+
+bool FleetToolsUITest::_openFleetSection(const QString& key)
+{
+    if (!findVisibleItem(_rootItem, QStringLiteral("fleetView"), 0)) {
+        if (!clickToolSelectDropdownButton(QStringLiteral("toolbar_viewFleet"))) {
+            return false;
+        }
+        if (!findVisibleItem(_rootItem, QStringLiteral("fleetView"), TestTimeout::mediumMs())) {
+            QTest::qFail("Fleet view not shown", __FILE__, __LINE__);
+            return false;
+        }
+    }
+
+    // The side menu scrolls when the window is short
+    const QString itemName = QStringLiteral("fleetView_nav_") + key;
+    QQuickItem* const item = findVisibleItem(_rootItem, itemName, TestTimeout::shortMs());
+    if (item) {
+        fleetToolsRevealInFlickable(item);
+    }
+    if (!item || !clickButton(itemName)) {
+        QTest::qFail(qPrintable(QStringLiteral("Fleet view item not clickable: %1").arg(itemName)), __FILE__, __LINE__);
+        return false;
+    }
+    return true;
 }
 
 void FleetToolsUITest::init()
@@ -465,7 +507,7 @@ void FleetToolsUITest::_testFleetLogsWindow()
                 }
             });
 
-            QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_fleetLogs")));
+            QVERIFY(_openFleetSection(QStringLiteral("fleetLogs")));
             QTRY_VERIFY_WITH_TIMEOUT(_topLevelWindow(QStringLiteral("fleetLogsWindow")) &&
                                          _topLevelWindow(QStringLiteral("fleetLogsWindow"))->isVisible(),
                                      TestTimeout::mediumMs());
@@ -489,9 +531,66 @@ void FleetToolsUITest::_testFleetLogsWindow()
                 "Vehicle row not listed in the fleet logs window");
             QTRY_VERIFY_WITH_TIMEOUT(downloadButton->isEnabled(), TestTimeout::longMs());
 
-            QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_operatorLog")));
+            QVERIFY(_openFleetSection(QStringLiteral("operatorLog")));
             QTRY_VERIFY_WITH_TIMEOUT(_topLevelWindow(QStringLiteral("fleetOperatorLogWindow")) &&
                                          _topLevelWindow(QStringLiteral("fleetOperatorLogWindow"))->isVisible(),
                                      TestTimeout::mediumMs());
+        });
+}
+
+void FleetToolsUITest::_testRestartAllFromFleetView()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    // Cutting the link of an armed vehicle in the middle of its start-up leaves these requests unanswered
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
+                                                       "MAV_CMD_REQUEST_MESSAGE message: GIMBAL_MANAGER_INFORMATION")));
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
+                                                       "MAV_CMD_REQUEST_MESSAGE message: AVAILABLE_MODES")));
+    ignoreLogMessage("Vehicle.StandardModes", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Failed to retrieve available modes")));
+
+    // A command to a vehicle without a link keeps retrying, so Restart All finds it busy
+    FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
+    flyViewSettings->fleetCommandAttempts()->setRawValue(5);
+    flyViewSettings->fleetCommandIntervalSec()->setRawValue(2);
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+            vehicle->setArmed(true, false /* showError */);
+            QTRY_VERIFY_WITH_TIMEOUT(vehicle->armed(), TestTimeout::mediumMs());
+            mockLink->setCommLost(true);
+
+            // The fleet panel and the Fleet view share the controller of the main window
+            const QPointer<FleetCommandController> controller =
+                qobject_cast<FleetCommandController*>(_window->property("fleetController").value<QObject*>());
+            QVERIFY2(controller, "The main window has no fleet controller");
+            controller->rtlAll();
+            QVERIFY(controller->busy());
+
+            QVERIFY(_openFleetSection(QStringLiteral("restartAll")));
+            QVERIFY2(waitForDialog(QStringLiteral("Restart All")), "Restart All dialog not shown");
+            QQuickItem* const warning =
+                findVisibleItem(_rootItem, QStringLiteral("restartAllArmedWarning"), TestTimeout::shortMs());
+            QVERIFY2(warning, "Armed warning not shown");
+            QVERIFY2(warning->property("text").toString().startsWith(
+                         QStringLiteral("Vehicle %1 is ARMED").arg(vehicle->id())),
+                     qPrintable(warning->property("text").toString()));
+
+            expectAppMessage(QRegularExpression(
+                QStringLiteral("\"All vehicles forgotten\\. Vehicles that are still transmitting will show up again "
+                               "by themselves\\.\"")));
+            QVERIFY(acceptDialog());
+
+            QTRY_COMPARE_WITH_TIMEOUT(MultiVehicleManager::instance()->vehicles()->count(), 0, TestTimeout::longMs());
+            QTRY_VERIFY_WITH_TIMEOUT(!controller->busy(), TestTimeout::shortMs());
+            // The notice follows the last vehicle leaving, one poll later
+            QVERIFY2(waitForDialog(QStringLiteral("BeSwarm"), TestTimeout::longMs()), "Restart notice not shown");
+            verifyExpectedLogMessage();
         });
 }
