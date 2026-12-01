@@ -5,8 +5,9 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 
-/// The parameters of the vehicle on screen side by side with the same parameters on every other vehicle. A value that
-/// differs is marked, and clicking a value opens the editor for it on that vehicle.
+/// The parameters of the vehicle on screen side by side with the same parameters on every other vehicle, or the values
+/// of a fleet profile against every vehicle. A value that differs is marked, and clicking a value opens the editor for
+/// it on that vehicle.
 Item {
     id: root
     objectName: "parameterEditor_compare"
@@ -23,6 +24,27 @@ Item {
     readonly property real _spacing: ScreenTools.defaultFontPixelWidth
     readonly property real _tableWidth: _nameWidth + _valueWidth * (1 + compareModel.columns.length) + _buttonWidth + _spacing * (compareModel.columns.length + 2)
     readonly property int _sourceId: sourceVehicle ? sourceVehicle.id : -1
+    readonly property bool _profileMode: compareModel.profileName !== ""
+    readonly property var _profiles: FleetParameterProfiles.profiles
+    readonly property var _choices: _buildChoices()
+    readonly property int _choiceIndex: _profileMode ? Math.max(0, _profiles.indexOf(compareModel.profileName) + 1) : 0
+
+    function _buildChoices() {
+        let choices = [qsTr("Vehicle %1 (this)").arg(_sourceId)]
+        for (let i = 0; i < _profiles.length; i++) {
+            choices.push(qsTr("Profile \"%1\"").arg(_profiles[i]))
+        }
+        return choices
+    }
+
+    function _chooseProfile(profileName) {
+        compareModel.profileName = profileName
+        BeSwarmFleetSettings.currentProfile = profileName
+    }
+
+    function _vehicleColor(vehicleId) {
+        return BeSwarmFleetSettings.vehicleColor(vehicleId)
+    }
 
     QGCPalette { id: qgcPal }
 
@@ -33,7 +55,18 @@ Item {
         onlyDifferences: onlyDifferencesCheck.checked
     }
 
-    RowLayout {
+    Connections {
+        target: FleetParameterProfiles
+
+        function onProfilesChanged() {
+            // The profile on screen was deleted or renamed
+            if (root._profileMode && root._profiles.indexOf(compareModel.profileName) < 0) {
+                root._chooseProfile("")
+            }
+        }
+    }
+
+    Flow {
         id: topRow
         anchors.top: parent.top
         anchors.left: parent.left
@@ -47,16 +80,68 @@ Item {
         }
 
         QGCLabel {
-            Layout.fillWidth: true
-            elide: Text.ElideRight
-            color: qgcPal.textSecondary
-            text: qsTr("Orange: differs from Vehicle %1. Click a value to edit it on that vehicle.").arg(root._sourceId)
+            height: compareWithCombo.height
+            verticalAlignment: Text.AlignVCenter
+            text: qsTr("Compare with")
         }
+
+        QGCComboBox {
+            id: compareWithCombo
+            objectName: "parameterEditor_compareWith"
+            sizeToContents: true
+            model: root._choices
+            currentIndex: root._choiceIndex
+            onActivated: (index) => root._chooseProfile(index === 0 ? "" : root._profiles[index - 1])
+        }
+
+        QGCButton {
+            objectName: "parameterEditor_componentAutopilot"
+            checkable: true
+            autoExclusive: true
+            checked: compareModel.componentId !== 191
+            text: qsTr("Autopilot")
+            onClicked: compareModel.componentId = 1
+        }
+
+        QGCButton {
+            objectName: "parameterEditor_componentSbc"
+            checkable: true
+            autoExclusive: true
+            checked: compareModel.componentId === 191
+            text: qsTr("SBC")
+            onClicked: compareModel.componentId = 191
+        }
+
+        QGCButton {
+            objectName: "parameterEditor_manageProfiles"
+            text: qsTr("Manage profiles…")
+            onClicked: root.editor.openProfiles()
+        }
+
+        QGCButton {
+            objectName: "parameterEditor_applyProfile"
+            visible: root._profileMode
+            text: qsTr("Apply profile…")
+            onClicked: root.editor.openApplyProfile(compareModel.profileName)
+        }
+    }
+
+    QGCLabel {
+        id: hintLabel
+        anchors.top: topRow.bottom
+        anchors.topMargin: root._spacing / 2
+        anchors.left: parent.left
+        anchors.right: parent.right
+        elide: Text.ElideRight
+        color: qgcPal.textSecondary
+        text: root._profileMode
+              ? qsTr("Orange: differs from Profile \"%1\". Click a value to edit it on that vehicle.").arg(compareModel.profileName)
+              : qsTr("Orange: differs from Vehicle %1. Click a value to edit it on that vehicle.").arg(root._sourceId)
     }
 
     QGCFlickable {
         id: tableFlickable
-        anchors.top: topRow.bottom
+        anchors.top: hintLabel.bottom
         anchors.topMargin: root._spacing
         anchors.bottom: parent.bottom
         anchors.left: parent.left
@@ -65,45 +150,108 @@ Item {
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
 
-        RowLayout {
-            id: headerRow
+        ColumnLayout {
+            id: headerColumn
             width: tableFlickable.contentWidth
-            spacing: root._spacing
+            spacing: root._spacing / 2
 
-            QGCLabel {
-                Layout.preferredWidth: root._nameWidth
-                font.bold: true
-                text: qsTr("Name")
-            }
-
-            QGCLabel {
-                Layout.preferredWidth: root._valueWidth
-                font.bold: true
-                elide: Text.ElideRight
-                text: qsTr("Vehicle %1 (this)").arg(root._sourceId)
-            }
-
-            Repeater {
-                model: compareModel.columns
+            RowLayout {
+                id: headerRow
+                Layout.fillWidth: true
+                spacing: root._spacing
 
                 QGCLabel {
-                    required property var modelData
+                    Layout.preferredWidth: root._nameWidth
+                    font.bold: true
+                    text: qsTr("Name")
+                }
 
+                QGCLabel {
                     Layout.preferredWidth: root._valueWidth
                     font.bold: true
                     elide: Text.ElideRight
-                    text: modelData.label
+                    color: root._profileMode ? qgcPal.colorBlue : qgcPal.textPrimary
+                    text: root._profileMode ? qsTr("Profile \"%1\"").arg(compareModel.profileName) : qsTr("Vehicle %1 (this)").arg(root._sourceId)
+                }
+
+                Repeater {
+                    model: compareModel.columns
+
+                    Item {
+                        id: columnHeader
+
+                        required property var modelData
+
+                        readonly property var _color: root._vehicleColor(modelData.vehicleId)
+
+                        Layout.preferredWidth: root._valueWidth
+                        implicitHeight: columnHeaderLabel.implicitHeight
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            height: ScreenTools.defaultFontPixelHeight / 6
+                            visible: columnHeader._color.valid
+                            color: columnHeader._color.valid ? columnHeader._color : "transparent"
+                        }
+
+                        QGCLabel {
+                            id: columnHeaderLabel
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            font.bold: true
+                            elide: Text.ElideRight
+                            text: columnHeader.modelData.label
+                        }
+                    }
+                }
+
+                Item {
+                    Layout.preferredWidth: root._buttonWidth
                 }
             }
 
-            Item {
-                Layout.preferredWidth: root._buttonWidth
+            RowLayout {
+                id: differencesRow
+                objectName: "parameterEditor_compareDifferences"
+                Layout.fillWidth: true
+                visible: root._profileMode
+                spacing: root._spacing
+
+                QGCLabel {
+                    Layout.preferredWidth: root._nameWidth
+                    color: qgcPal.textSecondary
+                    text: qsTr("Differences")
+                }
+
+                Item {
+                    Layout.preferredWidth: root._valueWidth
+                }
+
+                Repeater {
+                    model: compareModel.columns
+
+                    QGCLabel {
+                        required property var modelData
+
+                        Layout.preferredWidth: root._valueWidth
+                        font.bold: true
+                        color: modelData.differences > 0 ? qgcPal.colorOrange : qgcPal.colorGreen
+                        text: modelData.differences
+                    }
+                }
+
+                Item {
+                    Layout.preferredWidth: root._buttonWidth
+                }
             }
         }
 
         QGCListView {
             objectName: "parameterEditor_compareList"
-            anchors.top: headerRow.bottom
+            anchors.top: headerColumn.bottom
             anchors.topMargin: root._spacing / 2
             anchors.bottom: parent.bottom
             width: tableFlickable.contentWidth

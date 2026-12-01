@@ -132,6 +132,8 @@ qt_add_qml_module(
         FileButton.qml
         FixStatusDot.qml
         FleetParameterCompare.qml
+        FleetProfileApplyDialog.qml
+        FleetProfilesDialog.qml
         FleetSetOnAllDialog.qml
         FlightModeMenu.qml
         HeightIndicator.qml

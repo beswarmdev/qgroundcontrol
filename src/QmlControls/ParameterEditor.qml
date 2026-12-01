@@ -80,6 +80,17 @@ Item {
         setOnAllDialogFactory.open({ fact: paramFact, sourceVehicle: controller.vehicle, fleetController: fleetSetOnAllController })
     }
 
+    function openProfiles() {
+        profilesDialogFactory.open()
+    }
+
+    function openApplyProfile(profileName) {
+        if (profileName === "") {
+            return
+        }
+        profileApplyDialogFactory.open({ profileName: profileName, applyController: profileApplyController })
+    }
+
     ParameterEditorController {
         id: controller
     }
@@ -91,6 +102,11 @@ Item {
 
     FleetParameterController {
         id: fleetSetOnAllController
+    }
+
+    // Here, not in the dialog, so that the values are still written after the dialog closes
+    FleetProfileApplyController {
+        id: profileApplyController
     }
 
     Connections {
@@ -218,6 +234,30 @@ Item {
         id: setOnAllDialogComponent
 
         FleetSetOnAllDialog { }
+    }
+
+    QGCPopupDialogFactory {
+        id: profilesDialogFactory
+
+        dialogComponent: profilesDialogComponent
+    }
+
+    Component {
+        id: profilesDialogComponent
+
+        FleetProfilesDialog { }
+    }
+
+    QGCPopupDialogFactory {
+        id: profileApplyDialogFactory
+
+        dialogComponent: profileApplyDialogComponent
+    }
+
+    Component {
+        id: profileApplyDialogComponent
+
+        FleetProfileApplyDialog { }
     }
 
     QGCPopupDialogFactory {
