@@ -8,6 +8,7 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+class FleetGeoResult;
 class PlanMasterController;
 class QmlObjectListModel;
 
@@ -49,7 +50,22 @@ signals:
     void finished(int succeeded, int failed);
 
 private:
+    void _start(const QList<FleetGeoResult*>& results);
+    void _runFence(FleetGeoResult* result);
+    void _runFenceEnable(FleetGeoResult* result);
+    void _runRally(FleetGeoResult* result);
+    void _vehicleDone();
+    void _finish();
+    void _setBusy(bool busy);
+    FleetGeoResult* _resultFor(int vehicleId) const;
+
     QmlObjectListModel* _results = nullptr;
+    QmlObjectListModel* _polygons = nullptr;  ///< Copies of the plan's fence, kept for retry()
+    QmlObjectListModel* _circles = nullptr;
+    QGeoCoordinate _breachReturn;
+    bool _enableFence = false;
+    int _pending = 0;
+    int _total = 0;
     bool _busy = false;
 };
 
@@ -91,8 +107,11 @@ signals:
     void changed();
 
 private:
+    friend class FleetGeoController;
+
     int _vehicleId = 0;
     int _slot = 0;
+    QGeoCoordinate _slotCoordinate;
     State _fenceState = State::Waiting;
     State _rallyState = State::Waiting;
     QString _detail;
