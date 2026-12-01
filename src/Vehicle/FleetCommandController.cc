@@ -72,6 +72,20 @@ void FleetCommandController::forceArmVehicles(const QVariantList& vehicleIds)
     _start(Command::ForceArm, chosen);
 }
 
+void FleetCommandController::holdAll() {}
+
+void FleetCommandController::setModeAll(const QString& mode)
+{
+    Q_UNUSED(mode);
+}
+
+void FleetCommandController::startMissionAll() {}
+
+QStringList FleetCommandController::commonFlightModes() const
+{
+    return {};
+}
+
 void FleetCommandController::setTargetVehicleIds(const QVariantList& vehicleIds)
 {
     if (_targetVehicleIds != vehicleIds) {
@@ -234,6 +248,9 @@ QString FleetCommandController::_commandName(Command command)
             return QStringLiteral("Reboot");
         case Command::ForceArm:
             return QStringLiteral("Force arm");
+        case Command::Hold:
+        case Command::SetMode:
+        case Command::StartMission:
         case Command::None:
             break;
     }
@@ -485,6 +502,7 @@ void FleetCommandController::_takeoffProgress(quint32 id)
                 _resolve(id, VehicleState::Succeeded);
             }
             break;
+        case TakeoffStep::Start:
         case TakeoffStep::None:
             break;
     }
@@ -528,6 +546,7 @@ void FleetCommandController::_enterTakeoffStep(quint32 id, TakeoffStep step)
             vehicle->guidedModeTakeoff(kTakeoffAltitudeMeters);
             _startStepTimer(id, kTakeoffClimbTimeoutMs);
             break;
+        case TakeoffStep::Start:
         case TakeoffStep::None:
             break;
     }

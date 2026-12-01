@@ -41,6 +41,7 @@ add_subdirectory(Camera)
 add_subdirectory(Comms)
 add_subdirectory(FactSystem)
 add_subdirectory(FirmwarePlugin)
+add_subdirectory(FleetView)
 add_subdirectory(FlyView)
 add_subdirectory(FlightMap)
 add_subdirectory(GeoMap)
@@ -136,6 +137,7 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
         AutoPilotPluginsCommonModule
         FactControlsModule
         FirstRunPromptDialogsModule
+        FleetViewModule
         FlyViewModule
         FlightMapModule
         GeoMapModule

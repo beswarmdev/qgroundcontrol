@@ -6,6 +6,8 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QSet>
+#include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <QtCore/QVariantList>
 #include <QtCore/QVariantMap>
 #include <QtQmlIntegration/QtQmlIntegration>
@@ -43,7 +45,10 @@ public:
         Land,
         Takeoff,
         Reboot,
-        ForceArm
+        ForceArm,
+        Hold,
+        SetMode,
+        StartMission
     };
     Q_ENUM(Command)
 
@@ -64,7 +69,8 @@ public:
         None,
         Mode,
         Arm,
-        Climb
+        Climb,
+        Start  ///< MAV_CMD_MISSION_START sent, waiting for the mission mode
     };
     Q_ENUM(TakeoffStep)
 
@@ -77,6 +83,11 @@ public:
     Q_INVOKABLE void cancel();
     /// Stops the command in progress and forgets its status; used when every vehicle is about to be forgotten
     Q_INVOKABLE void cancelForRestart();
+    Q_INVOKABLE void holdAll();
+    Q_INVOKABLE void setModeAll(const QString& mode);
+    Q_INVOKABLE void startMissionAll();
+    /// Flight modes every connected target vehicle has, in the order of the vehicle with the lowest id
+    Q_INVOKABLE QStringList commonFlightModes() const;
 
     bool busy() const { return _busy; }
 
@@ -107,6 +118,7 @@ public:
     static constexpr int kTakeoffClimbTimeoutMs = 15000;
     static constexpr int kRebootTimeoutMs = 6000;
     static constexpr int kForceArmTimeoutMs = 5000;
+    static constexpr int kStartMissionStepTimeoutMs = 5000;
 
 signals:
     void busyChanged();

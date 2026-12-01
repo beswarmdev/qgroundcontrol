@@ -47,6 +47,14 @@ class BeSwarmFleetSettings : public QObject
     Q_PROPERTY(QString currentProfile READ currentProfile WRITE setCurrentProfile NOTIFY profilesChanged)
     Q_PROPERTY(QStringList profileExclusions READ profileExclusions WRITE setProfileExclusions NOTIFY profilesChanged)
     Q_PROPERTY(QVariantList colorEntries READ colorEntries NOTIFY colorsChanged)
+    Q_PROPERTY(
+        bool proximityAlertEnabled READ proximityAlertEnabled WRITE setProximityAlertEnabled NOTIFY proximityChanged)
+    Q_PROPERTY(double proximityRadiusM READ proximityRadiusM WRITE setProximityRadiusM NOTIFY proximityChanged)
+    /// "step" or "perVehicle"
+    Q_PROPERTY(QString missionOffsetMode READ missionOffsetMode WRITE setMissionOffsetMode NOTIFY missionOffsetsChanged)
+    Q_PROPERTY(double missionStepX READ missionStepX WRITE setMissionStepX NOTIFY missionOffsetsChanged)
+    Q_PROPERTY(double missionStepY READ missionStepY WRITE setMissionStepY NOTIFY missionOffsetsChanged)
+    Q_PROPERTY(double missionStepZ READ missionStepZ WRITE setMissionStepZ NOTIFY missionOffsetsChanged)
 
 public:
     static BeSwarmFleetSettings* instance();
@@ -144,6 +152,34 @@ public:
 
     void setProfileExclusions(const QStringList& value);
 
+    bool proximityAlertEnabled() const { return _proximityAlertEnabled; }
+
+    void setProximityAlertEnabled(bool value);
+
+    double proximityRadiusM() const { return _proximityRadiusM; }
+
+    void setProximityRadiusM(double value);
+
+    QString missionOffsetMode() const { return _missionOffsetMode; }
+
+    void setMissionOffsetMode(const QString& value);
+
+    double missionStepX() const { return _missionStepX; }
+
+    void setMissionStepX(double value);
+
+    double missionStepY() const { return _missionStepY; }
+
+    void setMissionStepY(double value);
+
+    double missionStepZ() const { return _missionStepZ; }
+
+    void setMissionStepZ(double value);
+
+    /// [x, y, z] in metres for this MAV_SYSID in "perVehicle" mode; [0, 0, 0] when never set
+    Q_INVOKABLE QVariantList missionOffset(int sysId) const;
+    Q_INVOKABLE void setMissionOffset(int sysId, double x, double y, double z);
+
     /// One map per stored color, ascending by system id: { sysId, color }
     QVariantList colorEntries() const;
 
@@ -170,6 +206,12 @@ public:
     Q_INVOKABLE static QList<QColor> autoPalette();
     static QStringList defaultExclusions();
 
+    static constexpr double kDefaultProximityRadiusM = 2.0;
+    static constexpr double kMinProximityRadiusM = 0.5;
+    static constexpr double kMaxProximityRadiusM = 100.0;
+    static constexpr double kDefaultMissionStepZ = 5.0;
+    static constexpr double kMaxMissionOffsetM = 1000.0;  ///< each axis is clamped to ±this
+
 signals:
     void colorsChanged();
     void sbcChanged();
@@ -178,6 +220,8 @@ signals:
     void rallyChanged();
     void profilesChanged();
     void groupsChanged();
+    void proximityChanged();
+    void missionOffsetsChanged();
 
 private:
     friend class BeSwarmFleetSettingsTest;
@@ -210,6 +254,12 @@ private:
     double _rallyAltitudeM = 15;
     QString _currentProfile;
     QStringList _profileExclusions = defaultExclusions();
+    bool _proximityAlertEnabled = true;
+    double _proximityRadiusM = kDefaultProximityRadiusM;
+    QString _missionOffsetMode = QStringLiteral("step");
+    double _missionStepX = 0;
+    double _missionStepY = 0;
+    double _missionStepZ = kDefaultMissionStepZ;
 
     QMap<int, QColor> _colors;
     QMap<int, QString> _groups;

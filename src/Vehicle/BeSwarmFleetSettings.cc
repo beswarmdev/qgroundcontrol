@@ -356,6 +356,50 @@ void BeSwarmFleetSettings::setProfileExclusions(const QStringList& value)
     }
 }
 
+void BeSwarmFleetSettings::setProximityAlertEnabled(bool value)
+{
+    Q_UNUSED(value);
+}
+
+void BeSwarmFleetSettings::setProximityRadiusM(double value)
+{
+    Q_UNUSED(value);
+}
+
+void BeSwarmFleetSettings::setMissionOffsetMode(const QString& value)
+{
+    Q_UNUSED(value);
+}
+
+void BeSwarmFleetSettings::setMissionStepX(double value)
+{
+    Q_UNUSED(value);
+}
+
+void BeSwarmFleetSettings::setMissionStepY(double value)
+{
+    Q_UNUSED(value);
+}
+
+void BeSwarmFleetSettings::setMissionStepZ(double value)
+{
+    Q_UNUSED(value);
+}
+
+QVariantList BeSwarmFleetSettings::missionOffset(int sysId) const
+{
+    Q_UNUSED(sysId);
+    return {0.0, 0.0, 0.0};
+}
+
+void BeSwarmFleetSettings::setMissionOffset(int sysId, double x, double y, double z)
+{
+    Q_UNUSED(sysId);
+    Q_UNUSED(x);
+    Q_UNUSED(y);
+    Q_UNUSED(z);
+}
+
 QVariantList BeSwarmFleetSettings::colorEntries() const
 {
     QVariantList entries;

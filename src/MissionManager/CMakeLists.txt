@@ -24,6 +24,8 @@ target_sources(
         FixedWingLandingComplexItem.h
         FleetGeoController.cc
         FleetGeoController.h
+        FleetMissionController.cc
+        FleetMissionController.h
         GeoFenceController.cc
         GeoFenceController.h
         GeoFenceManager.cc

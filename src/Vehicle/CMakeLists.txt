@@ -14,6 +14,10 @@ target_sources(
         FleetCommandController.h
         FleetDuplicateIdDetector.cc
         FleetDuplicateIdDetector.h
+        FleetFlightLog.cc
+        FleetFlightLog.h
+        FleetFlightRecorder.cc
+        FleetFlightRecorder.h
         FleetGoNoGoModel.cc
         FleetGoNoGoModel.h
         FleetMessageFilterModel.cc
@@ -22,6 +26,8 @@ target_sources(
         FleetMessageModel.h
         FleetOperatorLog.cc
         FleetOperatorLog.h
+        FleetProximityMonitor.cc
+        FleetProximityMonitor.h
         FleetRestartController.cc
         FleetRestartController.h
         FleetRtlLayers.cc

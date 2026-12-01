@@ -1,0 +1,67 @@
+#pragma once
+
+#include <functional>
+
+#include <QtCore/QList>
+#include <QtCore/QLoggingCategory>
+#include <QtCore/QObject>
+#include <QtCore/QString>
+#include <QtCore/QVariantList>
+#include <QtCore/QVariantMap>
+#include <QtCore/QtNumeric>
+#include <QtPositioning/QGeoCoordinate>
+#include <QtQmlIntegration/QtQmlIntegration>
+
+class QJSEngine;
+class QQmlEngine;
+
+Q_DECLARE_LOGGING_CATEGORY(FleetProximityMonitorLog)
+
+/// Distance between every pair of vehicles; raises the proximity alert (BeSwarmFleetSettings.proximity*)
+class FleetProximityMonitor : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    /// [{ vehicleA, vehicleB, distance }] in alert, closest first (vehicleA < vehicleB)
+    Q_PROPERTY(QVariantList alertPairs READ alertPairs NOTIFY alertPairsChanged)
+    /// "<id>": { vehicleId: closest other id, distance: metres, inAlert: bool }, only for vehicles with a position
+    Q_PROPERTY(QVariantMap nearest READ nearest NOTIFY nearestChanged)
+
+public:
+    struct Sample
+    {
+        int vehicleId = 0;
+        QGeoCoordinate coordinate;  ///< horizontal position
+        double altitudeAmsl = qQNaN();
+        bool underway = false;
+        bool commLost = false;
+    };
+
+    static FleetProximityMonitor* instance();
+    static FleetProximityMonitor* create(QQmlEngine*, QJSEngine*);
+
+    QVariantList alertPairs() const;
+    QVariantMap nearest() const;
+
+    static double distance3D(const QGeoCoordinate& a, double amslA, const QGeoCoordinate& b, double amslB);
+    /// The core of evaluate(): public so that tests can feed it positions
+    void evaluateSamples(const QList<Sample>& samples, qint64 nowMs);
+    /// Replaces the speech output in tests
+    void setSpeakerForTest(std::function<void(const QString&)> speaker);
+
+    static constexpr int kIntervalMs = 500;
+    static constexpr double kHysteresisM = 0.5;
+    static constexpr int kSpeakIntervalMs = 5000;
+
+signals:
+    void alertPairsChanged();
+    void nearestChanged();
+    void pairEntered(int vehicleA, int vehicleB, double distance);
+    void pairLeft(int vehicleA, int vehicleB, double closestDistance);
+
+private:
+    explicit FleetProximityMonitor(QObject* parent = nullptr);
+
+    void _evaluate();  ///< timer: builds the samples from MultiVehicleManager and calls evaluateSamples
+};
