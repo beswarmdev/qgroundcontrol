@@ -73,6 +73,7 @@ qt_add_qml_module(
         AppLogging.qml
         BluetoothSettings.qml
         DebugWindow.qml
+        FleetSettingsPage.qml
         HelpSettings.qml
         LinkConfigurationManager.qml
         LogReplaySettings.qml

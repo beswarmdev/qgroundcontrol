@@ -1,6 +1,7 @@
 import QtQuick
 import QtLocation
 import QtPositioning
+import QtQuick.Effects
 
 import QGroundControl
 import QGroundControl.Controls
@@ -21,6 +22,20 @@ MapQuickItem {
     property var    _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
     property var    _map:           map
     property bool   _multiVehicle:  QGroundControl.multiVehicleManager.vehicles.count > 1
+    property int    _colorsRevision: 0  // Read by _fleetColor so that it follows the colors, which are not properties
+    property var    _fleetColor: {
+        _colorsRevision
+        return vehicle ? BeSwarmFleetSettings.vehicleColor(vehicle.id) : null
+    }
+    property bool   _hasFleetColor: _fleetColor !== null && _fleetColor.valid
+
+    Connections {
+        target: BeSwarmFleetSettings
+
+        function onColorsChanged() {
+            _root._colorsRevision++
+        }
+    }
 
     sourceItem: Item {
         id:         vehicleItem
@@ -97,6 +112,11 @@ MapQuickItem {
             width:              _root.size
             sourceSize.width:   _root.size
             fillMode:           Image.PreserveAspectFit
+            layer.enabled:      _root._hasFleetColor
+            layer.effect: MultiEffect {
+                colorization:       0.9
+                colorizationColor:  _root._hasFleetColor ? _root._fleetColor : "transparent"
+            }
             transform: Rotation {
                 origin.x:       vehicleIcon.width  / 2
                 origin.y:       vehicleIcon.height / 2

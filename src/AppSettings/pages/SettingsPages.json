@@ -15,6 +15,11 @@
             "pageDefinition": "FlyView.SettingsUI.json"
         },
         {
+            "name": "BeSwarm Fleet",
+            "qml": "FleetSettingsPage.qml",
+            "icon": "qrc:/InstrumentValueIcons/navigation-more.svg"
+        },
+        {
             "name": "Plan View",
             "qml": "PlanViewSettings.qml",
             "icon": "qrc:/qmlimages/Plan.svg",

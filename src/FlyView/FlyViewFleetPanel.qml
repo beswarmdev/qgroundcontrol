@@ -36,7 +36,73 @@ Item {
     readonly property int _armedCount: _countArmedVehicles()
     readonly property bool _allMuted: _vehicles.count > 0 && _countMutedVehicles() === _vehicles.count
     readonly property bool _mixedFirmware: _hasMixedFirmware()
+    readonly property string _commonSbcVersion: _findCommonSbcVersion()
+    readonly property var _duplicateIds: QGroundControl.multiVehicleManager.duplicateDetector.duplicateIds
+    readonly property real _stripeWidth: ScreenTools.defaultFontPixelWidth * 0.6 * contentScale
     property bool _expanded: true
+    // Read by _vehicleColor() so that bindings follow the colors, which are not properties
+    property int _colorsRevision: 0
+
+    function _findCommonSbcVersion() {
+        let counts = {}
+        let best = ""
+        let bestCount = 0
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (!vehicle || !vehicle.sbc || vehicle.sbc.state === VehicleSbc.State.None || vehicle.sbc.softwareVersion === "") {
+                continue
+            }
+            const version = vehicle.sbc.softwareVersion
+            counts[version] = (counts[version] || 0) + 1
+            if (counts[version] > bestCount) {
+                best = version
+                bestCount = counts[version]
+            }
+        }
+        return best
+    }
+
+    function _sbcStatus(vehicle) {
+        const sbc = vehicle ? vehicle.sbc : null
+        if (!sbc || sbc.state === VehicleSbc.State.None) {
+            return "none"
+        }
+        switch (sbc.state) {
+        case VehicleSbc.State.Lost:
+            return "lost"
+        case VehicleSbc.State.Error:
+            return "warning"
+        }
+        if (sbc.cpuTemperatureC >= BeSwarmFleetSettings.sbcTemperatureWarnC
+                || (sbc.softwareVersion !== "" && _commonSbcVersion !== "" && sbc.softwareVersion !== _commonSbcVersion)) {
+            return "warning"
+        }
+        return sbc.state === VehicleSbc.State.Running ? "running" : "idle"
+    }
+
+    function _sbcColor(status) {
+        switch (status) {
+        case "lost":
+            return qgcPal.colorRed
+        case "warning":
+            return qgcPal.colorOrange
+        case "idle":
+            return qgcPal.colorBlue
+        case "running":
+            return qgcPal.colorGreen
+        }
+        return qgcPal.colorGrey
+    }
+
+    /// The color of the vehicle by MAV_SYSID, or an invalid color when it has none
+    function _vehicleColor(vehicle) {
+        _colorsRevision
+        return vehicle ? BeSwarmFleetSettings.vehicleColor(vehicle.id) : null
+    }
+
+    function _isDuplicate(vehicle) {
+        return vehicle ? _duplicateIds.indexOf(vehicle.id) >= 0 : false
+    }
 
     function _countLostVehicles() {
         let lost = 0
@@ -417,6 +483,7 @@ Item {
         function onRestartStarted() {
             fleetController.cancel()
             armReasonPopup.close()
+            sbcPopup.close()
             if (root.confirmOverlay) {
                 root.confirmOverlay.cancel()
             }
@@ -428,6 +495,22 @@ Item {
         fontPointSize: root._fontPointSize
         armableStatus: vehicle ? root._armableStatus(vehicle) : "unknown"
         statusColor: root._armableColor(armableStatus)
+    }
+
+    Connections {
+        target: BeSwarmFleetSettings
+
+        function onColorsChanged() {
+            root._colorsRevision++
+        }
+    }
+
+    FleetSbcPopup {
+        id: sbcPopup
+        fontPointSize: root._fontPointSize
+        fleetVersion: root._commonSbcVersion
+        sbcStatus: vehicle ? root._sbcStatus(vehicle) : "none"
+        statusColor: root._sbcColor(sbcStatus)
     }
 
     Rectangle {
@@ -565,11 +648,27 @@ Item {
                 readonly property var _vehicle: object
                 readonly property var _entry: rowDelegate._vehicle ? root._entryFor(rowDelegate._vehicle.id) : undefined
                 readonly property bool _commLost: rowDelegate._vehicle ? rowDelegate._vehicle.vehicleLinkManager.communicationLost : false
+                readonly property var _color: root._vehicleColor(rowDelegate._vehicle)
+                readonly property bool _hasColor: rowDelegate._color !== null && rowDelegate._color.valid
+                readonly property bool _duplicate: root._isDuplicate(rowDelegate._vehicle)
 
                 width: vehicleList.width
                 height: rowColumn.implicitHeight + root._margin * 2
                 color: qgcPal.windowCard
                 radius: root._margin
+                border.color: qgcPal.colorRed
+                border.width: rowDelegate._duplicate ? 2 : 0
+
+                Rectangle {
+                    objectName: rowDelegate._vehicle ? "fleetColorStripe_" + rowDelegate._vehicle.id : ""
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: root._stripeWidth
+                    radius: Math.min(rowDelegate.radius, width / 2)
+                    visible: rowDelegate._hasColor
+                    color: rowDelegate._hasColor ? rowDelegate._color : "transparent"
+                }
 
                 QGCMouseArea {
                     anchors.fill: parent
@@ -584,6 +683,7 @@ Item {
                     id: rowColumn
                     anchors.fill: parent
                     anchors.margins: root._margin
+                    anchors.leftMargin: root._margin + (rowDelegate._hasColor ? root._stripeWidth : 0)
                     spacing: 0
 
                     RowLayout {
@@ -698,6 +798,62 @@ Item {
                             }
                         }
 
+                        Rectangle {
+                            id: sbcButton
+                            objectName: rowDelegate._vehicle ? "fleetSbcButton_" + rowDelegate._vehicle.id : ""
+
+                            readonly property bool _balloonOpen: sbcPopup.opened && sbcPopup.vehicle === rowDelegate._vehicle
+
+                            implicitWidth: sbcRow.implicitWidth + root._margin * 2
+                            implicitHeight: sbcRow.implicitHeight + root._margin
+                            radius: height / 2
+                            color: "transparent"
+                            border.color: sbcButton._balloonOpen ? sbcDot.color : qgcPal.borderSubtle
+                            border.width: 1
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                color: sbcDot.color
+                                opacity: 0.18
+                                visible: sbcButton._balloonOpen
+                            }
+
+                            RowLayout {
+                                id: sbcRow
+                                anchors.centerIn: parent
+                                spacing: root._margin / 2
+
+                                Rectangle {
+                                    id: sbcDot
+                                    objectName: rowDelegate._vehicle ? "fleetSbcDot_" + rowDelegate._vehicle.id : ""
+
+                                    property string sbcStatus: root._sbcStatus(rowDelegate._vehicle)
+
+                                    Layout.preferredWidth: root._dotSize
+                                    Layout.preferredHeight: root._dotSize
+                                    radius: root._dotSize / 2
+                                    color: root._sbcColor(sbcDot.sbcStatus)
+                                }
+
+                                QGCLabel {
+                                    font.pointSize: root._smallFontPointSize
+                                    text: qsTr("SBC")
+                                }
+
+                                QGCLabel {
+                                    font.pointSize: root._smallFontPointSize
+                                    rotation: sbcButton._balloonOpen ? 180 : 0
+                                    text: "▾"
+                                }
+                            }
+
+                            QGCMouseArea {
+                                anchors.fill: parent
+                                onClicked: sbcPopup.openFor(rowDelegate._vehicle, sbcButton)
+                            }
+                        }
+
                         Item {
                             Layout.fillWidth: true
                         }
@@ -784,6 +940,31 @@ Item {
                         font.pointSize: root._smallFontPointSize
                         color: qgcPal.warningText
                         text: qsTr("Not compatible: needs ArduPilot 4.7 or newer")
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: rowDelegate._duplicate
+                        spacing: root._margin / 2
+
+                        QGCColoredImage {
+                            Layout.preferredWidth: root._iconSize * 0.8
+                            Layout.preferredHeight: Layout.preferredWidth
+                            source: "/InstrumentValueIcons/exclamation-solid.svg"
+                            color: qgcPal.errorText
+                            fillMode: Image.PreserveAspectFit
+                            sourceSize.height: height
+                        }
+
+                        QGCLabel {
+                            objectName: rowDelegate._vehicle ? "fleetDuplicateText_" + rowDelegate._vehicle.id : ""
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            font.bold: true
+                            font.pointSize: root._smallFontPointSize
+                            color: qgcPal.errorText
+                            text: rowDelegate._vehicle ? qsTr("Two vehicles use MAV_SYSID %1").arg(rowDelegate._vehicle.id) : ""
+                        }
                     }
 
                     QGCLabel {

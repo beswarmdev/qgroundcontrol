@@ -36,6 +36,8 @@ Item {
     property bool   _layoutSpacing:         ScreenTools.defaultFontPixelWidth
     property bool   _showSingleVehicleUI:   true
 
+    QGCPalette { id: qgcPal }
+
     FlyViewOccluders {
         id:         _occluders
         pipView:    pipViewRect
@@ -173,6 +175,33 @@ Item {
     VehicleWarnings {
         anchors.centerIn:   parent
         z:                  QGroundControl.zOrderTopMost
+    }
+
+    Rectangle {
+        id:                     duplicateBanner
+        objectName:             "fleetDuplicateBanner"
+        anchors.top:            parent.top
+        anchors.topMargin:      _margins
+        anchors.horizontalCenter: parent.horizontalCenter
+        z:                      QGroundControl.zOrderTopMost
+        width:                  Math.min(parent.width * 0.5, ScreenTools.defaultFontPixelWidth * 70)
+        height:                 duplicateBannerText.implicitHeight + ScreenTools.defaultFontPixelHeight
+        radius:                 ScreenTools.defaultFontPixelWidth / 2
+        color:                  qgcPal.colorRed
+        visible:                _duplicateIds.length > 0
+
+        property var _duplicateIds: QGroundControl.multiVehicleManager.duplicateDetector.duplicateIds
+
+        QGCLabel {
+            id:                 duplicateBannerText
+            anchors.fill:       parent
+            anchors.margins:    ScreenTools.defaultFontPixelHeight / 2
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment:  Text.AlignVCenter
+            wrapMode:           Text.WordWrap
+            color:              qgcPal.mapWidgetBorderLight
+            text:               qsTr("Two drones are using MAV_SYSID %1. The ground station sees them as one vehicle and mixes their data. Land one of them, change its SYSID_THISMAV and reboot it.").arg(duplicateBanner._duplicateIds.join(", "))
+        }
     }
 
     Row {
