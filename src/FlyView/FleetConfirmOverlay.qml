@@ -82,7 +82,7 @@ Item {
     }
 
     function _text(text) {
-        return _selectionActive ? text.arg(selectedVehicleIds.length) : text
+        return _selectionActive && text.indexOf("%1") >= 0 ? text.arg(selectedVehicleIds.length) : text
     }
 
     visible: _currentStep > 0
