@@ -4,7 +4,9 @@
 
 #include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
+#include <QtCore/QMap>
 #include <QtCore/QObject>
+#include <QtCore/QPair>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
 #include <QtCore/QVariantMap>
@@ -14,6 +16,7 @@
 
 class QJSEngine;
 class QQmlEngine;
+class QTimer;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetProximityMonitorLog)
 
@@ -61,7 +64,24 @@ signals:
     void pairLeft(int vehicleA, int vehicleB, double closestDistance);
 
 private:
+    friend class FleetProximityMonitorTest;
+
+    struct Alert
+    {
+        double distance = 0;
+        double closest = 0;  ///< Smallest distance since the pair entered the alert
+    };
+
     explicit FleetProximityMonitor(QObject* parent = nullptr);
 
     void _evaluate();  ///< timer: builds the samples from MultiVehicleManager and calls evaluateSamples
+    void _speak(const QString& text);
+
+    QTimer* _timer = nullptr;
+    QMap<QPair<int, int>, Alert> _alerts;  ///< Key: (vehicleA, vehicleB), vehicleA < vehicleB
+    QVariantList _alertPairs;
+    QVariantMap _nearest;
+    qint64 _lastSpokenMs = 0;
+    bool _spoken = false;  ///< Something was said in the alert that is going on
+    std::function<void(const QString&)> _speaker;
 };
