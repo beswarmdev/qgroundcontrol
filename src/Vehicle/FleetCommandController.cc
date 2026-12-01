@@ -540,6 +540,14 @@ void FleetCommandController::_beginStaggered(quint32 id)
     }
 
     it->startsAtMs = 0;
+    // A vehicle whose link went while it waited for its turn gets no mission start, as when it was lost from the start
+    if ((_activeCommand == Command::StartMission) && it->vehicle &&
+        it->vehicle->vehicleLinkManager()->communicationLost()) {
+        it->detail = tr("comm lost");
+        _resolve(id, VehicleState::Skipped);
+        _settle();
+        return;
+    }
     if ((_activeCommand == Command::Takeoff) || (_activeCommand == Command::StartMission)) {
         it->attempt = 1;
     }

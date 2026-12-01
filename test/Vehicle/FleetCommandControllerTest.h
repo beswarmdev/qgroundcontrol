@@ -61,6 +61,7 @@ private slots:
     void _testStartMissionStaggered();
     void _testMissionItemCount();
     void _testStartMissionSkipsLost();
+    void _testStartMissionStaggeredSkipsLost();
 
 private:
     MockLink* _startLink(MAV_AUTOPILOT autopilot);

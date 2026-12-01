@@ -1476,4 +1476,49 @@ void FleetCommandControllerTest::_testStartMissionSkipsLost()
     QVERIFY(!lost->armed());
 }
 
+void FleetCommandControllerTest::_testStartMissionStaggeredSkipsLost()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const linkA = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const a = _connectVehicle(linkA, false);
+    QVERIFY(a);
+    MockLink* const linkB = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const b = _connectVehicle(linkB, false);
+    QVERIFY(b);
+    QVERIFY(_writeMission(a));
+    QVERIFY(_writeMission(b));
+    Vehicle* const first = (a->id() < b->id()) ? a : b;
+    Vehicle* const second = (first == a) ? b : a;
+    MockLink* const secondLink = (second == a) ? linkA : linkB;
+
+    // Long enough for the link loss to be noticed before the second vehicle's turn
+    constexpr int staggerMs = 8000;
+    FleetCommandController controller;
+    controller.setStaggerIntervalMs(staggerMs);
+    controller.startMissionAll();
+    QCOMPARE(_state(controller, second), int(FleetCommandController::VehicleState::Pending));
+    QCOMPARE(_step(controller, second), int(FleetCommandController::TakeoffStep::None));
+
+    _setCommLost(secondLink, true);
+    QTRY_VERIFY_WITH_TIMEOUT(second->vehicleLinkManager()->communicationLost(), staggerMs - 1000);
+    QCOMPARE(_step(controller, second), int(FleetCommandController::TakeoffStep::None));
+    secondLink->clearReceivedMavCommandCounts();
+
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, second), int(FleetCommandController::VehicleState::Skipped),
+                              staggerMs + TestTimeout::shortMs());
+    QCOMPARE(_detail(controller, second), QStringLiteral("comm lost"));
+    QCOMPARE(_step(controller, second), int(FleetCommandController::TakeoffStep::None));
+    QCOMPARE(_state(controller, first), int(FleetCommandController::VehicleState::Succeeded));
+    QVERIFY(!controller.busy());
+
+    _setCommLost(secondLink, false);
+    secondLink->waitForWorkerIdle();
+    QCOMPARE(secondLink->receivedMavCommandCount(MAV_CMD_DO_SET_MODE), 0);
+    QCOMPARE(secondLink->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
+    QVERIFY(!second->armed());
+}
+
 UT_REGISTER_TEST(FleetCommandControllerTest, TestLabel::Integration, TestLabel::Vehicle)
