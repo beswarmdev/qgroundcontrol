@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
@@ -42,6 +43,172 @@ Item {
     property bool _expanded: true
     // Read by _vehicleColor() so that bindings follow the colors, which are not properties
     property int _colorsRevision: 0
+    // Same for the groups and RTL layers, which the options and the vehicle rows show
+    property int _optionsRevision: 0
+    readonly property var _selectedVehicles: QGroundControl.multiVehicleManager.selectedVehicles
+    readonly property string _target: BeSwarmFleetSettings.target
+    readonly property var _targetIds: _computeTargetIds()
+    // An empty list of ids means every vehicle to the controller, so a target without vehicles must not send anything
+    readonly property bool _targetEmpty: _target !== "all" && _targetIds.length === 0
+    readonly property string _targetWord: _target === "all" ? qsTr("ALL") : (_target === "selected" ? qsTr("SELECTED") : qsTr("GROUP %1").arg(_target))
+
+    /// Ids the fleet commands go to; empty means every connected vehicle
+    function _computeTargetIds() {
+        _optionsRevision
+        const target = BeSwarmFleetSettings.target
+        let ids = []
+        if (target === "all") {
+            return ids
+        }
+        if (target === "selected") {
+            for (let i = 0; i < _selectedVehicles.count; i++) {
+                const selected = _selectedVehicles.get(i)
+                if (selected) {
+                    ids.push(selected.id)
+                }
+            }
+            return ids
+        }
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (vehicle && BeSwarmFleetSettings.vehicleGroup(vehicle.id) === target) {
+                ids.push(vehicle.id)
+            }
+        }
+        return ids
+    }
+
+    function _targetVehicles() {
+        let targets = []
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (vehicle && (_target === "all" || _targetIds.indexOf(vehicle.id) >= 0)) {
+                targets.push(vehicle)
+            }
+        }
+        return targets
+    }
+
+    function _countArmedAmong(vehicles) {
+        return vehicles.filter(vehicle => vehicle.armed).length
+    }
+
+    function _groupCount(group) {
+        _optionsRevision
+        let count = 0
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (vehicle && BeSwarmFleetSettings.vehicleGroup(vehicle.id) === group) {
+                count++
+            }
+        }
+        return count
+    }
+
+    function _layerGroupText(vehicle) {
+        _optionsRevision
+        if (!vehicle) {
+            return ""
+        }
+        let parts = []
+        const layer = FleetRtlLayers.layerFor(vehicle.id)
+        if (!isNaN(layer)) {
+            parts.push(qsTr("RTL %1 m").arg(layer))
+        }
+        const group = BeSwarmFleetSettings.vehicleGroup(vehicle.id)
+        if (group !== "") {
+            parts.push(qsTr("Group %1").arg(group))
+        }
+        return parts.join(" · ")
+    }
+
+    function _optionChoices(kind) {
+        switch (kind) {
+        case "target":
+            return [
+                { value: "all", title: qsTr("All"), text: qsTr("Every connected drone.") },
+                { value: "A", title: qsTr("Group %1").arg("A"), text: qsTr("%1 drones in the group.").arg(_groupCount("A")) },
+                { value: "B", title: qsTr("Group %1").arg("B"), text: qsTr("%1 drones in the group.").arg(_groupCount("B")) },
+                { value: "C", title: qsTr("Group %1").arg("C"), text: qsTr("%1 drones in the group.").arg(_groupCount("C")) },
+                { value: "selected", title: qsTr("Selected"), text: qsTr("Only the drones selected on the map.") }
+            ]
+        case "return":
+            return [
+                { value: "same", title: qsTr("Same altitude"), text: qsTr("Every drone returns at the RTL altitude it already has.") },
+                { value: "layers", title: qsTr("Layers"), text: qsTr("Each drone returns at its own altitude, one layer above the other, so they do not cross.") }
+            ]
+        }
+        return [
+            { value: "together", title: qsTr("Together"), text: qsTr("Every drone takes off or lands at the same time.") },
+            { value: "oneByOne", title: qsTr("One by one"), text: qsTr("A drone starts after the previous one. RTL never waits.") }
+        ]
+    }
+
+    function _currentChoice(kind) {
+        switch (kind) {
+        case "target":
+            return BeSwarmFleetSettings.target
+        case "return":
+            return BeSwarmFleetSettings.returnMode
+        }
+        return BeSwarmFleetSettings.takeoffLandMode
+    }
+
+    function _chipValueText(kind) {
+        switch (kind) {
+        case "target":
+            if (_target === "all") {
+                return qsTr("All")
+            }
+            return _target === "selected" ? qsTr("Selected") : qsTr("Group %1").arg(_target)
+        case "return":
+            return BeSwarmFleetSettings.returnMode === "layers" ? qsTr("Layers +%1 m").arg(BeSwarmFleetSettings.layerStepM) : qsTr("Same altitude")
+        }
+        return BeSwarmFleetSettings.takeoffLandMode === "oneByOne" ? qsTr("Every %1 s").arg(BeSwarmFleetSettings.staggerIntervalSec) : qsTr("Together")
+    }
+
+    function _chipChanged(kind) {
+        switch (kind) {
+        case "target":
+            return BeSwarmFleetSettings.target !== "all"
+        case "return":
+            return BeSwarmFleetSettings.returnMode !== "same"
+        }
+        return BeSwarmFleetSettings.takeoffLandMode !== "together"
+    }
+
+    function _chooseOption(kind, value) {
+        switch (kind) {
+        case "target":
+            BeSwarmFleetSettings.target = value
+            break
+        case "return":
+            if (value === "layers") {
+                if (!FleetRtlLayers.enabled) {
+                    FleetRtlLayers.enable(BeSwarmFleetSettings.layerBaseM, BeSwarmFleetSettings.layerStepM)
+                }
+            } else if (FleetRtlLayers.enabled) {
+                FleetRtlLayers.disable()
+            }
+            break
+        default:
+            BeSwarmFleetSettings.takeoffLandMode = value
+        }
+        optionsPopup.close()
+    }
+
+    function _applyLayerFields(baseText, stepText) {
+        const base = Number(baseText)
+        const step = Number(stepText)
+        if (isNaN(base) || isNaN(step) || base < 0 || step < 0) {
+            return
+        }
+        BeSwarmFleetSettings.layerBaseM = base
+        BeSwarmFleetSettings.layerStepM = step
+        if (FleetRtlLayers.enabled) {
+            FleetRtlLayers.enable(base, step)
+        }
+    }
 
     function _findCommonSbcVersion() {
         let counts = {}
@@ -207,7 +374,7 @@ Item {
         }
         confirmOverlay.show([{
             title: qsTr("LAND ALL VEHICLES"),
-            message: qsTr("%1 armed vehicles will land at their current position.").arg(_countArmedVehicles()),
+            message: qsTr("%1 armed vehicles will land at their current position.").arg(_countArmedAmong(_targetVehicles())),
             confirmText: qsTr("LAND ALL"),
             accentColor: qgcPal.colorRed
         }], function() { fleetController.landAll() })
@@ -217,8 +384,9 @@ Item {
         if (!confirmOverlay) {
             return
         }
-        const count = _vehicles.count
-        const armed = _countArmedVehicles()
+        const targets = _targetVehicles()
+        const count = targets.length
+        const armed = _countArmedAmong(targets)
         let message = qsTr("%1 vehicles will reboot their flight controller and lose their link until it restarts.").arg(count)
         if (armed > 0) {
             message += "\n" + qsTr("WARNING: %1 of them are ARMED.").arg(armed)
@@ -276,11 +444,9 @@ Item {
             return
         }
         let rows = []
-        for (let i = 0; i < _vehicles.count; i++) {
-            const vehicle = _vehicles.get(i)
-            if (vehicle) {
-                rows.push(_forceArmRow(vehicle))
-            }
+        const targets = _targetVehicles()
+        for (let i = 0; i < targets.length; i++) {
+            rows.push(_forceArmRow(targets[i]))
         }
         confirmOverlay.show([{
             title: qsTr("FORCE ARM VEHICLES"),
@@ -484,6 +650,7 @@ Item {
             fleetController.cancel()
             armReasonPopup.close()
             sbcPopup.close()
+            optionsPopup.close()
             if (root.confirmOverlay) {
                 root.confirmOverlay.cancel()
             }
@@ -502,6 +669,269 @@ Item {
 
         function onColorsChanged() {
             root._colorsRevision++
+        }
+    }
+
+    Connections {
+        target: BeSwarmFleetSettings
+
+        function onGroupsChanged() {
+            root._optionsRevision++
+        }
+    }
+
+    Connections {
+        target: FleetRtlLayers
+
+        function onLayersChanged() {
+            root._optionsRevision++
+        }
+    }
+
+    Binding {
+        target: fleetController
+        property: "targetVehicleIds"
+        value: root._targetIds
+    }
+
+    Binding {
+        target: fleetController
+        property: "staggerIntervalMs"
+        value: BeSwarmFleetSettings.takeoffLandMode === "oneByOne" ? BeSwarmFleetSettings.staggerIntervalSec * 1000 : 0
+    }
+
+    QGCPopupDialogFactory {
+        id: fleetGroupsDialogFactory
+        dialogComponent: fleetGroupsDialogComponent
+    }
+
+    Component {
+        id: fleetGroupsDialogComponent
+
+        FleetGroupsDialog { }
+    }
+
+    Popup {
+        id: optionsPopup
+        objectName: "fleetOptionsPopup"
+
+        // "target", "return" or "takeoff"
+        property string kind: "target"
+        property Item anchorItem: null
+        property real _arrowY: ScreenTools.defaultFontPixelHeight * 1.5
+        property real _closedMs: 0
+        property string _closedKind: ""
+
+        readonly property real _arrowSize: ScreenTools.defaultFontPixelHeight * 0.8
+
+        function openFor(kind, anchorItem) {
+            // A press outside closes the balloon before the click on its own chip arrives
+            if (_closedKind === kind && Date.now() - _closedMs < 300) {
+                _closedKind = ""
+                return
+            }
+            if (opened && optionsPopup.kind === kind) {
+                close()
+                return
+            }
+            optionsPopup.kind = kind
+            optionsPopup.anchorItem = anchorItem
+            _position()
+            open()
+        }
+
+        function _position() {
+            if (!parent || !anchorItem) {
+                return
+            }
+            const margin = ScreenTools.defaultFontPixelHeight
+            const anchorY = anchorItem.mapToItem(parent, 0, anchorItem.height / 2).y
+            const panelWindowY = parent.mapToItem(null, 0, 0).y
+            const windowHeight = parent.Window.height
+            let newY = anchorY - _arrowY
+            const minY = margin - panelWindowY
+            const maxY = windowHeight - margin - panelWindowY - implicitHeight
+            newY = Math.max(minY, Math.min(newY, Math.max(minY, maxY)))
+            x = -width - ScreenTools.defaultFontPixelWidth
+            y = newY
+            _arrowY = Math.max(_arrowSize, Math.min(anchorY - newY, implicitHeight - _arrowSize))
+        }
+
+        width: ScreenTools.defaultFontPixelWidth * 42 * 1.5
+        padding: ScreenTools.defaultFontPixelWidth
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onClosed: {
+            _closedKind = kind
+            _closedMs = Date.now()
+        }
+
+        background: Rectangle {
+            color: qgcPal.window
+            radius: ScreenTools.defaultFontPixelWidth / 2
+            border.color: qgcPal.borderSubtle
+            border.width: 1
+
+            // Behind the balloon, so only the half that points to the panel shows
+            Rectangle {
+                z: -1
+                x: parent.width - optionsPopup._arrowSize / 2
+                y: optionsPopup._arrowY - optionsPopup._arrowSize / 2
+                width: optionsPopup._arrowSize
+                height: optionsPopup._arrowSize
+                rotation: 45
+                color: qgcPal.window
+                border.color: qgcPal.borderSubtle
+                border.width: 1
+            }
+        }
+
+        contentItem: ColumnLayout {
+            spacing: ScreenTools.defaultFontPixelHeight / 2
+
+            Repeater {
+                model: root._optionChoices(optionsPopup.kind)
+
+                Rectangle {
+                    id: choiceRow
+                    objectName: "fleetOption_" + optionsPopup.kind + "_" + choiceRow.modelData.value
+
+                    required property var modelData
+
+                    readonly property bool _selected: root._currentChoice(optionsPopup.kind) === choiceRow.modelData.value
+
+                    Layout.fillWidth: true
+                    implicitHeight: choiceColumn.implicitHeight + root._margin * 2
+                    radius: root._margin
+                    color: "transparent"
+                    border.color: choiceRow._selected ? qgcPal.colorBlue : qgcPal.borderSubtle
+                    border.width: 1
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        color: qgcPal.colorBlue
+                        opacity: 0.22
+                        visible: choiceRow._selected
+                    }
+
+                    ColumnLayout {
+                        id: choiceColumn
+                        anchors.fill: parent
+                        anchors.margins: root._margin
+                        spacing: 0
+
+                        QGCLabel {
+                            font.bold: true
+                            font.pointSize: root._fontPointSize
+                            text: choiceRow.modelData.title
+                        }
+
+                        QGCLabel {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            font.pointSize: root._smallFontPointSize
+                            color: qgcPal.textSecondary
+                            text: choiceRow.modelData.text
+                        }
+                    }
+
+                    QGCMouseArea {
+                        anchors.fill: parent
+                        onClicked: root._chooseOption(optionsPopup.kind, choiceRow.modelData.value)
+                    }
+                }
+            }
+
+            QGCButton {
+                objectName: "fleetEditGroupsButton"
+                visible: optionsPopup.kind === "target"
+                pointSize: root._fontPointSize
+                text: qsTr("Edit groups…")
+                onClicked: {
+                    optionsPopup.close()
+                    fleetGroupsDialogFactory.open()
+                }
+            }
+
+            RowLayout {
+                visible: optionsPopup.kind === "return"
+                Layout.fillWidth: true
+                spacing: root._margin
+
+                QGCLabel {
+                    font.pointSize: root._fontPointSize
+                    text: qsTr("Base")
+                }
+
+                QGCTextField {
+                    id: layerBaseField
+                    objectName: "fleetLayerBaseField"
+                    Layout.preferredWidth: root._fieldWidth
+                    font.pointSize: root._fontPointSize
+                    numericValuesOnly: true
+                    text: String(BeSwarmFleetSettings.layerBaseM)
+                    onEditingFinished: root._applyLayerFields(text, layerStepField.text)
+                }
+
+                QGCLabel {
+                    font.pointSize: root._fontPointSize
+                    text: qsTr("m, step")
+                }
+
+                QGCTextField {
+                    id: layerStepField
+                    objectName: "fleetLayerStepField"
+                    Layout.preferredWidth: root._fieldWidth
+                    font.pointSize: root._fontPointSize
+                    numericValuesOnly: true
+                    text: String(BeSwarmFleetSettings.layerStepM)
+                    onEditingFinished: root._applyLayerFields(layerBaseField.text, text)
+                }
+
+                QGCLabel {
+                    font.pointSize: root._fontPointSize
+                    text: qsTr("m")
+                }
+            }
+
+            QGCLabel {
+                Layout.fillWidth: true
+                visible: optionsPopup.kind === "return"
+                wrapMode: Text.WordWrap
+                font.pointSize: root._smallFontPointSize
+                color: qgcPal.textSecondary
+                text: qsTr("Writes RTL_ALT_M on every drone now; \"Same altitude\" puts the old values back.")
+            }
+
+            RowLayout {
+                visible: optionsPopup.kind === "takeoff"
+                Layout.fillWidth: true
+                spacing: root._margin
+
+                QGCLabel {
+                    font.pointSize: root._fontPointSize
+                    text: qsTr("One by one: wait")
+                }
+
+                QGCTextField {
+                    objectName: "fleetStaggerField"
+                    Layout.preferredWidth: root._fieldWidth
+                    font.pointSize: root._fontPointSize
+                    numericValuesOnly: true
+                    text: String(BeSwarmFleetSettings.staggerIntervalSec)
+                    onEditingFinished: {
+                        const seconds = parseInt(text)
+                        if (!isNaN(seconds) && seconds > 0) {
+                            BeSwarmFleetSettings.staggerIntervalSec = seconds
+                        }
+                    }
+                }
+
+                QGCLabel {
+                    font.pointSize: root._fontPointSize
+                    text: qsTr("s between drones")
+                }
+            }
         }
     }
 
@@ -948,6 +1378,16 @@ Item {
                     }
 
                     QGCLabel {
+                        objectName: rowDelegate._vehicle ? "fleetLayerText_" + rowDelegate._vehicle.id : ""
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        elide: Text.ElideRight
+                        font.pointSize: root._smallFontPointSize
+                        color: qgcPal.colorBlue
+                        text: root._layerGroupText(rowDelegate._vehicle)
+                    }
+
+                    QGCLabel {
                         objectName: rowDelegate._vehicle ? "fleetIncompatibleText_" + rowDelegate._vehicle.id : ""
                         Layout.fillWidth: true
                         visible: rowDelegate._vehicle && !rowDelegate._vehicle.fleetFirmwareSupported
@@ -1016,6 +1456,87 @@ Item {
         }
 
         RowLayout {
+            objectName: "fleetOptionsRow"
+            Layout.fillWidth: true
+            spacing: root._margin
+            visible: root._expanded
+
+            Repeater {
+                model: [
+                    { kind: "target", name: "fleetTargetChip", label: qsTr("Target") },
+                    { kind: "return", name: "fleetReturnChip", label: qsTr("Return") },
+                    { kind: "takeoff", name: "fleetTakeoffChip", label: qsTr("Takeoff / land") }
+                ]
+
+                Rectangle {
+                    id: chip
+                    objectName: chip.modelData.name
+
+                    required property var modelData
+
+                    readonly property bool _changed: root._chipChanged(chip.modelData.kind)
+                    readonly property bool _balloonOpen: optionsPopup.opened && optionsPopup.kind === chip.modelData.kind
+
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: chipColumn.implicitHeight + root._margin
+                    radius: root._margin
+                    color: "transparent"
+                    border.color: chip._changed || chip._balloonOpen ? qgcPal.colorBlue : qgcPal.borderSubtle
+                    border.width: 1
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        color: qgcPal.colorBlue
+                        opacity: 0.22
+                        visible: chip._changed
+                    }
+
+                    ColumnLayout {
+                        id: chipColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: root._margin
+                        spacing: 0
+
+                        QGCLabel {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font.pointSize: root._smallFontPointSize
+                            color: qgcPal.textSecondary
+                            text: chip.modelData.label
+                        }
+
+                        QGCLabel {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font.bold: chip._changed
+                            font.pointSize: root._smallFontPointSize
+                            text: root._chipValueText(chip.modelData.kind) + " ▾"
+                        }
+                    }
+
+                    QGCMouseArea {
+                        anchors.fill: parent
+                        onClicked: optionsPopup.openFor(chip.modelData.kind, chip)
+                    }
+                }
+            }
+        }
+
+        QGCLabel {
+            objectName: "fleetTargetEmptyText"
+            Layout.fillWidth: true
+            visible: root._expanded && root._targetEmpty
+            wrapMode: Text.WordWrap
+            font.pointSize: root._smallFontPointSize
+            color: qgcPal.warningText
+            text: qsTr("No vehicle is in the target: the commands are off.")
+        }
+
+        RowLayout {
             objectName: "fleetRtlRow"
             Layout.fillWidth: true
             spacing: root._margin
@@ -1024,9 +1545,10 @@ Item {
             QGCButton {
                 objectName: "fleetRtlAllButton"
                 Layout.fillWidth: true
+                enabled: !root._targetEmpty
                 pointSize: root._fontPointSize
                 heightFactor: 0.3 * root.contentScale
-                text: qsTr("RTL ALL")
+                text: qsTr("RTL %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorYellow
                 textColor: qgcPal.mapWidgetBorderDark
                 onClicked: fleetController.rtlAll()
@@ -1042,9 +1564,10 @@ Item {
             QGCButton {
                 objectName: "fleetTakeoffAllButton"
                 Layout.fillWidth: true
+                enabled: !root._targetEmpty
                 pointSize: root._fontPointSize
                 heightFactor: 0.3 * root.contentScale
-                text: qsTr("TAKEOFF ALL %1 m").arg(fleetController.takeoffAltitude)
+                text: qsTr("TAKEOFF %1 %2 m").arg(root._targetWord).arg(fleetController.takeoffAltitude)
                 backgroundColor: qgcPal.colorGreen
                 textColor: qgcPal.mapWidgetBorderDark
                 onClicked: fleetController.takeoffAll()
@@ -1053,9 +1576,10 @@ Item {
             QGCButton {
                 objectName: "fleetLandAllButton"
                 Layout.fillWidth: true
+                enabled: !root._targetEmpty
                 pointSize: root._fontPointSize
                 heightFactor: 0.3 * root.contentScale
-                text: qsTr("LAND ALL")
+                text: qsTr("LAND %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorRed
                 textColor: qgcPal.mapWidgetBorderLight
                 onClicked: root._confirmLand()
@@ -1071,10 +1595,10 @@ Item {
             QGCButton {
                 objectName: "fleetForceArmAllButton"
                 Layout.fillWidth: true
-                enabled: root._armedCount < root._vehicles.count
+                enabled: !root._targetEmpty && root._countArmedAmong(root._targetVehicles()) < root._targetVehicles().length
                 pointSize: root._fontPointSize
                 heightFactor: 0.3 * root.contentScale
-                text: qsTr("FORCE ARM ALL")
+                text: qsTr("FORCE ARM %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorRed
                 textColor: qgcPal.mapWidgetBorderLight
                 onClicked: root._confirmForceArm()
@@ -1083,9 +1607,10 @@ Item {
             QGCButton {
                 objectName: "fleetRebootAllButton"
                 Layout.fillWidth: true
+                enabled: !root._targetEmpty
                 pointSize: root._fontPointSize
                 heightFactor: 0.3 * root.contentScale
-                text: qsTr("REBOOT ALL")
+                text: qsTr("REBOOT %1").arg(root._targetWord)
                 backgroundColor: qgcPal.colorOrange
                 textColor: qgcPal.mapWidgetBorderDark
                 onClicked: root._confirmReboot()
