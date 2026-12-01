@@ -350,8 +350,12 @@ void FleetFlightRecorder::_sample()
         const int id = static_cast<int>(vehicle->id());
         const QVariantMap closest = nearest.value(QString::number(id)).toMap();
         if (!closest.isEmpty()) {
-            _log->closestApproach(id, closest.value(QStringLiteral("vehicleId")).toInt(), now,
-                                  closest.value(QStringLiteral("distance")).toDouble());
+            const int otherId = closest.value(QStringLiteral("vehicleId")).toInt();
+            const Vehicle* const other = MultiVehicleManager::instance()->getVehicleById(static_cast<quint32>(otherId));
+            // As for the alert, one of the two must fly: the spacing of parked vehicles is no approach
+            if (vehicle->underway() || (other && other->underway())) {
+                _log->closestApproach(id, otherId, now, closest.value(QStringLiteral("distance")).toDouble());
+            }
         }
 
         FleetFlightLog::VehicleSample sample;

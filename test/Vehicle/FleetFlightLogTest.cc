@@ -5,11 +5,15 @@
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryDir>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QSignalSpy>
 
 #include "BeSwarmFleetSettings.h"
+#include "Fact.h"
+#include "FactGroup.h"
+#include "FleetCommandController.h"
 #include "FleetFlightLog.h"
 #include "FleetFlightRecorder.h"
 #include "FleetProximityMonitor.h"
@@ -394,46 +398,6 @@ void FleetFlightLogTest::_testRecorderSavesFile()
     QVERIFY(QFile::remove(path));
 }
 
-void FleetFlightLogTest::_testRecorderClosestFromNearest()
-{
-    if (!apmFirmwareSupported()) {
-        QSKIP("ArduPilot firmware not supported");
-    }
-
-    Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
-    QVERIFY(a);
-    Vehicle* const b = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
-    QVERIFY(b);
-
-    // The MockLink vehicles stand side by side; no alert, since neither flies
-    FleetProximityMonitor* const monitor = FleetProximityMonitor::instance();
-    QTRY_VERIFY_WITH_TIMEOUT(
-        monitor->nearest().contains(QString::number(a->id())) && monitor->nearest().contains(QString::number(b->id())),
-        FleetProximityMonitor::kIntervalMs + TestTimeout::longMs());
-    const double apart =
-        monitor->nearest().value(QString::number(a->id())).toMap().value(QStringLiteral("distance")).toDouble();
-
-    FleetFlightRecorder* const recorder = FleetFlightRecorder::instance();
-    QSignalSpy endedSpy(recorder, &FleetFlightRecorder::flightEnded);
-    QVERIFY(endedSpy.isValid());
-    a->setArmed(true, false);
-    QTRY_VERIFY_WITH_TIMEOUT(recorder->flightActive(), TestTimeout::longMs());
-    a->setArmed(false, false);
-    QTRY_COMPARE_WITH_TIMEOUT(endedSpy.count(), 1, TestTimeout::longMs());
-
-    const QString fileName = endedSpy[0][0].toString();
-    const QJsonObject flight = QJsonObject::fromVariantMap(recorder->loadFlight(fileName));
-    const QJsonObject vehicle = flightVehicle(flight, static_cast<int>(a->id()));
-    QCOMPARE(vehicle.value(QStringLiteral("closestId")).toInt(), static_cast<int>(b->id()));
-    QVERIFY2(
-        qAbs(vehicle.value(QStringLiteral("closestM")).toDouble() - apart) < 0.5,
-        qPrintable(QStringLiteral("%1 vs %2").arg(vehicle.value(QStringLiteral("closestM")).toDouble()).arg(apart)));
-    QCOMPARE(flightTotals(flight).value(QStringLiteral("proximityAlerts")).toInt(), 0);
-    QVERIFY(flightTotals(flight).value(QStringLiteral("closest")).isObject());
-
-    QVERIFY(QFile::remove(QDir(recorder->folder()).filePath(fileName)));
-}
-
 void FleetFlightLogTest::_testRecorderClosestFromAlert()
 {
     if (!apmFirmwareSupported()) {
@@ -484,6 +448,77 @@ void FleetFlightLogTest::_testRecorderClosestFromAlert()
     QCOMPARE(flightVehicle(flight, id).value(QStringLiteral("closestId")).toInt(), otherId);
 
     QVERIFY(QFile::remove(QDir(recorder->folder()).filePath(fileName)));
+}
+
+void FleetFlightLogTest::_testRecorderClosestOnlyWhileFlying()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+
+    // The MockLink vehicles stand side by side
+    Vehicle* const flyer = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(flyer);
+    Vehicle* const parked = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(parked);
+    FleetProximityMonitor* const monitor = FleetProximityMonitor::instance();
+    QTRY_VERIFY_WITH_TIMEOUT(monitor->nearest().contains(QString::number(flyer->id())) &&
+                                 monitor->nearest().contains(QString::number(parked->id())),
+                             FleetProximityMonitor::kIntervalMs + TestTimeout::longMs());
+
+    FleetFlightRecorder* const recorder = FleetFlightRecorder::instance();
+    QSignalSpy endedSpy(recorder, &FleetFlightRecorder::flightEnded);
+    QVERIFY(endedSpy.isValid());
+    const auto flightOf = [&](int index) {
+        return QJsonObject::fromVariantMap(recorder->loadFlight(endedSpy[index][0].toString()));
+    };
+
+    // Armed but on the ground: the spacing of parked vehicles is no approach
+    parked->setArmed(true, false);
+    QTRY_VERIFY_WITH_TIMEOUT(recorder->flightActive(), TestTimeout::longMs());
+    parked->setArmed(false, false);
+    QTRY_COMPARE_WITH_TIMEOUT(endedSpy.count(), 1, TestTimeout::longMs());
+    const QJsonObject groundFlight = flightOf(0);
+    QVERIFY2(
+        flightVehicle(groundFlight, static_cast<int>(parked->id())).value(QStringLiteral("closestM")).isNull(),
+        qPrintable(QString::number(
+            flightVehicle(groundFlight, static_cast<int>(parked->id())).value(QStringLiteral("closestM")).toDouble())));
+    QVERIFY(flightTotals(groundFlight).value(QStringLiteral("closest")).isNull());
+
+    // One of the pair takes off: from then on the distance counts
+    FleetCommandController takeoff;
+    takeoff.setTargetVehicleIds({QVariant::fromValue(flyer->id())});
+    takeoff.takeoffAll();
+    QTRY_VERIFY_WITH_TIMEOUT(flyer->underway(), 2 * FleetCommandController::kTakeoffStepTimeoutMs +
+                                                    FleetCommandController::kTakeoffClimbTimeoutMs);
+    const Fact* const altitude = flyer->vehicleFactGroup()->getFact(QStringLiteral("altitudeRelative"));
+    QTRY_VERIFY_WITH_TIMEOUT(altitude->rawValue().toDouble() >= (FleetCommandController::kTakeoffAltitudeMeters - 0.5),
+                             TestTimeout::longMs());
+    // Arming the parked vehicle takes a sample at once, with the other one of the pair in the air
+    parked->setArmed(true, false);
+    QTRY_VERIFY_WITH_TIMEOUT(parked->armed(), TestTimeout::longMs());
+    parked->setArmed(false, false);
+    QTRY_VERIFY_WITH_TIMEOUT(!parked->armed(), TestTimeout::longMs());
+    flyer->setArmed(false, false);
+    QTRY_COMPARE_WITH_TIMEOUT(endedSpy.count(), 2, TestTimeout::longMs());
+
+    const QJsonObject airFlight = flightOf(1);
+    const QJsonObject flyerRecord = flightVehicle(airFlight, static_cast<int>(flyer->id()));
+    QVERIFY(!flyerRecord.value(QStringLiteral("closestM")).isNull());
+    QCOMPARE(flyerRecord.value(QStringLiteral("closestId")).toInt(), static_cast<int>(parked->id()));
+    QCOMPARE(flightVehicle(airFlight, static_cast<int>(parked->id())).value(QStringLiteral("closestId")).toInt(),
+             static_cast<int>(flyer->id()));
+    QVERIFY(flightTotals(airFlight).value(QStringLiteral("closest")).isObject());
+
+    for (int i = 0; i < endedSpy.count(); i++) {
+        QVERIFY(QFile::remove(QDir(recorder->folder()).filePath(endedSpy[i][0].toString())));
+    }
 }
 
 void FleetFlightLogTest::_testSaveIncompleteStopsRecording()

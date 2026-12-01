@@ -22,8 +22,8 @@ private slots:
     void _testClosestApproachWithoutAlert();
     void _testClosestApproachDuringAlert();
     void _testRecorderSavesFile();
-    void _testRecorderClosestFromNearest();
     void _testRecorderClosestFromAlert();
+    void _testRecorderClosestOnlyWhileFlying();
     /// Last: the recorder stops recording for good, as when the program closes
     void _testSaveIncompleteStopsRecording();
 
