@@ -338,6 +338,72 @@ Rectangle {
                     }
                 }
             }
+
+            QGCLabel {
+                Layout.topMargin: root._margins
+                text: qsTr("Proximity alert")
+                font.bold: true
+            }
+
+            QGCCheckBox {
+                objectName: "fleetSettings_proximityEnabled"
+                text: qsTr("Warn when two vehicles get too close")
+                checked: BeSwarmFleetSettings.proximityAlertEnabled
+                onClicked: BeSwarmFleetSettings.proximityAlertEnabled = checked
+            }
+
+            QGCLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("A red band at the top of the window, a spoken warning and a red circle on the map show when another vehicle comes inside the radius around a vehicle, as long as at least one of the two is flying. The band and the speech show on every screen.")
+            }
+
+            RowLayout {
+                spacing: ScreenTools.defaultFontPixelWidth
+                enabled: BeSwarmFleetSettings.proximityAlertEnabled
+
+                QGCLabel {
+                    text: qsTr("Radius")
+                }
+
+                QGCTextField {
+                    objectName: "fleetSettings_proximityRadius"
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
+                    numericValuesOnly: true
+                    showUnits: true
+                    unitsLabel: qsTr("m")
+                    text: String(BeSwarmFleetSettings.proximityRadiusM)
+                    // BeSwarmFleetSettings::kMinProximityRadiusM and kMaxProximityRadiusM, which QML cannot read
+                    validator: DoubleValidator {
+                        bottom: 0.5
+                        top: 100
+                        decimals: 1
+                        notation: DoubleValidator.StandardNotation
+                        // parseFloat below reads a dot
+                        locale: "C"
+                    }
+                    onEditingFinished: {
+                        const radius = parseFloat(text)
+                        if (!isNaN(radius)) {
+                            BeSwarmFleetSettings.proximityRadiusM = radius
+                        }
+                    }
+                }
+            }
+
+            QGCLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: qgcPal.textSecondary
+                text: qsTr("Distance in 3D between the positions of the vehicles, from 0.5 to 100 m.")
+            }
+
+            QGCLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: qgcPal.warningText
+                text: qsTr("Common GPS is off by 1 to 3 m, so with a small radius the alert can sound when the vehicles are apart and stay quiet when they are close. For a small radius, use RTK.")
+            }
         }
     }
 }

@@ -631,6 +631,15 @@ ApplicationWindow {
         }
     }
 
+    // Below the toolbar of every view and tool, under the confirmation of the fleet commands and the dialogs
+    FleetProximityBanner {
+        anchors.left:       parent.left
+        anchors.right:      parent.right
+        anchors.top:        parent.top
+        anchors.topMargin:  ScreenTools.toolbarHeight
+        z:                  QGroundControl.zOrderTopMost + 1
+    }
+
     // Over the views and the tool drawer, below the toolbar, so the fleet commands can be confirmed from any of them
     FleetConfirmOverlay {
         id:                 fleetCommandConfirmOverlay

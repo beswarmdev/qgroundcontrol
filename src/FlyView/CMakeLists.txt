@@ -19,6 +19,7 @@ qt_add_qml_module(
         FleetGroupsDialog.qml
         FleetLogsWindow.qml
         FleetOperatorLogWindow.qml
+        FleetProximityBanner.qml
         FleetArmReasonPopup.qml
         FleetMessagesWindow.qml
         FleetSbcPopup.qml

@@ -258,6 +258,47 @@ GeoMapView {
         }
     }
 
+    // Fleet proximity alert: a red circle around each pair of vehicles that are too close, with their distance
+    Repeater {
+        model: FleetProximityMonitor.alertPairs
+
+        Item {
+            id: proximityPair
+            objectName: "fleetProximityMapItem_" + proximityPair.modelData.vehicleA + "_" + proximityPair.modelData.vehicleB
+
+            required property var modelData
+
+            readonly property var _vehicleA: QGroundControl.multiVehicleManager.getVehicleById(proximityPair.modelData.vehicleA)
+            readonly property var _vehicleB: QGroundControl.multiVehicleManager.getVehicleById(proximityPair.modelData.vehicleB)
+            readonly property var _center: {
+                if (!_vehicleA || !_vehicleB || !_vehicleA.coordinate.isValid || !_vehicleB.coordinate.isValid) {
+                    return QtPositioning.coordinate()
+                }
+                const from = _vehicleA.coordinate
+                return from.atDistanceAndAzimuth(from.distanceTo(_vehicleB.coordinate) / 2, from.azimuthTo(_vehicleB.coordinate))
+            }
+
+            visible: _center.isValid
+
+            GeoMapCircle {
+                scene: root.scene
+                surfaceModel: root.surfaceModel
+                center: proximityPair._center
+                radiusMeters: proximityPair.modelData.distance / 2 + 1
+                strokeColor: QGroundControl.globalPalette.colorRed
+                altitudeMode: GeoMapItem.ClampToGround
+            }
+
+            GeoMapMissionLabel {
+                scene: root.scene
+                surfaceModel: root.surfaceModel
+                coordinate: proximityPair._center
+                altitudeMode: GeoMapItem.ClampToGround
+                label: qsTr("%1 m").arg(Number(proximityPair.modelData.distance).toFixed(1))
+            }
+        }
+    }
+
     // ADS-B traffic
     Repeater {
         model: QGroundControl.adsbVehicleManager.adsbVehicles
