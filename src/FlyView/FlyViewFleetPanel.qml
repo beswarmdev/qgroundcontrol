@@ -51,6 +51,10 @@ Item {
     // An empty list of ids means every vehicle to the controller, so a target without vehicles must not send anything
     readonly property bool _targetEmpty: _target !== "all" && _targetIds.length === 0
     readonly property string _targetWord: _target === "all" ? qsTr("ALL") : (_target === "selected" ? qsTr("SELECTED") : qsTr("GROUP %1").arg(_target))
+    // The summary and the Stop button of a command may take the panel above its maximum height: the panel grows
+    // upwards, so the buttons keep their place instead of moving down when they appear
+    readonly property real _commandExtrasHeight: (summaryLabel.visible ? summaryLabel.implicitHeight + column.spacing : 0) +
+                                                 (stopButton.visible ? stopButton.implicitHeight + column.spacing : 0)
 
     /// Ids the fleet commands go to; empty means every connected vehicle
     function _computeTargetIds() {
@@ -625,7 +629,7 @@ Item {
     }
 
     width: ScreenTools.defaultFontPixelWidth * 36 * contentScale
-    height: Math.min(maximumHeight, column.implicitHeight + _margin * 2)
+    height: Math.min(maximumHeight + _commandExtrasHeight, column.implicitHeight + _margin * 2)
     visible: !QGroundControl.videoManager.fullScreen && _vehicles.count > 0
 
     QGCPalette { id: qgcPal }
@@ -1437,6 +1441,7 @@ Item {
 
         // Above the action rows: the panel grows upwards, so the buttons stay where the finger last was
         QGCLabel {
+            id: summaryLabel
             objectName: "fleetSummary"
             Layout.fillWidth: true
             visible: fleetController.activeCommand !== FleetCommandController.Command.None
@@ -1446,6 +1451,7 @@ Item {
         }
 
         QGCButton {
+            id: stopButton
             objectName: "fleetStopButton"
             Layout.fillWidth: true
             visible: fleetController.busy
