@@ -4,7 +4,11 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QStringList>
+#include <QtCore/QVariantList>
 #include <QtQmlIntegration/QtQmlIntegration>
+
+class QTimer;
+class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(FleetGoNoGoLog)
 
@@ -76,6 +80,19 @@ signals:
     void resultsChanged();
 
 private:
+    struct Row
+    {
+        int vehicleId = 0;
+        Result result = Result::Check;
+        QVariantList checks;
+    };
+
+    void _rebuild();
+    QVariantList _evaluate(Vehicle* vehicle, const QString& commonFirmware, bool fleetMixed,
+                           const QString& commonSbcVersion, int slot, Result* result) const;
+
+    QList<Row> _rows;
+    QTimer* _timer = nullptr;
     Result _fleetResult = Result::Go;
     int _goCount = 0;
     int _checkCount = 0;
