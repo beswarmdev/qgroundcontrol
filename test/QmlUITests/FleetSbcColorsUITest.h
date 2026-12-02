@@ -23,6 +23,7 @@ private slots:
 
     void _testSbcLabelAndBalloon();
     void _testVehicleColor();
+    void _testMapIconColors();
     void _testDuplicateBanner();
     void _testTargetGroupAndLayers();
     void _testFleetSettingsPage();

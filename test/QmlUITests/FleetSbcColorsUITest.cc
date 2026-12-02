@@ -278,6 +278,72 @@ void FleetSbcColorsUITest::_testVehicleColor()
                     });
 }
 
+void FleetSbcColorsUITest::_testMapIconColors()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink>, Vehicle* active) {
+            BeSwarmFleetSettings* const fleet = BeSwarmFleetSettings::instance();
+            fleet->setAutoColors(true);
+            fleet->removeVehicleColor(static_cast<int>(active->id()));
+
+            QPointer<MockLink> secondLink;
+            Vehicle* other = nullptr;
+            _connectSecondArduCopter(secondLink, other);
+            if (QTest::currentTestFailed()) {
+                return;
+            }
+            const auto disconnectSecond = qScopeGuard([this, &secondLink] { _disconnectSecondArduCopter(secondLink); });
+            fleet->removeVehicleColor(static_cast<int>(other->id()));
+            MultiVehicleManager::instance()->setActiveVehicle(active);
+
+            const auto property = [this](const QString& prefix, const Vehicle* vehicle, const char* name) {
+                return _visibleItemProperty(_vehicleObjectName(prefix, vehicle), name);
+            };
+            const QString fill = QStringLiteral("vehicleMapIconFill_");
+            const QString outline = QStringLiteral("vehicleMapIconOutline_");
+            const QString icon = QStringLiteral("vehicleMapIcon_");
+            const QString plain = QStringLiteral("vehicleMapIconPlain_");
+            const QColor light(QStringLiteral("#ffffff"));
+            const QColor dark(QStringLiteral("#000000"));
+
+            // Every vehicle shows its exact fleet color, opaque, and the active one has the white outline
+            for (const Vehicle* const vehicle : {active, other}) {
+                QTRY_COMPARE_WITH_TIMEOUT(property(fill, vehicle, "color").value<QColor>(),
+                                          fleet->vehicleColor(static_cast<int>(vehicle->id())),
+                                          TestTimeout::mediumMs());
+                QTRY_COMPARE_WITH_TIMEOUT(property(icon, vehicle, "opacity").toReal(), 1.0, TestTimeout::shortMs());
+                QVERIFY2(!property(plain, vehicle, "visible").isValid(), "The plain icon shows over the fleet color");
+            }
+            QTRY_COMPARE_WITH_TIMEOUT(property(outline, active, "color").value<QColor>(), light,
+                                      TestTimeout::shortMs());
+            QTRY_COMPARE_WITH_TIMEOUT(property(outline, other, "color").value<QColor>(), dark, TestTimeout::shortMs());
+
+            // A chosen color shows on the map at once
+            const QColor chosen(QStringLiteral("#ffd24d"));
+            fleet->setVehicleColor(static_cast<int>(other->id()), chosen);
+            QTRY_COMPARE_WITH_TIMEOUT(property(fill, other, "color").value<QColor>(), chosen, TestTimeout::shortMs());
+
+            // The white outline follows the active vehicle
+            MultiVehicleManager::instance()->setActiveVehicle(other);
+            QTRY_COMPARE_WITH_TIMEOUT(property(outline, other, "color").value<QColor>(), light, TestTimeout::shortMs());
+            QTRY_COMPARE_WITH_TIMEOUT(property(outline, active, "color").value<QColor>(), dark, TestTimeout::shortMs());
+
+            // Without a fleet color a vehicle keeps the QGC icon, half transparent when it is not the active one
+            MultiVehicleManager::instance()->setActiveVehicle(active);
+            fleet->setAutoColors(false);
+            fleet->removeVehicleColor(static_cast<int>(other->id()));
+            QTRY_VERIFY_WITH_TIMEOUT(property(plain, other, "visible").isValid(), TestTimeout::shortMs());
+            QVERIFY2(!property(fill, other, "visible").isValid(), "The fleet color shows without a fleet color");
+            QTRY_COMPARE_WITH_TIMEOUT(property(icon, other, "opacity").toReal(), 0.5, TestTimeout::shortMs());
+            QTRY_COMPARE_WITH_TIMEOUT(property(icon, active, "opacity").toReal(), 1.0, TestTimeout::shortMs());
+        });
+}
+
 void FleetSbcColorsUITest::_testDuplicateBanner()
 {
     if (!apmFirmwareSupported()) {

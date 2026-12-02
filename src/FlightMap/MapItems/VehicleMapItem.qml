@@ -1,7 +1,6 @@
 import QtQuick
 import QtLocation
 import QtPositioning
-import QtQuick.Effects
 
 import QGroundControl
 import QGroundControl.Controls
@@ -39,9 +38,11 @@ MapQuickItem {
 
     sourceItem: Item {
         id:         vehicleItem
+        objectName: vehicle ? "vehicleMapIcon_" + vehicle.id : ""
         width:      vehicleIcon.width
         height:     vehicleIcon.height
-        opacity:    vehicle === _activeVehicle ? 1.0 : 0.5
+        // A fleet color stays whole so that it matches the panel; the active vehicle stands out by its outline
+        opacity:    (vehicle === _activeVehicle || _root._hasFleetColor) ? 1.0 : 0.5
 
         Repeater {
             model: vehicle ? vehicle.gimbalController.gimbals : []
@@ -107,20 +108,45 @@ MapQuickItem {
 
         Image {
             id:                 vehicleIcon
+            objectName:         vehicle ? "vehicleMapIconPlain_" + vehicle.id : ""
             source:             vehicle ? vehicle.vehicleImageOpaque : ""
             mipmap:             true
             width:              _root.size
             sourceSize.width:   _root.size
             fillMode:           Image.PreserveAspectFit
-            layer.enabled:      _root._hasFleetColor
-            layer.effect: MultiEffect {
-                colorization:       0.9
-                colorizationColor:  _root._hasFleetColor ? _root._fleetColor : "transparent"
-            }
+            visible:            !_root._hasFleetColor
             transform: Rotation {
                 origin.x:       vehicleIcon.width  / 2
                 origin.y:       vehicleIcon.height / 2
                 angle:          isNaN(heading) ? 0 : heading
+            }
+        }
+
+        // The icon's silhouette in the exact fleet color, over a larger one that outlines it
+        Item {
+            id:             fleetIcon
+            anchors.fill:   vehicleIcon
+            visible:        _root._hasFleetColor
+            transform: Rotation {
+                origin.x:       fleetIcon.width  / 2
+                origin.y:       fleetIcon.height / 2
+                angle:          isNaN(heading) ? 0 : heading
+            }
+
+            QGCColoredImage {
+                objectName:         vehicle ? "vehicleMapIconOutline_" + vehicle.id : ""
+                anchors.centerIn:   parent
+                width:              parent.width * 1.2
+                height:             parent.height * 1.2
+                source:             vehicle ? vehicle.vehicleImageOpaque : ""
+                color:              vehicle === _root._activeVehicle ? qgcPal.mapWidgetBorderLight : qgcPal.mapWidgetBorderDark
+            }
+
+            QGCColoredImage {
+                objectName:     vehicle ? "vehicleMapIconFill_" + vehicle.id : ""
+                anchors.fill:   parent
+                source:         vehicle ? vehicle.vehicleImageOpaque : ""
+                color:          _root._hasFleetColor ? _root._fleetColor : "transparent"
             }
         }
 
