@@ -96,6 +96,9 @@ seis funções novas para voar vários drones ao mesmo tempo:
   ("Send N times, every N s") e confirmação quando o modo muda.
 - Drones no chão: "Skipped (not flying)". Firmware sem modo de pausa: "Unsupported". Sem link: reenviado como
   RTL e LAND, com "May not arrive (comm lost)" na confirmação.
+- Um drone que está decolando ou começando a missão (armando, subindo, ou com o START aceito e ainda sem voar)
+  também para: aparece como "Brake (stops its takeoff)", e os passos escalonados que faltam do TAKEOFF ou do
+  START MISSION são cancelados.
 - Confirmação de uma etapa, como RTL e LAND, com a lista "Vehicle / Now / Will be". Um drone em missão aparece como
   "Brake (leaves its mission)".
 - Registro no Operator log como os outros comandos.
@@ -168,12 +171,16 @@ seis funções novas para voar vários drones ao mesmo tempo:
 - **Aplicação**: a missão do plano é convertida em `MissionItem`s, como no envio normal. Para cada drone, cópia com:
   - itens com coordenada (waypoints, loiter, land, spline, takeoff…): latitude e longitude deslocadas X metros para
     leste e Y para norte; altitude + Z, em qualquer referência de altitude;
+  - os itens de pouso (land, VTOL land, payload place) só mudam de latitude e longitude: o drone desce até o chão,
+    então o Z não separa os pontos de pouso;
   - o item 0 (home) e os itens de ROI não são deslocados: a câmera de todos aponta para o mesmo ponto;
   - itens sem coordenada ficam iguais.
   A cópia vai para o drone pelo `missionManager()->writeMissionItems()`.
-- **Verificações**, refeitas a cada mudança:
+- **Verificações**, refeitas a cada mudança enquanto o painel está visível:
   - **Bloqueia o envio (vermelho)**: dois drones com offsets a menos que o raio de proximidade um do outro, ou seja,
     juntos dentro da esfera mesmo voando lado a lado no tempo.
+  - **Bloqueia o envio (vermelho)**: os pontos de pouso de dois drones a menos que o raio na horizontal. Com o passo
+    padrão (só Z), um plano que termina em pouso precisa de offset em X ou Y.
   - **Só avisa (laranja)**: os trajetos deslocados de dois drones chegam a menos que o raio quando se ignora o tempo
     (distância mínima entre as polilinhas 3D, incluindo a subida de cada drone a partir de onde está até o primeiro
     waypoint). Texto: "apart only while they fly in step". Em voo, o alerta de proximidade cobre esse caso.
@@ -197,13 +204,16 @@ seis funções novas para voar vários drones ao mesmo tempo:
   - respeita "Takeoff / land: One by one" e o intervalo do escalonamento;
   - drone sem missão: "Skipped (no mission)"; sem link: "Skipped (comm lost)", conferido de novo na vez de cada
     drone escalonado;
-  - confirmação com "Now / Will" por drone.
+  - confirmação com "Now / Will" por drone; o comando age só nos drones que a confirmação mostrou partindo. Um drone
+    que mudou depois (ganhou missão, voltou o link) fica "Skipped (not confirmed)".
 
 ### 7. Resumo do voo da frota (página 16)
 
 - Novo objeto C++ **FleetFlightRecorder**, sempre ativo:
   - **Voo da frota**: começa quando um drone arma e nenhum estava armado; termina quando nenhum drone com link está
-    armado. Um drone que perde o link e não volta tem os dados encerrados na hora da perda.
+    armado e nenhum drone armado perdeu o link há menos de 60 s (o link de todos pode cair junto, com os drones no
+    ar). Se o link volta com o drone armado nesse tempo, o voo continua. Um drone que perde o link e não volta tem
+    os dados encerrados na hora da perda, e o voo termina na hora da última perda.
   - **Por drone**, amostras a 1 Hz entre armar e desarmar:
     - tempo de voo, altura máxima, maior distância de casa, distância percorrida (soma dos deslocamentos horizontais);
     - bateria no início e no fim e menor tensão;

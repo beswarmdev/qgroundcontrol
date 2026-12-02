@@ -301,7 +301,10 @@ Padrões: `proximityAlertEnabled = true`, `proximityRadiusM = 2.0` (valores fora
 
     Q_INVOKABLE void holdAll();
     Q_INVOKABLE void setModeAll(const QString& mode);
-    Q_INVOKABLE void startMissionAll();
+    /// Acts only on these ids: the rows the confirmation showed as starting
+    Q_INVOKABLE void startMissionAll(const QVariantList& vehicleIds);
+    /// Armed or arming for a takeoff or a mission start, not yet underway: HOLD ALL stops it too
+    Q_INVOKABLE bool isTakingOff(int vehicleId) const;
     /// Flight modes every connected target vehicle has, in the order of the vehicle with the lowest id
     Q_INVOKABLE QStringList commonFlightModes() const;
 
@@ -559,12 +562,18 @@ Takeoff. `commonFlightModes()` ignora drones sem link e devolve `[]` se não hou
   `NAV_TAKEOFF`, `NAV_LOITER_TO_ALT`, `NAV_SPLINE_WAYPOINT`, `NAV_VTOL_TAKEOFF`, `NAV_VTOL_LAND`,
   `NAV_PAYLOAD_PLACE`, `DO_LAND_START`, em frame global (qualquer referência de altitude). Lat/lon só se não forem os
   dois 0. Não movidos: o item de sequência 0 (home), `DO_SET_ROI`, `DO_SET_ROI_LOCATION` e todo o resto.
+  Os itens de pouso (`NAV_LAND`, `NAV_VTOL_LAND`, `NAV_PAYLOAD_PLACE`) mantêm `param7`: no modelo, o drone vai ao
+  ponto movido na altura em que está e desce até o chão.
+- `active` (ligado ao `visible` do painel): inativo, só marca os resultados como velhos, sem `rowsChanged`; ao
+  ativar, recalcula uma vez.
 - Conversão do plano em `MissionItem`s: a mesma do envio normal (`MissionController` → itens visuais →
   `appendMissionItems` + ação de fim de missão). Envio por `vehicle->missionManager()->writeMissionItems()`; resultado
   pelo `sendComplete(bool error)` do `PlanManager`, como faz o `FleetGeoController`.
 - Verificações (níveis e textos):
   - `block`: par com `|offset_i − offset_j| < proximityRadiusM` →
     `"Vehicle %1 and Vehicle %2 are only %3 m apart even flying in step: inside the %4 m radius"`.
+  - `block`: par cujos pontos de pouso movidos (mesmo índice) ficam a menos de `proximityRadiusM` na horizontal →
+    `"Vehicle %1 and Vehicle %2 land only %3 m apart: inside the %4 m radius. Z does not separate landing points: add an X or Y offset"`.
   - `warn`: par cujos trajetos movidos (polilinha 3D em metros locais a partir do primeiro waypoint, começando na
     posição atual do drone, ou no home quando sem posição, e subindo até a altitude do 1º item) chegam a menos que o
     raio, sem ser `block` → `"Vehicle %1 and Vehicle %2 paths come %3 m close: apart only while they fly in step"`.
@@ -580,7 +589,9 @@ Takeoff. `commonFlightModes()` ignora drones sem link e devolve `[]` se não hou
 
 **FR — voo da frota e resumo:**
 
-- Começa quando algum drone com link arma e nenhum estava armado. Termina quando nenhum drone com link está armado.
+- Começa quando algum drone com link arma e nenhum estava armado. Termina quando nenhum drone com link está armado
+  e nenhum drone armado perdeu o link há menos de `FleetFlightLog::kCommLostGraceMs` (60000): `over(nowMs)`, com
+  um timer até `graceEndMs()`. O fim fica na hora da última perda.
   Drone que perde o link: dados encerrados na hora da perda; se voltar armado no mesmo voo, continua.
 - Amostra a cada `kSampleIntervalMs` para drones armados. `distanceM` soma os deslocamentos horizontais entre
   amostras, ignorando saltos > 50 m em 1 s. `waypointsReached` = maior `missionIndex` visto (limitado ao total).
@@ -716,7 +727,7 @@ abas `fleetSummary_tabTable` (`"Table"`) e `fleetSummary_tabTimeline` (`"Timelin
 **Files:** `src/Vehicle/FleetCommandController.cc` (e `private:` do `.h`), `src/Vehicle/BeSwarmFleetSettings.cc`,
 `test/Vehicle/FleetCommandControllerTest.h`/`.cc`, `test/Vehicle/BeSwarmFleetSettingsTest.h`/`.cc`
 
-**Interfaces:** produz `holdAll()`, `setModeAll()`, `startMissionAll()`, `commonFlightModes()` e os ajustes de
+**Interfaces:** produz `holdAll()`, `setModeAll()`, `startMissionAll(ids)`, `commonFlightModes()` e os ajustes de
 proximidade e offsets do `BeSwarmFleetSettings` (regras CMD e Contrato).
 
 - [ ] **Step 1: Testes que falham** em `BeSwarmFleetSettingsTest`: `_testProximityDefaults` (true, 2.0),
