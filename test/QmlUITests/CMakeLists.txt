@@ -69,6 +69,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/FleetToolsUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/FleetViewUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/FleetViewUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/BeSwarmDocsTourUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/BeSwarmDocsTourUITest.h
         # Manual perf benchmark: standalone-registered, deliberately NOT added
         # via add_qgc_test so no ctest/CI sweep ever runs it
         ${CMAKE_CURRENT_SOURCE_DIR}/GeoMapPerfUITest.cc
