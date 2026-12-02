@@ -321,6 +321,34 @@ ApplicationWindow {
         }
     }
 
+    /// When each vehicle without a link lost it, in ms since the epoch, by vehicle id. Kept here because the tables
+    /// that show "lost N s" are built again every time they open.
+    property var fleetLinkLostAtMs: ({})
+
+    function _setFleetLinkLost(vehicleId, lost) {
+        let lostAtMs = Object.assign({}, fleetLinkLostAtMs)
+        if (lost) {
+            lostAtMs[vehicleId] = Date.now()
+        } else {
+            delete lostAtMs[vehicleId]
+        }
+        fleetLinkLostAtMs = lostAtMs
+    }
+
+    Instantiator {
+        model: QGroundControl.multiVehicleManager.vehicles
+
+        delegate: Connections {
+            required property var object
+
+            target: object ? object.vehicleLinkManager : null
+
+            function onCommunicationLostChanged(communicationLost) {
+                mainWindow._setFleetLinkLost(object.id, communicationLost)
+            }
+        }
+    }
+
     //-------------------------------------------------------------------------
     //-- Global simple message dialog
 

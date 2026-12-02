@@ -234,17 +234,15 @@ Item {
                     readonly property bool _inAlert: _nearest !== undefined && _nearest.inAlert === true
                     readonly property var _color: root._vehicleColor(_vehicle)
                     readonly property bool _hasColor: _color !== null && _color.valid
-                    readonly property int _lostSeconds: _lostAtMs > 0 ? Math.max(0, Math.round((root._nowMs - _lostAtMs) / 1000)) : 0
-                    property real _lostAtMs: 0
+                    // Counted from the loss itself, which the main window keeps: the table is built again on every open
+                    readonly property var _lostAtMs: _commLost ? mainWindow.fleetLinkLostAtMs[_vehicle.id] : undefined
+                    readonly property int _lostSeconds: _lostAtMs !== undefined ? Math.max(0, Math.round((root._nowMs - _lostAtMs) / 1000)) : 0
 
                     objectName: _vehicle ? root.rowNamePrefix + _vehicle.id : ""
                     width: cellRow.width
                     height: root._rowHeight
                     color: _inAlert ? Qt.rgba(qgcPal.colorRed.r, qgcPal.colorRed.g, qgcPal.colorRed.b, 0.3)
                                     : (index % 2 === 0 ? qgcPal.windowCard : "transparent")
-
-                    on_CommLostChanged: _lostAtMs = _commLost ? Date.now() : 0
-                    Component.onCompleted: _lostAtMs = _commLost ? Date.now() : 0
 
                     Rectangle {
                         anchors.left: parent.left
