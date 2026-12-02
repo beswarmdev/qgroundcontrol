@@ -9,6 +9,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QSaveFile>
 #include <QtCore/QTextStream>
 #include <QtCore/QTimer>
 #include <QtCore/QUrl>
@@ -435,12 +436,13 @@ QString FleetFlightRecorder::_write(const QJsonObject& flight) const
         fileName = kFlightRecorderPrefix + stamp + QStringLiteral("-%1.json").arg(n);
     }
 
-    QFile file(directory.filePath(fileName));
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    // Written whole or not at all: a crash in the middle leaves no truncated flight behind
+    QSaveFile file(directory.filePath(fileName));
+    if (!file.open(QIODevice::WriteOnly)) {
         qCWarning(FleetFlightRecorderLog) << "cannot write" << file.fileName() << file.errorString();
         return QString();
     }
-    if (file.write(QJsonDocument(flight).toJson(QJsonDocument::Indented)) < 0) {
+    if ((file.write(QJsonDocument(flight).toJson(QJsonDocument::Indented)) < 0) || !file.commit()) {
         qCWarning(FleetFlightRecorderLog) << "cannot write" << file.fileName() << file.errorString();
         return QString();
     }

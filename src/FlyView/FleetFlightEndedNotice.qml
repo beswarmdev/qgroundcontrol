@@ -16,12 +16,15 @@ Rectangle {
     readonly property int hideAfterMs: 60000
 
     property bool _active: false
+    property bool _saved: true
     property string _totalsText: ""
 
-    /// fileName and totals as FleetFlightRecorder.flightEnded gives them
+    /// fileName and totals as FleetFlightRecorder.flightEnded gives them; an empty fileName: the save failed
     function showFlight(fileName, totals) {
         const flight = FleetFlightRecorder.loadFlight(fileName)
-        const minutes = typeof flight.durationSec === "number" ? String(Math.round(flight.durationSec / 60)) : "—"
+        const seconds = typeof flight.durationSec === "number" ? flight.durationSec : totals.durationSec
+        const minutes = typeof seconds === "number" ? String(Math.round(seconds / 60)) : "—"
+        _saved = fileName !== ""
         _totalsText = qsTr("%1 min · %2 landed · %3 lost · %4 proximity alerts")
                           .arg(minutes)
                           .arg(totals.landed !== undefined ? totals.landed : 0)
@@ -66,8 +69,17 @@ Rectangle {
             text: root._totalsText
         }
 
+        QGCLabel {
+            objectName: "fleetFlightEndedNotice_notSaved"
+            visible: !root._saved
+            font.bold: true
+            color: qgcPal.errorText
+            text: qsTr("The summary could not be saved")
+        }
+
         QGCButton {
             objectName: "fleetFlightEndedNotice_open"
+            visible: root._saved
             text: qsTr("Open summary")
             onClicked: {
                 if (mainWindow.allowViewSwitch()) {
