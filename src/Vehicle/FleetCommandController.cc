@@ -106,9 +106,14 @@ void FleetCommandController::setModeAll(const QString& mode)
     _start(Command::SetMode, {}, mode);
 }
 
-void FleetCommandController::startMissionAll()
+void FleetCommandController::startMissionAll(const QVariantList& vehicleIds)
 {
-    _start(Command::StartMission);
+    QSet<quint32> confirmed;
+    for (const QVariant& vehicleId : vehicleIds) {
+        confirmed.insert(vehicleId.toUInt());
+    }
+
+    _start(Command::StartMission, confirmed);
 }
 
 QStringList FleetCommandController::commonFlightModes() const
@@ -275,8 +280,17 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
         const bool leftOut = (command == Command::ForceArm) && vehicle && !chosenIds.contains(vehicle->id());
         const bool notTargeted = vehicle && !targets.isEmpty() && !targets.contains(vehicle->id());
         if (vehicle && !leftOut && !notTargeted) {
-            _entries.insert(vehicle->id(), _classify(command, vehicle, arming.contains(vehicle->id()),
-                                                     takingOff.contains(vehicle->id()), mode));
+            VehicleEntry entry =
+                _classify(command, vehicle, arming.contains(vehicle->id()), takingOff.contains(vehicle->id()), mode);
+            // A start that its confirmation did not show is not sent, even when the vehicle could start now
+            if ((command == Command::StartMission) && (entry.state == VehicleState::Pending) &&
+                !chosenIds.contains(vehicle->id())) {
+                entry.state = VehicleState::Skipped;
+                entry.attempt = 0;
+                entry.fromGround = false;
+                entry.detail = tr("not confirmed");
+            }
+            _entries.insert(vehicle->id(), entry);
         }
     }
 

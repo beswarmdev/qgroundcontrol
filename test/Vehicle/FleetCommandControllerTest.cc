@@ -128,6 +128,15 @@ int FleetCommandControllerTest::_intervalMs()
     return SettingsManager::instance()->flyViewSettings()->fleetCommandIntervalSec()->rawValue().toInt() * 1000;
 }
 
+QVariantList FleetCommandControllerTest::_ids(const QList<Vehicle*>& vehicles)
+{
+    QVariantList ids;
+    for (const Vehicle* const vehicle : vehicles) {
+        ids.append(QVariant::fromValue(vehicle->id()));
+    }
+    return ids;
+}
+
 void FleetCommandControllerTest::_ignoreUnansweredCommandNoise()
 {
     // ArduPilot changes mode with MAV_CMD_DO_SET_MODE. When its link is mute the command queue gives up, and it
@@ -1210,7 +1219,7 @@ void FleetCommandControllerTest::_testHoldReachesVehicleStartingMission()
 
     FleetCommandController controller;
     QVERIFY(!controller.isTakingOff(id));
-    controller.startMissionAll();
+    controller.startMissionAll(_ids({vehicle}));
 
     // MockLink accepts MAV_CMD_MISSION_START and stays on the ground: the vehicle is armed and started, but not
     // underway yet, as ArduCopter is while it spins up
@@ -1253,7 +1262,7 @@ void FleetCommandControllerTest::_testHoldStopsStaggeredStartMission()
     constexpr int staggerMs = 8000;
     FleetCommandController controller;
     controller.setStaggerIntervalMs(staggerMs);
-    controller.startMissionAll();
+    controller.startMissionAll(_ids({first, second}));
     QTRY_COMPARE_WITH_TIMEOUT(_state(controller, first), int(FleetCommandController::VehicleState::Succeeded),
                               staggerMs - 1000);
     QCOMPARE(_step(controller, second), int(FleetCommandController::TakeoffStep::None));
@@ -1390,7 +1399,8 @@ void FleetCommandControllerTest::_testStartMissionSkipsNoMission()
     QSignalSpy finishedSpy(&controller, &FleetCommandController::finished);
     QVERIFY(finishedSpy.isValid());
 
-    controller.startMissionAll();
+    // Its confirmation lists it as skipped, so no id goes with the start
+    controller.startMissionAll({});
     QCOMPARE(controller.activeCommand(), FleetCommandController::Command::StartMission);
     QCOMPARE(_state(controller, vehicle), int(FleetCommandController::VehicleState::Skipped));
     QCOMPARE(_detail(controller, vehicle), QStringLiteral("no mission"));
@@ -1423,7 +1433,7 @@ void FleetCommandControllerTest::_testStartMissionFromGround()
     QSignalSpy finishedSpy(&controller, &FleetCommandController::finished);
     QVERIFY(finishedSpy.isValid());
 
-    controller.startMissionAll();
+    controller.startMissionAll(_ids({first, second}));
     QCOMPARE(controller.activeCommand(), FleetCommandController::Command::StartMission);
 
     // MockLink accepts MAV_CMD_MISSION_START without changing the mode, so the accepted ack is the success
@@ -1473,7 +1483,7 @@ void FleetCommandControllerTest::_testStartMissionStaggered()
 
     const qint64 calledAtMs = QDateTime::currentMSecsSinceEpoch();
     clock.start();
-    controller.startMissionAll();
+    controller.startMissionAll(_ids({a, b}));
 
     QVERIFY(_step(controller, first) > int(FleetCommandController::TakeoffStep::None));
     QCOMPARE(_step(controller, second), int(FleetCommandController::TakeoffStep::None));
@@ -1535,8 +1545,9 @@ void FleetCommandControllerTest::_testStartMissionSkipsLost()
     QTRY_VERIFY_WITH_TIMEOUT(lost->vehicleLinkManager()->communicationLost(), TestTimeout::longMs());
     lostLink->clearReceivedMavCommandCounts();
 
+    // Its confirmation lists the lost vehicle as skipped
     FleetCommandController controller;
-    controller.startMissionAll();
+    controller.startMissionAll(_ids({linked}));
 
     QCOMPARE(_state(controller, lost), int(FleetCommandController::VehicleState::Skipped));
     QCOMPARE(_detail(controller, lost), QStringLiteral("comm lost"));
@@ -1576,7 +1587,7 @@ void FleetCommandControllerTest::_testStartMissionStaggeredSkipsLost()
     constexpr int staggerMs = 8000;
     FleetCommandController controller;
     controller.setStaggerIntervalMs(staggerMs);
-    controller.startMissionAll();
+    controller.startMissionAll(_ids({a, b}));
     QCOMPARE(_state(controller, second), int(FleetCommandController::VehicleState::Pending));
     QCOMPARE(_step(controller, second), int(FleetCommandController::TakeoffStep::None));
 
@@ -1597,6 +1608,58 @@ void FleetCommandControllerTest::_testStartMissionStaggeredSkipsLost()
     QCOMPARE(secondLink->receivedMavCommandCount(MAV_CMD_DO_SET_MODE), 0);
     QCOMPARE(secondLink->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
     QVERIFY(!second->armed());
+}
+
+void FleetCommandControllerTest::_testStartMissionOnlyConfirmedVehicles()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const startingLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const starting = _connectVehicle(startingLink, false);
+    QVERIFY(starting);
+    MockLink* const noMissionLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const noMission = _connectVehicle(noMissionLink, false);
+    QVERIFY(noMission);
+    MockLink* const lostLink = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const lost = _connectVehicle(lostLink, false);
+    QVERIFY(lost);
+    QVERIFY(_writeMission(starting));
+    QVERIFY(_writeMission(lost));
+
+    // The confirmation shows one vehicle starting, one skipped for having no mission and one for its lost link
+    _setCommLost(lostLink, true);
+    QTRY_VERIFY_WITH_TIMEOUT(lost->vehicleLinkManager()->communicationLost(), TestTimeout::longMs());
+    const QVariantList shownStarting = _ids({starting});
+
+    // Before the operator accepts, the skipped ones change: one gets its mission, the other its link back
+    QVERIFY(_writeMission(noMission));
+    _setCommLost(lostLink, false);
+    QTRY_VERIFY_WITH_TIMEOUT(!lost->vehicleLinkManager()->communicationLost(), TestTimeout::longMs());
+    noMissionLink->clearReceivedMavCommandCounts();
+    lostLink->clearReceivedMavCommandCounts();
+
+    FleetCommandController controller;
+    controller.startMissionAll(shownStarting);
+    for (const Vehicle* const skipped : {noMission, lost}) {
+        QCOMPARE(_state(controller, skipped), int(FleetCommandController::VehicleState::Skipped));
+        QCOMPARE(_detail(controller, skipped), QStringLiteral("not confirmed"));
+        QCOMPARE(_attempt(controller, skipped), 0);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(
+        _state(controller, starting), int(FleetCommandController::VehicleState::Succeeded),
+        2 * FleetCommandController::kTakeoffStepTimeoutMs + FleetCommandController::kStartMissionStepTimeoutMs);
+    QVERIFY(starting->armed());
+    QVERIFY(!controller.busy());
+
+    for (MockLink* const link : {noMissionLink, lostLink}) {
+        link->waitForWorkerIdle();
+        QCOMPARE(link->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
+        QCOMPARE(link->receivedMavCommandCount(MAV_CMD_MISSION_START), 0);
+    }
+    QVERIFY(!noMission->armed());
+    QVERIFY(!lost->armed());
 }
 
 UT_REGISTER_TEST(FleetCommandControllerTest, TestLabel::Integration, TestLabel::Vehicle)

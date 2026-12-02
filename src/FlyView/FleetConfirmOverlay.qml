@@ -272,7 +272,9 @@ Item {
             }
             rows.push(row)
         }
-        const count = rows.filter(row => row.selectable).length
+        // The controller starts only these, whatever the others do until the operator accepts
+        const startingIds = rows.filter(row => row.selectable).map(row => row.vehicleId)
+        const count = startingIds.length
         let message = qsTr("%1 vehicles will arm, take off and fly their mission.").arg(count)
         if (mainWindow.fleetController.staggerIntervalMs > 0) {
             message += qsTr(" Takeoff: one at a time, every %1 s.").arg(mainWindow.fleetController.staggerIntervalMs / 1000)
@@ -283,7 +285,7 @@ Item {
         step.confirmText = qsTr("START MISSION %1").arg(count)
         step.accentColor = qgcPal.colorGreen
         step.rebuild = () => root.confirmStartMission()
-        show([step], function() { mainWindow.fleetController.startMissionAll() })
+        show([step], function() { mainWindow.fleetController.startMissionAll(startingIds) })
     }
 
     function _setSelected(vehicleId, selected) {

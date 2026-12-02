@@ -86,7 +86,9 @@ public:
     Q_INVOKABLE void cancelForRestart();
     Q_INVOKABLE void holdAll();
     Q_INVOKABLE void setModeAll(const QString& mode);
-    Q_INVOKABLE void startMissionAll();
+    /// Starts the mission of the listed vehicles (ids as numbers), the ones its confirmation showed as starting; any
+    /// other target vehicle is skipped, whatever its state is now
+    Q_INVOKABLE void startMissionAll(const QVariantList& vehicleIds);
     /// Flight modes every connected target vehicle has, in the order of the vehicle with the lowest id
     Q_INVOKABLE QStringList commonFlightModes() const;
     /// Mission items the vehicle with this id holds (missionManager()->missionItems().count()); 0 when unknown

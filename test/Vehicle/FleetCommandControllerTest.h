@@ -64,6 +64,7 @@ private slots:
     void _testMissionItemCount();
     void _testStartMissionSkipsLost();
     void _testStartMissionStaggeredSkipsLost();
+    void _testStartMissionOnlyConfirmedVehicles();
 
 private:
     MockLink* _startLink(MAV_AUTOPILOT autopilot);
@@ -81,6 +82,8 @@ private:
     void _disconnectLinks();
 
     static int _intervalMs();
+    /// The ids of the vehicles, as the confirmation passes them
+    static QVariantList _ids(const QList<Vehicle*>& vehicles);
     static int _state(const FleetCommandController& controller, const Vehicle* vehicle);
     static int _attempt(const FleetCommandController& controller, const Vehicle* vehicle);
     static int _maxAttempts(const FleetCommandController& controller, const Vehicle* vehicle);
