@@ -16,6 +16,7 @@
 #include "MultiVehicleManager.h"
 #include "PlanMasterController.h"
 #include "QmlObjectListModel.h"
+#include "SimpleMissionItem.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
@@ -110,6 +111,19 @@ std::unique_ptr<PlanMasterController> FleetMissionControllerTest::_makePlan(cons
         missionController->insertSimpleMissionItem(waypoint, missionController->visualItems()->count());
     }
     return plan;
+}
+
+bool FleetMissionControllerTest::_appendLanding(PlanMasterController* plan, const QGeoCoordinate& coordinate)
+{
+    MissionController* const missionController = plan->missionController();
+    auto* const landing = qobject_cast<SimpleMissionItem*>(
+        missionController->insertSimpleMissionItem(coordinate, missionController->visualItems()->count()));
+    if (!landing) {
+        return false;
+    }
+    landing->setCommand(MAV_CMD_NAV_LAND);
+    landing->altitude()->setRawValue(0);
+    return landing->command() == MAV_CMD_NAV_LAND;
 }
 
 QStringList FleetMissionControllerTest::_checkTexts(const FleetMissionController& controller, const QString& level)
@@ -208,6 +222,27 @@ void FleetMissionControllerTest::_testHomeRoiAndCommandsStay()
     }
 }
 
+void FleetMissionControllerTest::_testLandingKeepsAltitude()
+{
+    QObject parent;
+    const QList<MissionItem*> items{
+        fleetMissionItem(0, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, 47.0, 8.0, 400, &parent),
+        fleetMissionItem(1, MAV_CMD_NAV_LAND, MAV_FRAME_GLOBAL_RELATIVE_ALT, 47.001, 8.001, 0, &parent),
+        fleetMissionItem(2, MAV_CMD_NAV_VTOL_LAND, MAV_FRAME_GLOBAL_RELATIVE_ALT, 47.002, 8.002, 0, &parent),
+        fleetMissionItem(3, MAV_CMD_NAV_PAYLOAD_PLACE, MAV_FRAME_GLOBAL_RELATIVE_ALT, 47.003, 8.003, 0, &parent),
+    };
+
+    // The vehicle descends to the ground at a landing point whatever its altitude says: only X and Y move it
+    const QList<MissionItem*> moved = FleetMissionController::movedItems(items, QVector3D(10, 20, 5), &parent);
+    QCOMPARE(moved.size(), items.size());
+    for (const int i : {1, 2, 3}) {
+        const QGeoCoordinate original(items.at(i)->param5(), items.at(i)->param6());
+        const QGeoCoordinate result(moved.at(i)->param5(), moved.at(i)->param6());
+        QVERIFY2(result.distanceTo(movedBy(original, 10, 20)) < 0.05, qPrintable(QString::number(i)));
+        QCOMPARE(moved.at(i)->param7(), 0.0);
+    }
+}
+
 void FleetMissionControllerTest::_testMinPathDistance()
 {
     const QList<QVector3D> a{QVector3D(0, 0, 0), QVector3D(100, 0, 0)};
@@ -266,6 +301,56 @@ void FleetMissionControllerTest::_testBlockInsideRadius()
     QVERIFY(_checkTexts(controller, QStringLiteral("block")).isEmpty());
     QVERIFY(controller.canSend());
     QVERIFY(rowsSpy.wait(TestTimeout::mediumMs()));
+}
+
+void FleetMissionControllerTest::_testBlockLandingPointsTooClose()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(b);
+    const int low = static_cast<int>(qMin(a->id(), b->id()));
+    const int high = static_cast<int>(qMax(a->id(), b->id()));
+
+    const QGeoCoordinate home = _link(a)->homeCoordinate();
+    auto plan = _makePlan(home, {home.atDistanceAndAzimuth(50, 0), home.atDistanceAndAzimuth(100, 0)});
+    QVERIFY(plan);
+    QVERIFY(_appendLanding(plan.get(), home.atDistanceAndAzimuth(100, 90)));
+
+    // The default step: Z only. Both vehicles fly to the same landing point and descend there into each other.
+    BeSwarmFleetSettings* const settings = BeSwarmFleetSettings::instance();
+    settings->setMissionOffsetMode(QStringLiteral("step"));
+    settings->setMissionStepX(0);
+    settings->setMissionStepY(0);
+    settings->setMissionStepZ(5);
+
+    FleetMissionController controller;
+    controller.setPlan(plan.get());
+
+    const QStringList blocks = _checkTexts(controller, QStringLiteral("block"));
+    QCOMPARE(blocks.size(), 1);
+    QCOMPARE(blocks.first(), QStringLiteral("Vehicle %1 and Vehicle %2 land only 0 m apart: inside the 2 m radius. "
+                                            "Z does not separate landing points: add an X or Y offset")
+                                 .arg(low)
+                                 .arg(high));
+    QVERIFY(_checkTexts(controller, QStringLiteral("ok")).isEmpty());
+    QVERIFY(!controller.canSend());
+
+    // "Flies at" of the raised vehicle starts at the ground of its landing, not at Z
+    for (const QVariant& row : controller.rows()) {
+        const QVariantMap map = row.toMap();
+        QCOMPARE(map.value(QStringLiteral("minAlt")).toDouble(), 0.0);
+    }
+
+    // An X step moves the landing points apart
+    settings->setMissionStepX(3);
+    QVERIFY2(_checkTexts(controller, QStringLiteral("block")).isEmpty(),
+             qPrintable(_checkTexts(controller, QStringLiteral("block")).join(QLatin1Char('|'))));
+    QVERIFY(controller.canSend());
 }
 
 void FleetMissionControllerTest::_testWarnPathsCross()

@@ -88,6 +88,20 @@ bool fleetMissionFlownPoint(const MissionItem* item)
     return fleetMissionMovable(item) && (item->command() != MAV_CMD_DO_LAND_START) && fleetMissionHasLatLon(item);
 }
 
+/// ArduPilot flies to a landing point at the altitude it has and descends there to the ground, whatever the altitude
+/// of the item says: Z does not move a landing
+bool fleetMissionLanding(const MissionItem* item)
+{
+    switch (item->command()) {
+        case MAV_CMD_NAV_LAND:
+        case MAV_CMD_NAV_VTOL_LAND:
+        case MAV_CMD_NAV_PAYLOAD_PLACE:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool fleetMissionAbsoluteFrame(const MissionItem* item)
 {
     return (item->frame() == MAV_FRAME_GLOBAL) || (item->frame() == MAV_FRAME_GLOBAL_INT);
@@ -448,7 +462,9 @@ QList<MissionItem*> FleetMissionController::movedItems(const QList<MissionItem*>
                 copy->setParam5(point.latitude());
                 copy->setParam6(point.longitude());
             }
-            copy->setParam7(copy->param7() + offset.z());
+            if (!fleetMissionLanding(copy)) {
+                copy->setParam7(copy->param7() + offset.z());
+            }
         }
         moved.append(copy);
     }
@@ -593,6 +609,7 @@ void FleetMissionController::_recalculate() const
     }
 
     QList<QList<QVector3D>> paths;
+    QList<QList<QGeoCoordinate>> landingPoints;
     double highest = qQNaN();
     int highestId = 0;
     QStringList fenceWarnings;
@@ -663,11 +680,13 @@ void FleetMissionController::_recalculate() const
         };
 
         QList<QVector3D> path;
+        QList<QGeoCoordinate> landings;
         QVariantList profilePoints;
         QVariantList mapPath;
         double minAlt = qQNaN();
         double maxAlt = qQNaN();
         double along = 0;
+        double previousAltitude = qQNaN();
         QGeoCoordinate previous;
         for (const MissionItem* const item : base) {
             if (!fleetMissionFlownPoint(item)) {
@@ -675,7 +694,10 @@ void FleetMissionController::_recalculate() const
             }
 
             const QGeoCoordinate point = fleetMissionMovedPoint(QGeoCoordinate(item->param5(), item->param6()), offset);
-            const double altitude = item->param7() + offset.z();
+            const bool landing = fleetMissionLanding(item);
+            // A landing ends on the ground (home height), which no Z raises
+            const double groundAltitude = fleetMissionAbsoluteFrame(item) ? (homesKnown ? homeAmsl : planHomeAmsl) : 0;
+            const double altitude = landing ? groundAltitude : (item->param7() + offset.z());
             if (path.isEmpty() && vehicle && origin.isValid()) {
                 // From where the vehicle is (or its home) straight up to the height of the first item
                 QGeoCoordinate start = vehicle->coordinate();
@@ -694,6 +716,10 @@ void FleetMissionController::_recalculate() const
                 }
             }
             if (origin.isValid()) {
+                if (landing && !path.isEmpty()) {
+                    // It flies to the landing point at the height it has, then descends there
+                    path.append(fleetMissionLocal(origin, point, path.last().z()));
+                }
                 path.append(fleetMissionLocal(origin, point, up(item, altitude)));
             }
 
@@ -701,10 +727,17 @@ void FleetMissionController::_recalculate() const
                 along += previous.distanceTo(point);
             }
             previous = point;
+            if (landing && !std::isnan(previousAltitude)) {
+                profilePoints.append(QVariant(QVariantList{along, previousAltitude}));
+            }
             profilePoints.append(QVariant(QVariantList{along, altitude}));
+            previousAltitude = altitude;
             mapPath.append(QVariant::fromValue(QGeoCoordinate(point.latitude(), point.longitude(), altitude)));
             minAlt = std::isnan(minAlt) ? altitude : qMin(minAlt, altitude);
             maxAlt = std::isnan(maxAlt) ? altitude : qMax(maxAlt, altitude);
+            if (landing) {
+                landings.append(point);
+            }
 
             if ((!inclusionPolygons.isEmpty() || !inclusionCircles.isEmpty()) && !insideFence(point)) {
                 fenceWarnings.append(
@@ -712,6 +745,7 @@ void FleetMissionController::_recalculate() const
             }
         }
         paths.append(path);
+        landingPoints.append(landings);
 
         if (!std::isnan(maxAlt) && (std::isnan(highest) || (maxAlt > highest))) {
             highest = maxAlt;
@@ -750,6 +784,30 @@ void FleetMissionController::_recalculate() const
                          .arg(ids.at(i))
                          .arg(ids.at(j))
                          .arg(fleetMissionMeters(apart), fleetMissionMeters(radius))},
+                });
+            }
+        }
+    }
+
+    // Every vehicle descends to the ground at its landing point, so landing points closer than the radius put two
+    // vehicles in each other's sphere whatever Z keeps them apart in the air
+    for (qsizetype i = 0; i < ids.size(); i++) {
+        for (qsizetype j = i + 1; j < ids.size(); j++) {
+            const QList<QGeoCoordinate>& landingsA = landingPoints.at(i);
+            const QList<QGeoCoordinate>& landingsB = landingPoints.at(j);
+            double apart = std::numeric_limits<double>::infinity();
+            for (qsizetype k = 0; k < qMin(landingsA.size(), landingsB.size()); k++) {
+                apart = qMin(apart, landingsA.at(k).distanceTo(landingsB.at(k)));
+            }
+            if (apart < radius) {
+                blockedPairs.insert(qMakePair(ids.at(i), ids.at(j)));
+                _checks.append(QVariantMap{
+                    {QStringLiteral("level"), QStringLiteral("block")},
+                    {QStringLiteral("text"), tr("Vehicle %1 and Vehicle %2 land only %3 m apart: inside the %4 m "
+                                                "radius. Z does not separate landing points: add an X or Y offset")
+                                                 .arg(ids.at(i))
+                                                 .arg(ids.at(j))
+                                                 .arg(fleetMissionMeters(apart), fleetMissionMeters(radius))},
                 });
             }
         }

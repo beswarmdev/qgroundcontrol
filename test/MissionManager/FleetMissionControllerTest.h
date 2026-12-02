@@ -26,8 +26,10 @@ private slots:
     void _testPerVehicleOffsets();
     void _testMovedItems();
     void _testHomeRoiAndCommandsStay();
+    void _testLandingKeepsAltitude();
     void _testMinPathDistance();
     void _testBlockInsideRadius();
+    void _testBlockLandingPointsTooClose();
     void _testWarnPathsCross();
     void _testWarnOutsideFence();
     void _testSendToFleet();
@@ -38,6 +40,8 @@ private:
     void _setOffset(int sysId, double x, double y, double z);
     /// A started plan whose home is `home` with one waypoint per coordinate
     std::unique_ptr<PlanMasterController> _makePlan(const QGeoCoordinate& home, const QList<QGeoCoordinate>& waypoints);
+    /// Appends a NAV_LAND item with altitude 0 at `coordinate` to the plan
+    static bool _appendLanding(PlanMasterController* plan, const QGeoCoordinate& coordinate);
     static QStringList _checkTexts(const FleetMissionController& controller, const QString& level);
 
     QString _savedMode;

@@ -121,7 +121,8 @@ public:
 
     /// Offsets of the target vehicles, sorted by id, from BeSwarmFleetSettings (step or per vehicle)
     static QMap<int, QVector3D> offsetsFor(const QList<int>& sortedIds);
-    /// Copies the items, moving the position items by east/north metres and adding up to their altitude
+    /// Copies the items, moving the position items by east/north metres and adding up to their altitude; a landing
+    /// keeps its altitude, since the vehicle descends to the ground there anyway
     static QList<MissionItem*> movedItems(const QList<MissionItem*>& items, const QVector3D& offset, QObject* parent);
     /// Closest distance between two 3D polylines (local metres)
     static double minPathDistance(const QList<QVector3D>& a, const QList<QVector3D>& b);
