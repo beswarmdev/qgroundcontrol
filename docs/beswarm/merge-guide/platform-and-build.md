@@ -8,14 +8,11 @@ computer (SBC) scripts, the repository's root files and the documentation. That 
 fork modified and 67 files it added. Similar files share one entry that names each path (the icons, the screenshots,
 the plans and designs).
 
-Each **Commits** line lists the fork's commits on the file newest first, as
-`git log --format='%h %s' 6eb58f084..master -- <path>` prints them. The commit that wrote the file index of the main
-guide, `docs(beswarm): index every fork file in the merge guide`, the commit that fixed the final review of the
-guides, `docs(beswarm): fix what the final review found`, and the column-fix commit, `fix(fleet): keep compare titles
-and drone names in their columns`, are named by their subjects in the entries of the files they changed: a commit
-cannot cite its own hash. One hash is written with 16 characters, `1f1dbe32ad100df2`: the lint's
-spell checker (`typos`) reads letters inside its 9-character form as a misspelled word and ignores hex runs of 16
-characters or more.
+Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
+-- <path>` prints them. A commit that changes the guides cannot cite its own hash, so it names itself by its subject in
+the entries of the files it changed, and a later docs update swaps in the hash (section 9 of the main guide). One hash
+is written with 16 characters, `1f1dbe32ad100df2`: the lint's spell checker (`typos`) reads letters inside its
+9-character form as a misspelled word and ignores hex runs of 16 characters or more.
 
 ## Area summary
 
@@ -30,8 +27,9 @@ The user sees "BeSwarm Vehicle GS"; the executable, the settings, the data folde
 3. `QGCApplication`'s constructor calls `setApplicationDisplayName(QStringLiteral(QGC_APP_DISPLAY_NAME))`.
 4. C++ messages use `QGuiApplication::applicationDisplayName()`; QML uses `QGroundControl.appName`, which
    `QGroundControlQmlGlobal::appName()` returns ([planning-and-tools.md](planning-and-tools.md)).
-5. Two places use the macro directly: `cmake/platform/Windows.cmake` (the executable's version resource) and
-   `src/Utilities/Platform/Platform.cc` (two startup errors shown before the application object exists).
+5. Two places use the name directly: `cmake/platform/Windows.cmake` reads the CMake variable `QGC_APP_DISPLAY_NAME`
+   (the executable's version resource), and `src/Utilities/Platform/Platform.cc` uses the macro (two startup errors
+   shown before the application object exists).
 
 Section 7 of the main guide lists every place the brand lives and the checks to run after a merge; this file has the
 entries of the C++ and QML messages outside the other areas, the two Portuguese catalogues and every image file. The
@@ -53,8 +51,8 @@ file.
 - `src/CMakeLists.txt` builds the `FleetView` folder and links `FleetViewModule`.
 
 The tests of these hooks live in `test/Vehicle` and `test/QmlUITests`. The upstream tests that expect the rebranded
-messages (`ParameterManagerTest`, `HashCheckTest`, `MAVLinkV1TrafficTest`, `GPSReceiverConnectionPolicyTest`) match
-parts of the text without the name, so they pass with either name.
+messages (`ParameterManagerTest`, `InitialConnectTest`, `HashCheckTest`, `MAVLinkV1TrafficTest`,
+`GPSReceiverConnectionPolicyTest`) match parts of the text without the name, so they pass with either name.
 
 ### Outside the build
 
@@ -206,8 +204,10 @@ guide has the command that finds new upstream text naming the application.
 - **Re-apply on conflict:** keep upstream's file, add the include and change the three `.arg()` values. If upstream
   rewords a message, keep its new text and give it the display name.
 - **Tests:** `ParameterManagerTest` (`_requestListNoResponse`, `_requestListMissingParamFail`,
-  `_requestListMissingParamNonDefaultComponentFail`, `_requestListNonDefaultComponentDead`) and
-  `HashCheckTest::_hashCheckMatrix` expect these messages by text without the name.
+  `_requestListMissingParamNonDefaultComponentFail`, `_requestListNonDefaultComponentDead`,
+  `_refreshAllViaStreamClearsProgressAfterGiveUp`, `_requestListSharedIndexAcrossComponents`),
+  `InitialConnectTest` (its `FailParamNoResponseToRequestList` case) and `HashCheckTest::_hashCheckMatrix` expect these
+  messages by text without the name.
 
 ### `src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc`
 
@@ -489,9 +489,9 @@ catalogues in bulk (`just translations`, the weekly `lupdate.yml` workflow, and 
   `_handleCommandLong()` (it must come before the component filter, which drops commands for component 191), and the two
   `MAV_CMD_RUN_PREARM_CHECKS` cases. The hunks rely on upstream's `_companionParams`, `_companionComponentId`,
   `_prearmCheck`, `_prearmCheckEnabled`, `_prearmCheckPassed`, `sendStatusTextMessage()`,
-  `respondWithMavlinkMessage()`, `_vehicleSystemId` and `_outgoingMavlinkChannel`; follow any rename. The file gets
-  `QDateTime`, `std::memset` and `std::strncpy` through other headers; if a merge breaks that, include
-  `<QtCore/QDateTime>` and `<cstring>`. If upstream starts answering `MAV_CMD_RUN_PREARM_CHECKS` itself, keep one case
+  `respondWithMavlinkMessage()`, `_vehicleSystemId` and `_outgoingMavlinkChannel`; follow any rename. The file includes
+  `<cstring>` (`std::memset`, `std::strncpy`) and gets `QDateTime` through other headers; if a merge breaks that,
+  include `<QtCore/QDateTime>`. If upstream starts answering `MAV_CMD_RUN_PREARM_CHECKS` itself, keep one case
   that also sends the failure text.
 - **Tests:** `VehicleSbcTest`, `FleetGoNoGoModelTest` (`_testSbcAndFirmware`, `_testDuplicateIdIsNoGo`),
   `FleetDuplicateIdDetectorTest`, `VehiclePrearmReasonsTest::_testRunPrearmChecksAsksTheVehicle`, and the UI tests
@@ -710,8 +710,9 @@ of the main guide runs them as the packaging boot tests.
   `-Name BeSwarmVehicleGS`. `88e5d9b65` added `--cd ~` (git inside WSL failed when started from a worktree), the
   `.partial` file (a failed build keeps the previous AppImage) and the `-Name` check.
 - **Why:** builds the AppImage from a committed ref, with the Linux toolchain in WSL and the hashes on Windows.
-- **Registered in / depends on:** nothing calls it; it calls `build-appimage.sh`. Only committed refs are built, since
-  the Linux clone fetches from the Windows repository.
+- **Registered in / depends on:** nothing calls it; it calls the `build-appimage.sh` next to itself
+  (`$PSScriptRoot`, the working-tree copy, which may hold changes the ref being built does not have). Only committed
+  refs are built, since the Linux clone fetches from the Windows repository.
 - **Tests:** none automated; the boot tests in `build-appimage.sh`.
 
 ### `deploy/beswarm/build-appimage.sh`
@@ -863,12 +864,13 @@ share with `VehicleSbc`.
 ### `.typos.toml`
 
 - **Status:** modified upstream file
-- **Commits:** `08a30491b` docs: fix the lint environment and the lint findings of the fleet plan
-- **What changed:** adds `"docs/superpowers/",` with the comment `# Portuguese plans and guides` at the end of
-  `extend-exclude` in `[files]`, after `"docs/uk/",`.
-- **Why:** the plans, designs and guides in `docs/superpowers` are in Portuguese, which the English spell checker
-  flags.
-- **Re-apply on conflict:** keep upstream's file and add the two lines back to `extend-exclude`. The merge guide also
+- **Commits:** the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
+  `08a30491b` docs: fix the lint environment and the lint findings of the fleet plan
+- **What changed:** adds `"docs/superpowers/",` and `"docs/beswarm/guia-do-desenvolvedor.md",` with the comment
+  `# Portuguese plans and guides` at the end of `extend-exclude` in `[files]`, after `"docs/uk/",`.
+- **Why:** the plans, designs and guides in `docs/superpowers` and the developer guide are in Portuguese, whose common
+  words the English spell checker flags as misspelled English ones.
+- **Re-apply on conflict:** keep upstream's file and add the three lines back to `extend-exclude`. The merge guide also
   relies on upstream's `"\\b[0-9a-fA-F]{16,}\\b"` in `extend-ignore-identifiers-re`: the hashes that `typos` flags in
   their 9-character form are written with 16 characters. If upstream drops that pattern, those hashes fail the lint.
 - **Tests:** the `typos` pre-commit hook.
@@ -882,9 +884,11 @@ them current.
 ### `docs/beswarm/MERGE-GUIDE.md`
 
 - **Status:** added by the fork
-- **Commits:** the column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; the
-  final-review commit `docs(beswarm): fix what the final review found`; the file-index commit `docs(beswarm): index
-  every fork file in the merge guide`; `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
+- **Commits:** the review-notes commit `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd`
+  fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet): show
+  the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names
+  in their columns; `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm): index every
+  fork file in the merge guide; `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
 - **Purpose:** the entry point of the merge guide: the fork and its baseline (`6eb58f084`), the remotes, the four area
   files and their path patterns, the entry format, the merge procedure, the conflict hotspots, the registration points,
   the branding checklist, the verification after a merge, the upkeep with the coverage check, and the file index.
@@ -901,18 +905,22 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 
 - **Status:** added by the fork
 - **Commits:**
-  - `vehicle.md`: the final-review commit `docs(beswarm): fix what the final review found`; `c5abdf217`
-    docs(beswarm): document the vehicle files for upstream merges
-  - `views.md`: the column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; the
-    final-review commit `docs(beswarm): fix what the final review found`; the file-index commit `docs(beswarm): index
-    every fork file in the merge guide`; `a7c4f82ed` docs(beswarm): document the view files for upstream merges
-  - `planning-and-tools.md`: the column-fix commit `fix(fleet): keep compare titles and drone names in their columns`;
-    the final-review commit `docs(beswarm): fix what the final review found`; `262a9b99c` docs(beswarm): document the
-    planning and tool files for upstream merges
-  - `platform-and-build.md`: the column-fix commit `fix(fleet): keep compare titles and drone names in their
-    columns`; the final-review commit `docs(beswarm): fix what the final review found`; the file-index commit
-    `docs(beswarm): index every fork file in the merge guide`; `85d0585b3` docs(beswarm): document the platform and
-    build files for upstream merges
+  - `vehicle.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
+    `f187e9e36` docs(beswarm): fix what the final review found; `c5abdf217` docs(beswarm): document the vehicle files
+    for upstream merges
+  - `views.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd`
+    fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet):
+    show the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and
+    drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm):
+    index every fork file in the merge guide; `a7c4f82ed` docs(beswarm): document the view files for upstream merges
+  - `planning-and-tools.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
+    `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep
+    compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review found;
+    `262a9b99c` docs(beswarm): document the planning and tool files for upstream merges
+  - `platform-and-build.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
+    `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what
+    the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `85d0585b3`
+    docs(beswarm): document the platform and build files for upstream merges
 - **Purpose:** one entry per fork file, in the format of section 1 of the main guide; a file belongs to the first area
   whose pattern matches its path (`^(src|test)/Vehicle/`, then
   `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`, then
@@ -926,8 +934,9 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 ### `docs/beswarm/guia-do-desenvolvedor.md`
 
 - **Status:** added by the fork
-- **Commits:** the final-review commit `docs(beswarm): fix what the final review found`; `e649b1550` docs(beswarm): add
-  the developer guide with screenshots
+- **Commits:** the review-notes commit `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd`
+  fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off; `f187e9e36` docs(beswarm):
+  fix what the final review found; `e649b1550` docs(beswarm): add the developer guide with screenshots
 - **Purpose:** the developer guide, in Portuguese, for the team that flies and tests the fleet and also changes the code
   and builds the packages: what the fork is, each screen and feature it adds with its screenshots and where it lives in
   the code, and how to build, test with MockLink vehicles, package and take the screenshots again.
@@ -935,8 +944,8 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 - **Registered in / depends on:** shows the images of `docs/beswarm/imagens/` by relative path and points to
   `docs/superpowers/guides/windows-build-e-migracao.md`, `deploy/beswarm/README.md` and `deploy/beswarm/sbc/README.md`
   instead of repeating them. The `## BeSwarm Fork` section of `AGENTS.md` asks every change users see to update it.
-- **Tests:** none; markdownlint through `just lint`. When a merge changes a fork screen, check the guide against the
-  running app.
+- **Tests:** none; markdownlint through `just lint` (`.typos.toml` keeps it out of the spell check). When a merge
+  changes a fork screen, check the guide against the running app.
 
 ### Screenshots of the developer guide
 
@@ -961,13 +970,13 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
 `docs/beswarm/imagens/36-fleet-fleetLogs.png`.
 
 - **Status:** added by the fork
-- **Commits:** the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` (took
+- **Commits:** `122505dc4` fix(fleet): keep compare titles and drone names in their columns (took
   `docs/beswarm/imagens/12-parametros-comparar.png` and `docs/beswarm/imagens/36-fleet-fleetLogs.png` again);
   `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
 - **Purpose:** the 36 images of the developer guide, named `NN-<slug>.png`, where `NN` is the slug's position in the
-  tour's list `kDocsTourScreens`, a fixed order that is neither the order of the guide nor the order the tour takes
-  them in; new screens are appended at the end so existing file names keep their numbers. They are RGB PNGs of
-  the app with two ArduCopter MockLink vehicles, one image pixel per window point: the window is 1600×900 (1280×720 for
+  tour's list `kDocsTourScreens`, a fixed order that is neither the order of the guide nor the order the tour takes them
+  in; new screens are appended at the end so existing file names keep their numbers. They are RGB PNGs of the app with
+  two ArduCopter MockLink vehicles, one image pixel per window point: the window is 1600×900 (1280×720 for
   `28-painel-720p.png`), small subjects are cropped (popups and menus with the fleet panel, dialogs to their box, the
   map icons to 560×360), the Go / No-Go board is resized to `kDocsTourBoardSize` (1300×320) before the grab, and the
   Messages, Operator log and Fleet logs windows are taken at their own size. The map shows the road tiles of the map
@@ -1025,9 +1034,8 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
     colors on the map vehicle icons): the fleet colors on the map icons.
   - `docs/superpowers/plans/2026-12-02-beswarm-documentacao.md` and
     `docs/superpowers/specs/2026-12-02-beswarm-documentacao-design.md` (`cecbe0f7a` docs: design and plan the BeSwarm
-    fork documentation; for the plan, also the file-index commit
-    `docs(beswarm): index every fork file in the merge guide`): this documentation (the merge guide, the developer guide
-    and the screenshot test).
+    fork documentation; for the plan, also `66d9ffdb5` docs(beswarm): index every fork file in the merge guide): this
+    documentation (the merge guide, the developer guide and the screenshot test).
 - **Purpose:** the designs (`specs/`) and implementation plans (`plans/`), in Portuguese, behind the fork's features,
   named by date. They record the decisions and the rules each feature follows; the code at HEAD is the reference where
   they differ.

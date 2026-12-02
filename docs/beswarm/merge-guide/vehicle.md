@@ -38,11 +38,11 @@ lists what it uses.
 
 | Class | Kind and lifetime | Fed by | Used by |
 | --- | --- | --- | --- |
-| `VehicleSbc` | one per `Vehicle` (child, `QML_UNCREATABLE`); none on the offline editing vehicle | `Vehicle::_mavlinkMessageReceived()` and `_textMessageReceived()` for component 191 | `FleetGoNoGoModel`, `FleetLogDownloader`, `FlyViewFleetPanel.qml`, `FleetSbcPopup.qml` |
+| `VehicleSbc` | one per `Vehicle` (child, `QML_UNCREATABLE`); none on the offline editing vehicle | `Vehicle::_mavlinkMessageReceived()` and `_textMessageReceived()` for component 191 | `FleetGoNoGoModel`, `FleetLogDownloader`, `FlyViewFleetPanel.qml`, `FleetSbcPopup.qml`, `FleetSettingsPage.qml` |
 | `FleetMessageModel` | child of `MultiVehicleManager` (`fleetMessages`, `QML_UNCREATABLE`) | `Vehicle::statusTextLogged` of every vehicle | `FleetMessageFilterModel`, `FleetMessagesWindow.qml`, `MainStatusIndicator.qml`, `FlyViewFleetPanel.qml` |
 | `FleetMessageFilterModel` | `QML_ELEMENT`, one per message view | `MultiVehicleManager::fleetMessages()` | `FleetMessagesWindow.qml` |
 | `FleetDuplicateIdDetector` | child of `MultiVehicleManager` (`duplicateDetector`, `QML_UNCREATABLE`) | `MAVLinkProtocol::messageReceived`, `VehicleLinkManager::linkAdded` | `FleetGoNoGoModel`, `FleetRestartController`, `FlyViewWidgetLayer.qml`, `FlyViewFleetPanel.qml` |
-| `FleetCommandController` | `QML_ELEMENT`; one instance in `MainWindow.qml` (`id: fleetCommandController`) | the vehicle list, `FlyViewSettings` (`fleetCommandAttempts`, `fleetCommandIntervalSec`) | `FlyViewFleetPanel.qml`, `FleetConfirmOverlay.qml` |
+| `FleetCommandController` | `QML_ELEMENT`; one instance in `MainWindow.qml` (`id: fleetCommandController`) | the vehicle list, `FlyViewSettings` (`fleetCommandAttempts`, `fleetCommandIntervalSec`) | `FlyViewFleetPanel.qml`, `FleetConfirmOverlay.qml`, `FleetTelemetryTable.qml`, `FleetFlightStatusPage.qml` |
 | `FleetGoNoGoModel` | `QML_ELEMENT`, in `FleetGoNoGoWindow.qml` | the vehicles, `VehicleSbc`, `FleetDuplicateIdDetector`, `FleetParameterProfiles`, `FleetGeoController`, `BeSwarmFleetSettings` | `FleetGoNoGoWindow.qml` |
 | `FleetRestartController` | `QML_SINGLETON` built by the QML engine | `LinkManager` | `RestartAllDialog.qml`, `FleetView.qml`, `MainWindow.qml`, `FlyViewFleetPanel.qml` |
 | `BeSwarmFleetSettings` | process singleton (`instance()`, `QML_SINGLETON`) | the `QSettings` group `BeSwarmFleet` | the fleet classes and pages in every area |
@@ -78,9 +78,10 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
   their `QML_ELEMENT` and `QML_SINGLETON` declarations reach QML through the module `QGC`.
 - **Re-apply on conflict:** take upstream's file and its formatting (the two-line split is not needed) and add the 26
   fork file names back to the `PRIVATE` list in alphabetical order.
-  `git diff 6eb58f084 master -- src/Vehicle/CMakeLists.txt | grep '^+ '` lists them; check that each one is in the
-  merged file. If upstream moves the vehicle sources to another target (for example a `qt_add_library`), add the fork
-  files to the target that compiles `Vehicle.cc`.
+  `git diff 6eb58f084 master -- src/Vehicle/CMakeLists.txt | grep '^+ '` lists them (with the
+  `${CMAKE_PROJECT_NAME}` line of the split, which is not a file); check that each one is in the merged file. If
+  upstream moves the vehicle sources to another target (for example a `qt_add_library`), add the fork files to the
+  target that compiles `Vehicle.cc`.
 - **Tests:** the build; every test of this file covers one of the classes listed here.
 
 ### `src/Vehicle/MultiVehicleManager.h`
@@ -257,7 +258,8 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
 - **Re-apply on conflict:** add the getter back. It depends on upstream's protected `_actionFlightModes(GuidedAction)`
   and its `ActionFlightModes::armFlightMode`; if upstream renames them, return the arm mode of the takeoff action from
   whatever replaces them.
-- **Tests:** `FleetCommandControllerTest` (`_testTakeoffAll`, `_testStartMissionFromGround`).
+- **Tests:** `FleetCommandControllerTest` (`_testTakeoffAll`, `_testStartMissionFromGround`,
+  `_testLandReachesVehicleBeingArmed`).
 
 ## Upstream QML modified by the fork (`src/Vehicle/VehicleSetup`)
 
@@ -269,7 +271,8 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
   `qsTr("%1 functions do not support shift actions").arg(QGroundControl.appName)` instead of
   `qsTr("QGC functions do not support shift actions")`.
 - **Why:** branding: the user sees the display name (`QGroundControl.appName` returns
-  `QGuiApplication::applicationDisplayName()`), "BeSwarm Vehicle GS".
+  `QGuiApplication::applicationDisplayName()`, itself a fork change in
+  `src/QmlControls/QGroundControlQmlGlobal.cc`, planning-and-tools area), "BeSwarm Vehicle GS".
 - **Re-apply on conflict:** take upstream's file and put the `%1` with `.arg(QGroundControl.appName)` back into that
   label's text. Section 7 of the main guide lists the other branded texts.
 - **Tests:** none.
@@ -660,8 +663,8 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
   fleet interfaces
 - **Purpose:** declares the onboard computer (SBC, MAVLink component 191 on the vehicle's system id) of one vehicle
   (`QML_ELEMENT`, `QML_UNCREATABLE("Owned by Vehicle")`): `State` (`None`, `Idle`, `Running`, `Error`, `Lost`);
-  properties `state`, `cpuTemperatureC` (NaN when unknown), `cpuLoadPct`, `ramUsedMiB`, `ramTotalMiB`, `diskUsedPct`,
-  `uptimeSec` (-1 when unknown), `softwareVersion`, `hostname`, `serialNumber`, `logUrl` and `lastMessage`;
+  properties `state`, `cpuTemperatureC` (NaN when unknown), `cpuLoadPct`, `ramUsedMiB`, `ramTotalMiB`, `diskUsedPct`
+  and `uptimeSec` (-1 when unknown), `softwareVersion`, `hostname`, `serialNumber`, `logUrl` and `lastMessage`;
   `handleMessage()`, `setLastMessage()`; `Q_INVOKABLE` methods `startScript()`, `stopScript()`, `restartScript()` and
   `reboot()`; signal `commandFinished(command, accepted)`; `kLostTimeoutMs` 5000.
 - **Why:** each BeSwarm vehicle carries an SBC that runs the mission software; the operator sees its health in the fleet
@@ -900,7 +903,7 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
 - **Why:** each test must be compiled into `QGCUnitTests` and get a CTest entry; the longer timeouts cover tests that
   connect several MockLink vehicles.
 - **Re-apply on conflict:** take upstream's file and add the fork's source names and `add_qgc_test` lines back in
-  alphabetical order; `git diff 6eb58f084 master -- test/Vehicle/CMakeLists.txt | grep '^+'` lists them. If upstream
+  alphabetical order; `git diff 6eb58f084 master -- test/Vehicle/CMakeLists.txt | grep '^+[^+]'` lists them. If upstream
   changes the `add_qgc_test` signature or the label names, adapt the 17 lines and keep each test's labels and timeout.
   `test/MissionManager/FleetGeoControllerTest` and `FleetMissionControllerTest` include `FleetTestBase.h` through
   upstream's `target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})` of this file: keep
@@ -918,8 +921,8 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
   (PX4, ArduCopter or ArduPlane), `_connectVehicleWithSbc()`, `_connectExtraLink(systemId, boardUid)` (a second link
   that joins an existing vehicle with the same id), `_link()`, `_setCommLost()` and `_disconnectLinks()`.
 - **Why:** most fleet tests need several vehicles, comm loss on demand and a clean vehicle list between test functions.
-- **Registered in / depends on:** `test/Vehicle/CMakeLists.txt` (sources only, no `add_qgc_test`). Base of every test in
-  `test/Vehicle` except `BeSwarmFleetSettingsTest` and `FleetCommandControllerTest`, and of
+- **Registered in / depends on:** `test/Vehicle/CMakeLists.txt` (sources only, no `add_qgc_test`). Base of every
+  fork test in `test/Vehicle` except `BeSwarmFleetSettingsTest` and `FleetCommandControllerTest`, and of
   `test/MissionManager/FleetGeoControllerTest` and `FleetMissionControllerTest`. Upstream: `UnitTest`,
   `MockConfiguration::Options`, `SharedLinkInterfacePtr`.
 - **Tests:** the tests that derive from it.

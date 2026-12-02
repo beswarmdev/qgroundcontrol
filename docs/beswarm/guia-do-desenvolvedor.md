@@ -24,7 +24,7 @@ O BeSwarm Vehicle GS é um fork do QGroundControl (QGC) para voar uma frota de v
   antigo aparece no painel com o aviso "Not compatible: needs ArduPilot 4.7 or newer". Enquanto a versão ainda não
   chegou, o drone conta como compatível.
 - **Foco em frota.** O fork acrescenta ao QGC:
-  - o painel da frota no Fly, com ordens para todos os drones de uma vez;
+  - o painel da frota no Fly, com comandos para todos os drones de uma vez;
   - a tela Fleet, que reúne as ferramentas da frota antes, durante e depois do voo;
   - a missão da frota e a cerca e os pontos de reunião da frota no Plan;
   - parâmetros comparados e gravados em vários drones, com perfis;
@@ -63,7 +63,7 @@ está em `src/Toolbar/SelectViewDropdown.qml`. A lista completa de onde a marca 
 ### Painel da frota no Fly
 
 O painel **Fleet** fica no canto inferior direito do Fly, acima da bússola, sempre que há pelo menos um drone
-conectado (some com o vídeo em tela cheia). É dele que partem as ordens para a frota inteira.
+conectado (some com o vídeo em tela cheia). É dele que partem os comandos para a frota inteira.
 
 ![Fly com o painel da frota em Cards, dois drones no chão e o cartão do Vehicle 128](imagens/02-painel-solo.png)
 
@@ -94,7 +94,7 @@ Mapas: Bing Maps, Microsoft.
 - Segunda linha: o nome do link e a perda de mensagens ("Loss 81%", ou "Comm Lost"), e o firmware ("ArduCopter
   4.7.0"), em laranja quando não é compatível.
 - Linhas que só aparecem quando valem: a camada de RTL e o grupo ("RTL 20 m · Group A"), "Not compatible: needs
-  ArduPilot 4.7 or newer", "Two vehicles use MAV_SYSID N" e o andamento da última ordem ("Takeoff: airborne").
+  ArduPilot 4.7 or newer", "Two vehicles use MAV_SYSID N" e o andamento do último comando ("Takeoff: airborne").
 - Com firmwares diferentes na frota, o painel avisa "Mixed firmware: check each vehicle before changing parameters".
 
 **No código:** `src/FlyView/FlyViewFleetPanel.qml` (o painel), `src/FlyView/FleetTelemetryTable.qml` (a tabela),
@@ -120,15 +120,17 @@ Quando a janela é baixa, as linhas abaixo de HOLD, RTL e LAND rolam dentro do p
 
 ### Alvo, retorno e decolagem ou pouso
 
-As três opções abaixo do cartão valem para todas as ordens da frota, no painel e na tela Fleet. Um clique abre um
-balão com as escolhas; uma opção diferente do padrão fica destacada em azul.
+As três opções abaixo do cartão valem no painel e na tela Fleet: o alvo vale para todos os comandos da frota, o retorno
+para o RTL e a decolagem ou pouso para TAKEOFF ALL e LAND ALL. Um clique abre um balão com as escolhas; uma opção
+diferente do padrão fica destacada em azul.
 
 ![Balão de Target aberto com All, Group A, Group B, Group C, Selected e Edit groups](imagens/04-painel-opcoes.png)
 
-- **Target**: para quem vão as ordens.
+- **Target**: para quem vão os comandos.
   - **All**: todos os drones conectados (padrão).
   - **Group A**, **Group B**, **Group C**: só os drones do grupo.
-  - **Selected**: só os drones marcados no painel multi-veículo do QGC.
+  - **Selected**: só os drones marcados no painel multi-veículo do QGC. O balão diz "selected on the map", mas a
+    seleção é feita no painel multi-veículo.
   - **Edit groups…** abre a janela dos grupos (abaixo).
   - O nome dos botões acompanha o alvo: "HOLD ALL", "HOLD GROUP A", "HOLD SELECTED". Se o alvo não tem nenhum drone,
     o painel avisa "No vehicle is in the target: the commands are off." e desliga os botões.
@@ -144,7 +146,7 @@ balão com as escolhas; uma opção diferente do padrão fica destacada em azul.
     (padrão 3 s). Vale para TAKEOFF ALL, START MISSION ALL e LAND ALL; o RTL nunca espera.
 
 Os grupos ficam guardados por `MAV_SYSID` entre uma execução e outra. Na janela **Fleet groups**, cada drone tem os
-botões A, B, C e "—" (sem grupo). Um drone sem grupo só recebe ordens com Target = All.
+botões A, B, C e "—" (sem grupo). Um drone sem grupo só recebe comandos com Target = All.
 
 ![Janela Fleet groups com o Vehicle 128 no grupo A e o 129 no B, e o painel com Return em Layers +5 m](imagens/05-painel-grupos.png)
 
@@ -152,16 +154,16 @@ botões A, B, C e "—" (sem grupo). Um drone sem grupo só recebe ordens com Ta
 `src/Vehicle/FleetRtlLayers.cc` (camadas de RTL) e `src/Vehicle/BeSwarmFleetSettings.cc` (onde as escolhas ficam
 guardadas). O alvo vira a lista de drones em `src/MainWindow/MainWindow.qml` (`fleetTargetIds`, `fleetTargetWord`).
 
-### Ordens para a frota
+### Comandos para a frota
 
-As ordens vão para todos os drones do alvo. O andamento de cada drone aparece no seu cartão, e o total acima dos
-botões ("Takeoff: 2 of 2 confirmed, 0 failed"). Enquanto uma ordem está em andamento aparece o botão **Stop**, que
-interrompe o que falta mandar. Uma ordem nova substitui a que está em andamento. Todas ficam registradas no
+Os comandos vão para todos os drones do alvo. O andamento de cada drone aparece no seu cartão, e o total acima dos
+botões ("Takeoff: 2 of 2 confirmed, 0 failed"). Enquanto um comando está em andamento aparece o botão **Stop**, que
+interrompe o que falta mandar. Um comando novo substitui o que está em andamento. Todos ficam registrados no
 [Operator log](#operator-log).
 
 | Botão | O que faz | Confirmação |
 | --- | --- | --- |
-| **HOLD ALL** | Põe cada drone em voo no modo de pausa do firmware; ele para onde está até a próxima ordem. Drones no chão ficam de fora. | Uma etapa, com a lista de drones |
+| **HOLD ALL** | Põe cada drone em voo no modo de pausa do firmware; ele para onde está até o próximo comando. Drones no chão ficam de fora. | Uma etapa, com a lista de drones |
 | **RTL ALL** | Põe cada drone armado no modo RTL. Drones desarmados ficam de fora ("skipped (disarmed)"). | Nenhuma: sai na hora |
 | **LAND ALL** | Põe cada drone armado no modo de pouso, no lugar onde está. | Uma etapa |
 | **Mode for ALL** + **SET** | Põe todos no modo escolhido. A lista só tem os modos que todos os drones do alvo com link têm. Drones que já estão nesse modo ficam de fora. | Uma etapa, com a lista de drones |
@@ -178,7 +180,7 @@ Detalhes de cada um:
   fica de fora e não recebe nada (na confirmação, "Skipped (already in …)"). No fim, cada drone que recebeu os envios
   conta como "confirmed" se está no modo pedido, ou "failed after N attempts".
   Os mesmos dois valores ficam em Settings > Fly View > Fleet Panel (veja [Fly View](#fly-view-opções-da-frota)).
-- **TAKEOFF ALL** manda a troca de modo e a ordem de armar uma vez só. Cada etapa espera até 5 s, e a subida até 15 s;
+- **TAKEOFF ALL** manda a troca de modo e o comando de armar uma vez só. Cada etapa espera até 5 s, e a subida até 15 s;
   depois disso o drone conta como "failed". A altura de 5 m é fixa.
 - **START MISSION ALL** precisa de uma missão no drone (a casa e pelo menos mais um item): sem ela o drone fica de fora
   ("Skipped (no mission)"). Um drone sem link também fica de fora. Na confirmação, a coluna "Will be" diz o que cada
@@ -186,7 +188,7 @@ Detalhes de cada um:
   confirmação mostrou partem.
 - **FORCE ARM ALL** só fica ativo se algum drone do alvo está desarmado. A primeira etapa lista cada drone com o estado
   de agora e o que acontecerá ("Arm WITHOUT checks"); drones já armados não podem ser marcados. A segunda pede "YES,
-  FORCE ARM NOW". A ordem sai uma vez só.
+  FORCE ARM NOW". O comando sai uma vez só.
 - **REBOOT ALL** avisa quantos drones do alvo estão armados e pede "YES, REBOOT NOW" na segunda etapa.
 
 A confirmação aparece por cima de qualquer tela, abaixo da barra de ferramentas. A de START MISSION ALL:
@@ -203,7 +205,7 @@ Os dois drones voando em Guided depois de TAKEOFF ALL, em Cards e em Table:
 
 ![Painel em Table com os drones voando: modo, altitude, bateria, drone mais próximo e link](imagens/27-painel-voando-tabela.png)
 
-**No código:** `src/Vehicle/FleetCommandController.cc` manda as ordens e acompanha cada drone (a altura de decolagem
+**No código:** `src/Vehicle/FleetCommandController.cc` manda os comandos e acompanha cada drone (a altura de decolagem
 é `kTakeoffAltitudeMeters` em `FleetCommandController.h`). As confirmações estão em
 `src/FlyView/FleetConfirmOverlay.qml` e nas funções `_confirmReboot` e `_confirmForceArm` do painel. Um único
 `FleetCommandController` atende o painel e a tela Fleet: `mainWindow.fleetController`, em
@@ -343,7 +345,8 @@ Só Flight status e Flight summary são páginas da própria tela. Os outros bot
 #### Flight status
 
 A página mostra "N vehicles · N flying · N lost", a lista **Target** e os botões **HOLD ALL**, **RTL ALL**,
-**LAND ALL**, **Mode for ALL…** e **START MISSION ALL**, com as mesmas confirmações do painel. A tabela tem uma linha
+**LAND ALL**, **Mode for ALL…** e **START MISSION ALL**, com as mesmas confirmações do painel. Enquanto um
+comando está em andamento aparece **Stop**, que interrompe o que falta mandar, como no painel. A tabela tem uma linha
 por drone: modo, altitude, velocidade, bateria (% e V), tempo de bateria restante, GPS (satélites e HDOP), waypoint,
 perda de mensagens, distância da casa e o drone mais próximo. Um drone sem link mostra há quantos segundos o perdeu.
 
@@ -384,7 +387,8 @@ entra no Operator log.
 - **Fence** diz se o drone tem a cerca ligada; **Rally** mostra o ponto de reunião que a frota mandou ("slot 1").
 
 Os limites ficam em **Thresholds…** e são guardados entre execuções, junto com as outras preferências da frota
-(`BeSwarmFleetSettings`, grupo `BeSwarmFleet`). Padrões e valores usados na imagem:
+(`BeSwarmFleetSettings`, grupo `BeSwarmFleet`). Padrões e valores usados na imagem (os números aparecem como no
+app, com ponto decimal):
 
 | Valor | Padrão | Na imagem |
 | --- | --- | --- |
@@ -464,7 +468,7 @@ O `.bin` gravado no SBC e o serviço que serve os logs estão em
 
 #### Operator log
 
-O log do operador registra, na hora, o que foi feito à frota: ordens, camadas de RTL, cerca e reunião, missão da
+O log do operador registra, na hora, o que foi feito à frota: comandos, camadas de RTL, cerca e reunião, missão da
 frota, abertura do Go / No-Go, parâmetros gravados em vários drones, perfis aplicados, ações do SBC, download dos logs e
 Restart All. Cada linha tem a hora, a ação, os drones e o resultado. O arquivo é um CSV por dia em
 `BeSwarm/OperatorLog/AAAA-MM-DD.csv`, dentro da pasta de dados do app; **Export CSV…** grava uma cópia onde você
@@ -477,7 +481,7 @@ quiser.
 #### Restart All
 
 **Restart All** recomeça do zero, como se o app tivesse acabado de abrir: esquece os drones da lista, as mensagens
-e os silêncios deles, o estado das ordens e os rastros no mapa. Mantém as configurações, os links salvos, os planos,
+e os silêncios deles, o estado dos comandos e os rastros no mapa. Mantém as configurações, os links salvos, os planos,
 os mapas e o vídeo. Nada é mandado aos drones: os que continuam transmitindo voltam sozinhos em poucos segundos, como
 drones novos. O log de telemetria até ali é fechado e gravado. Se há drones armados, a janela avisa que por alguns
 segundos esses drones não ouvem a estação.
@@ -664,7 +668,7 @@ e `src/Settings/FlyViewSettings.h`, mostrados por `src/AppSettings/pages/FlyView
 | Módulo | Arquivos principais | O que faz |
 | --- | --- | --- |
 | Preferências | `src/Vehicle/BeSwarmFleetSettings.{h,cc}` | Singleton com as preferências da frota (grupo `BeSwarmFleet`), seus padrões e faixas |
-| Ordens | `src/Vehicle/FleetCommandController.{h,cc}`, `src/Vehicle/FleetRtlLayers.{h,cc}` | Ordens da frota com reenvio e escalonamento; camadas de RTL |
+| Comandos | `src/Vehicle/FleetCommandController.{h,cc}`, `src/Vehicle/FleetRtlLayers.{h,cc}` | Comandos da frota com reenvio e escalonamento; camadas de RTL |
 | Estado dos drones | `src/Vehicle/VehicleSbc.{h,cc}`, `src/Vehicle/FleetDuplicateIdDetector.{h,cc}`, `src/Vehicle/FleetGoNoGoModel.{h,cc}` | SBC de cada drone, `MAV_SYSID` repetido, Go / No-Go |
 | Mensagens | `src/Vehicle/FleetMessageModel.{h,cc}`, `src/Vehicle/FleetMessageFilterModel.{h,cc}` | Mensagens de todos os drones e os filtros de cada janela |
 | Voo e registros | `src/Vehicle/FleetFlightRecorder.{h,cc}`, `src/Vehicle/FleetFlightLog.{h,cc}`, `src/Vehicle/FleetOperatorLog.{h,cc}`, `src/Vehicle/FleetProximityMonitor.{h,cc}`, `src/Vehicle/FleetRestartController.{h,cc}` | Voo da frota e resumo, log do operador, alerta de proximidade, Restart All |
@@ -688,7 +692,7 @@ do [`MERGE-GUIDE.md`](MERGE-GUIDE.md).
   (`mainWindow.fleetController`), o alvo (`fleetTargetIds`, `fleetTargetWord`), as janelas Messages, Go / No-Go, Fleet
   logs e Operator log com as funções que as abrem (`showFleetMessages`, `showFleetGoNoGo`, `showFleetLogs`,
   `showOperatorLog`, `showRestartAllDialog`, `showFleetView`), e as camadas por cima das telas: a faixa de proximidade,
-  o aviso de fim de voo e a confirmação das ordens.
+  o aviso de fim de voo e a confirmação dos comandos.
 - **Fly**: `FlyViewWidgetLayer.qml` põe o painel e a faixa de `MAV_SYSID` repetido; `FlyViewMap.qml` e
   `FlyViewGeoMap.qml` desenham o círculo de proximidade; `VehicleMapItem.qml` pinta os ícones.
 - **Plan**: `PlanView.qml` tem os botões e os painéis da frota. **Menu**: `SelectViewDropdown.qml` abre a tela Fleet
@@ -746,7 +750,7 @@ existem nos testes (`MockConfiguration::setCompanionParams` e `setBoardUid`); um
 tem SBC.
 
 O MockLink não é um drone de verdade: ele informa perda de mensagens alta e GPS fraco, a bateria cai 1 % por segundo
-desde a conexão, e a altitude só muda com a ordem de decolagem (no modo de pouso ele não desce). Use-o para testar
+desde a conexão, e a altitude só muda com o comando de decolagem (no modo de pouso ele não desce). Use-o para testar
 telas e fluxos, não números de voo.
 
 #### Testes C++ da frota
@@ -793,7 +797,7 @@ testes em Python dos serviços do SBC (`tools/tests/test_beswarm_sbc_logs.py` e
   abertura do binário e do AppImage.
 - Os dois gravam em `C:\gits\qgc-dist` por padrão. Parâmetros, pré-requisitos e o preparo do WSL:
   [`deploy/beswarm/README.md`](../../deploy/beswarm/README.md).
-- **SBC**: os serviços `beswarm-sbc-status` (estado do SBC e ordens a ele, por MAVLink) e `beswarm-sbc-logs` (logs por
+- **SBC**: os serviços `beswarm-sbc-status` (estado do SBC e comandos a ele, por MAVLink) e `beswarm-sbc-logs` (logs por
   HTTP) e os instaladores estão em [`deploy/beswarm/sbc/README.md`](../../deploy/beswarm/sbc/README.md).
 
 ### Refazer as capturas
@@ -804,8 +808,8 @@ pelo nome. Ele só roda no Windows; nos outros sistemas é pulado (`QSKIP`).
 
 1. Compile o build Debug (veja [Compilar](#compilar)).
 2. Apague a pasta `C:\BeSwarmDocsTour`, se sobrou de uma execução interrompida: com ela presente, o teste falha logo no
-   começo, antes de apagar qualquer imagem. Se uma execução falhar no meio, `git checkout -- docs/beswarm/imagens` traz
-   as imagens de volta.
+   começo, antes de apagar qualquer imagem. Se uma execução falhar no meio, `git checkout -- docs/beswarm/imagens`,
+   rodado na raiz do repositório, traz as imagens de volta.
 3. Num PowerShell na raiz do repositório, com as pastas `bin` do Qt e do GStreamer no `PATH`, aponte
    `BESWARM_DOCS_SHOTS_DIR` para o caminho absoluto de `docs/beswarm/imagens` e rode o teste na tela:
 
@@ -842,10 +846,10 @@ citada) e atualize o texto onde a tela mudou.
 
 O `AGENTS.md` termina com a regra do fork: toda mudança no que o fork acrescentou ou alterou atualiza `docs/beswarm/`:
 
-- a entrada do arquivo no guia de merge e a linha dele no índice (seções 9 e 10 do [`MERGE-GUIDE.md`](MERGE-GUIDE.md):
-  a regra e a verificação de cobertura na 9, o índice na 10);
+- a entrada do arquivo no guia de merge e a linha dele no índice. A regra e a verificação de cobertura estão na
+  seção 9 do [`MERGE-GUIDE.md`](MERGE-GUIDE.md), e o índice, na seção 10;
 - quando o usuário vê a mudança, este guia e as suas capturas. Uma tela nova ganha um nome no fim de
-  `kDocsTourScreens`, para que as imagens que já existem mantenham o número, uma etapa no `BeSwarmDocsTourUITest` e uma
+  `kDocsTourScreens` (assim as imagens que já existem mantêm o número), uma etapa no `BeSwarmDocsTourUITest` e uma
   seção aqui.
 
 Os desenhos e planos de cada função do fork estão em `docs/superpowers/specs/` e `docs/superpowers/plans/`.

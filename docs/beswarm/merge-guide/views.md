@@ -12,9 +12,9 @@ verification steps are in the main guide. Each **Commits** line lists the fork's
 
 The fleet's user interface is QML. The fork adds a fleet panel to the Fly view, a Fleet view, four windows of their own,
 a proximity strip and a command confirmation over every view, a flight ended notice over the Fly view, and fleet colors
-and proximity circles on the maps. It changes upstream QML only where
-these enter the existing screens: `MainWindow.qml`, `FlyViewWidgetLayer.qml`, `FlyViewOccluders.qml`, the two Fly maps,
-`VehicleMapItem.qml` and two toolbar files. The C++ behind them (`BeSwarmFleetSettings`, `FleetCommandController`,
+and proximity circles on the maps. It changes upstream QML only where these enter the existing screens:
+`MainWindow.qml`, `FlyViewWidgetLayer.qml`, `FlyViewOccluders.qml`, the two Fly maps, `VehicleMapItem.qml` and two
+toolbar files. The C++ behind them (`BeSwarmFleetSettings`, `FleetCommandController`,
 `FleetProximityMonitor`, `FleetFlightRecorder` and the rest) is in [vehicle.md](vehicle.md); the Plan view panels, the
 parameter tools, `FleetLogDownloader` and the settings page are in [planning-and-tools.md](planning-and-tools.md).
 
@@ -25,9 +25,9 @@ set of command results and one confirmation (`9722aef81`). Every other fleet QML
 
 | Member of `mainWindow` | What it is | Used by |
 | --- | --- | --- |
-| `fleetController` | alias of `FleetCommandController { id: fleetCommandController }` | `FlyViewFleetPanel.qml`, `FleetFlightStatusPage.qml`, `FleetConfirmOverlay.qml`, `FleetTelemetryTable.qml`, `BeSwarmDocsTourUITest` |
+| `fleetController` | alias of `FleetCommandController { id: fleetCommandController }` | `FlyViewFleetPanel.qml`, `FleetFlightStatusPage.qml`, `FleetConfirmOverlay.qml`, `FleetTelemetryTable.qml`, `BeSwarmDocsTourUITest`, `FleetToolsUITest` |
 | `fleetConfirmOverlay` | alias of `FleetConfirmOverlay { id: fleetCommandConfirmOverlay }` | `FlyViewFleetPanel.qml`, `FleetFlightStatusPage.qml` |
-| `fleetTargetIds`, `fleetRestrictToTargets`, `fleetTargetEmpty`, `fleetTargetWord` | the vehicles the commands go to, from `BeSwarmFleetSettings.target` (`all`, `A`, `B`, `C` or `selected`) and the groups | the controller, the panel, the Flight status page, the overlay |
+| `fleetTargetIds`, `fleetRestrictToTargets`, `fleetTargetEmpty`, `fleetTargetWord` | the vehicles the commands go to, from `BeSwarmFleetSettings.target` (`all`, `A`, `B`, `C` or `selected`) and the groups | the controller, the panel, the Flight status page, the overlay, the fleet mission panel (`FleetMissionPanel.qml`) |
 | `fleetLinkLostAtMs` | when each vehicle without a link lost it, by vehicle id | `FleetTelemetryTable.qml` ("lost N s") |
 | `showFleetMessages(vehicleId)`, `showFleetGoNoGo()`, `showFleetLogs()`, `showOperatorLog()`, `showRestartAllDialog()`, `showFleetView(section)` | open the four windows, the Restart All dialog and the Fleet view | the panel, the Fleet view, the popups, `MainStatusIndicator.qml`, `SelectViewDropdown.qml`, `FleetFlightEndedNotice.qml` |
 
@@ -89,15 +89,17 @@ preferences live in `BeSwarmFleetSettings` (vehicle area).
   imports `QGroundControl.FlyView` for `FleetTelemetryTable`. The C++ types come from the application module `QGC`
   through `import QGroundControl`.
 - Every icon the fleet QML uses is an upstream file of `resources/InstrumentValueIcons` or `resources/` (`drone.svg`,
-  `dashboard.svg`, `chat-bubble-dots.svg`, `clipboard.svg`, `volume-off.svg`, `XDelete.svg` and the like); the fork adds
-  no resource.
+  `dashboard.svg`, `chat-bubble-dots.svg`, `clipboard.svg`, `volume-off.svg`, `XDelete.svg` and the like); the fleet
+  QML adds no resource of its own (the fork's own resources are the branding files of
+  [platform-and-build.md](platform-and-build.md)).
 
 ### Tests
 
 `test/QmlUITests` holds six fleet UI tests, registered with `UT_REGISTER_TEST(..., TestLabel::Integration)` and an
 `add_qgc_test(... LABELS Integration NoSanitizer ...)` line, plus `BeSwarmDocsTourUITest`, registered standalone so that
-ctest and CI never run it. They share the fork's `QmlUITestBase::scrollIntoAncestorFlickable()`. On Windows run them on
-screen, one at a time (section 8 of the main guide).
+ctest and CI never run it. `FleetMissionUITest`, `FleetToolsUITest`, `FleetViewUITest`, `FlyViewFleetPanelUITest` and
+the tour use the fork's `QmlUITestBase::scrollIntoAncestorFlickable()`. On Windows run them on screen, one at a time
+(section 8 of the main guide).
 
 | Test | What it covers in this area (and elsewhere) |
 | --- | --- |
@@ -222,8 +224,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FlyViewWidgetLayer.qml`
 
 - **Status:** modified upstream file
-- **Commits:** the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle
-  panel is off`; `bdc441885` fix(flyview): let the fleet panel grow to keep one vehicle whole; `9722aef81` feat(fleet):
+- **Commits:** `bd9fb93bd` fix(flyview): give the fleet panel the right column when the multi-vehicle
+  panel is off; `bdc441885` fix(flyview): let the fleet panel grow to keep one vehicle whole; `9722aef81` feat(fleet):
   add the Fleet view and move the fleet tools into it; `54ddaa4bc` feat(flyview): show the SBC, vehicle colors and
   duplicate ids; `84141be4a` fix(flyview): keep the fleet panel below the camera controls; `83120084e` feat(flyview):
   add takeoff, reboot and resend fields to the fleet panel and confirm Land and Reboot in the center; `ae05a5dea`
@@ -251,7 +253,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 - **Why:** the panel sits at the bottom right, under the operator's hand, never over the camera controls (`84141be4a`),
   and may take room from the multi-vehicle panel down to that panel's minimum height to keep one vehicle whole
   (`bdc441885`). The 45 % share only makes room for the multi-vehicle panel: without that panel the fleet panel takes
-  the right column (the panel-column commit), so a 1600×900 window shows two vehicle cards. The occluder keeps the map
+  the right column (`bd9fb93bd`), so a 1600×900 window shows two vehicle cards. The occluder keeps the map
   from following a vehicle under the panel. Two vehicles with one `MAV_SYSID` must be noticed from anywhere in the Fly
   view.
 - **Re-apply on conflict:** take upstream's file; re-add the palette, the `fleetPanel` occluder binding, the two
@@ -657,9 +659,9 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetLogsWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles`; the
-  column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `c0f88575f` feat(flyview): add
-  the fleet logs and operator log windows
+- **Commits:** `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4`
+  fix(fleet): keep compare titles and drone names in their columns; `c0f88575f` feat(flyview): add the fleet logs and
+  operator log windows
 - **Purpose:** a `Window` (objectName `fleetLogsWindow`, title "Fleet logs - <appName>") that downloads the latest
   flight of every vehicle through `FleetLogDownloader { id: downloader }`. Buttons `fleetLogsDownloadButton`
   (`downloadLatestFlight()`, off while `busy`), `fleetLogsCancelButton` (`cancel()`) and `fleetLogsOpenFolderButton`
@@ -672,7 +674,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
   (`tlogText`, `tlogDone`); "Saved to <folder>". `showLogs()` restores the geometry (`FleetLogsWindowGeometry`) and
   shows the window.
 - **Why:** after a flight, the logs of the whole fleet in one folder with one click. The drone column was 10
-  characters wide until the column-fix commit, and "Vehicle 128" ran into the autopilot log column.
+  characters wide until `122505dc4`, and "Vehicle 128" ran into the autopilot log column.
 - **Registered in / depends on:** `src/FlyView/CMakeLists.txt`; one instance in `MainWindow.qml`
   (`mainWindow.showFleetLogs()`). Fork: `FleetLogDownloader` and `FleetLogVehicle` (planning-and-tools area),
   `BeSwarmFleetSettings.vehicleColor()`. Upstream: `QGCListView`, Qt Quick Controls `ProgressBar`,
@@ -837,7 +839,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
   silhouette replaced it. It applies to every map that uses `VehicleMapItem` (`FlyViewMap.qml` and `PlanView.qml`).
 - **Re-apply on conflict:** take upstream's file and re-add the three properties and the `Connections`, the
   `objectName`s, the opacity rule, the `visible` of `vehicleIcon` and the `fleetIcon` item after it. Uses
-  `vehicle.vehicleImageOpaque`, the `heading` property and `qgcPal` of this file, and `QGCColoredImage`. If upstream
+  `vehicle.vehicleImageOpaque`, the `heading` property, the `qgcPal` of `MainWindow.qml` (this file declares no
+  `QGCPalette`) and `QGCColoredImage`. If upstream
   changes how the vehicle icon is drawn, keep a vehicle with a fleet color in that exact color with the outline, and
   any other vehicle as upstream draws it.
 - **Tests:** `FleetSbcColorsUITest::_testMapIconColors`.
@@ -982,8 +985,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/FlyViewFleetPanelUITest.h`
 
 - **Status:** added by the fork
-- **Commits:** the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel
-  is off`; `59c59809c` fix(fleet): scroll the panel rows and the mode list that do not fit; `292d33f26` fix(fleet): show
+- **Commits:** `bd9fb93bd` fix(flyview): give the fleet panel the right column when the multi-vehicle panel
+  is off; `59c59809c` fix(fleet): scroll the panel rows and the mode list that do not fit; `292d33f26` fix(fleet): show
   whole vehicle names and values in the fleet tables; `62a4f418c` test(flyview): cover the new fleet panel commands and
   layout; `4b52cd37e` test(flyview): cover the reworked fleet panel; `9f2bd7879` test(flyview): cover the fleet
   confirmation overlay, takeoff, reboot and resend fields; `ae05a5dea` fix(flyview): keep the fleet action buttons in
@@ -1001,8 +1004,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/FlyViewFleetPanelUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel
-  is off`; `59c59809c` fix(fleet): scroll the panel rows and the mode list that do not fit; `292d33f26` fix(fleet): show
+- **Commits:** `bd9fb93bd` fix(flyview): give the fleet panel the right column when the multi-vehicle panel
+  is off; `59c59809c` fix(fleet): scroll the panel rows and the mode list that do not fit; `292d33f26` fix(fleet): show
   whole vehicle names and values in the fleet tables; `62a4f418c` test(flyview): cover the new fleet panel commands and
   layout; `c2bbb77a2` test(fleet): scroll to the vehicle row buttons in the fleet panel tests; `4b52cd37e`
   test(flyview): cover the reworked fleet panel; `e4470ffd4` style: fix lint findings in fleet action files; `9f2bd7879`
@@ -1040,7 +1043,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
   `_disconnectSecondArduCopter()`, `_chooseOption()` and `_vehicleObjectName()`, and the saved fleet preferences
   (`_savedSettingsKeys` of the `QSettings` group `BeSwarmFleet`, colors, target, return and takeoff modes, layer base
   and step, `commLostGraceSec`, command attempts and interval) that `cleanup()` puts back.
-- **Why:** the test of the phase 2 panel items and the settings page.
+- **Why:** the test of the SBC status, the fleet colors on the panel and the map, the duplicate `MAV_SYSID` banner, the
+  groups and RTL layers, and the BeSwarm Fleet settings page.
 - **Registered in / depends on:** `test/QmlUITests/CMakeLists.txt`; upstream `QmlUITestBase`.
 - **Tests:** itself.
 
@@ -1121,11 +1125,11 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/FleetToolsUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles`; the
-  column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `32e8bd2d4` test(fleet): scroll
-  fleet items into unnamed Flickables until they settle; `b2a874a44` test(fleet): cover the Fleet
-  view, its pages and the proximity banner; `eab26d5b8` feat(fleet): build the SBC log address from 100 + MAV_SYSID;
-  `2a0417e05` test(fleet): cover go/no-go, profiles, fence and rally, and fleet logs
+- **Commits:** `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4`
+  fix(fleet): keep compare titles and drone names in their columns; `32e8bd2d4` test(fleet): scroll fleet items into
+  unnamed Flickables until they settle; `b2a874a44` test(fleet): cover the Fleet view, its pages and the proximity
+  banner; `eab26d5b8` feat(fleet): build the SBC log address from 100 + MAV_SYSID; `2a0417e05` test(fleet): cover
+  go/no-go, profiles, fence and rally, and fleet logs
 - **Purpose:** with ArduCopter MockLinks in a 1280×720 window: the Go/No-Go window opened from the panel (cells, detail
   popup); creating, comparing and applying a parameter profile in the compare tab; the fleet fence & rally panel of the
   Plan view; the Fleet logs and Operator log windows opened from the Fleet view, with the SBC log address template
@@ -1158,9 +1162,9 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/FleetMultiVehicleUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles`; the
-  column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `db01ebd96` test(fleet): drop
-  the Restart All test of the main menu; `3f0b8eaf0` test(fleet): cover fleet messages, restart all and parameters
+- **Commits:** `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4`
+  fix(fleet): keep compare titles and drone names in their columns; `db01ebd96` test(fleet): drop the Restart All test
+  of the main menu; `3f0b8eaf0` test(fleet): cover fleet messages, restart all and parameters
 - **Purpose:** with ArduCopter MockLinks (and one PX4): the fleet messages window's two tabs, filters, severity and
   text filters, "Only" and "Show all", "Clear"; that a saved geometry off every screen is ignored
   (`FleetMessagesWindowGeometry`, `FleetMessagesWindowTab` in group `QGCQml`, put back afterwards); "All vehicles…" in
@@ -1207,7 +1211,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/BeSwarmDocsTourUITest.h`
 
 - **Status:** added by the fork
-- **Commits:** the final-review commit `docs(beswarm): fix what the final review found`; `346a41b8e` test(docs): add the
+- **Commits:** `f187e9e36` docs(beswarm): fix what the final review found; `346a41b8e` test(docs): add the
   BeSwarm docs screenshot tour
 - **Purpose:** declares `BeSwarmDocsTourUITest : QmlUITestBase` with the one test slot `_tour()`, the 18 section
   functions (`_sectionMainMenu()` to `_sectionAfterFlightWindows()`), the folder helpers (`_clearShotsFolder()`,
@@ -1225,7 +1229,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/BeSwarmDocsTourUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** the final-review commit `docs(beswarm): fix what the final review found`; `346a41b8e` test(docs): add the
+- **Commits:** `f187e9e36` docs(beswarm): fix what the final review found; `346a41b8e` test(docs): add the
   BeSwarm docs screenshot tour
 - **Purpose:** takes the screenshots of `docs/beswarm/guia-do-desenvolvedor.md`. Registered with
   `UT_REGISTER_TEST_STANDALONE(BeSwarmDocsTourUITest, TestLabel::Integration)`, so ctest and CI never run it.
@@ -1251,8 +1255,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
     "BeSwarmDocsTour" at the root of the drive (`C:\BeSwarmDocsTour` on Windows), because the windows show that path:
     the fleet flights, the operator log and the parameter profile go there. The tour fails at once, before it deletes
     any image, when that folder already exists (an earlier run left it) or would be inside the user's home folder;
-    `cleanup()` removes it. The
-    proximity alert's speech is silenced with `FleetProximityMonitor::setSpeakerForTest()`.
+    `cleanup()` removes it. The proximity alert's speech is silenced with `FleetProximityMonitor::setSpeakerForTest()`.
   - The tour drives the real UI: the main menu, the panel on the ground and in flight (after TAKEOFF ALL), the option
     and group dialogs with RTL layers, the SBC and arm-reason balloons (a pre-arm failure sent by the MockLink), a
     duplicate `MAV_SYSID` 77 on two boards, the parameter tools, the settings pages, Restart All (cancelled), the fleet

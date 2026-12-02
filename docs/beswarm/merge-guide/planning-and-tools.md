@@ -172,8 +172,9 @@ This area holds the fleet tools that live outside the Fly view, the settings the
     states Skipped, "skipped: armed, land first"); a plan with no polygon and no circle sends no fence and leaves
     `FENCE_ENABLE` alone ("no fence in this plan: fence left unchanged") but still sends the rally point; otherwise
     `GeoFenceManager::sendToVehicle()`, then, when `enableFence`, `FleetParameterWriter::write(..., "FENCE_ENABLE", 1,
-    ...)`, then `RallyPointManager::sendToVehicle({slot})`. Each step waits for the manager's `sendComplete(error)`
-    for at most `kSendTimeoutMs`.
+    ...)`, then `RallyPointManager::sendToVehicle({slot})`. The fence and rally steps wait for their manager's
+    `sendComplete(error)`, and the `FENCE_ENABLE` step for the writer's done callback, each for at most
+    `kSendTimeoutMs`.
   - Session memory, in function-local statics keyed by system id: `expectedRallySlot()` (the slot sent),
     `fenceSentState()` (-1 none, 0 failed, 1 sent) and `forgetSent()`.
   - `_finish()` records "Fence and rally" in `FleetOperatorLog`, emits `finished` and shows an app message with the
@@ -485,7 +486,8 @@ This area holds the fleet tools that live outside the Fly view, the settings the
   `Fact::rawValueChanged`, `MAV_COMP_ID_ONBOARD_COMPUTER`. Fork: `FleetParameterController`,
   `FleetParameterProfiles`.
 - **Tests:** `FleetParameterCompareModelTest` and `FleetParameterProfilesTest::_testCompareWithProfile`
-  (`test/Vehicle`); `FleetMultiVehicleUITest::_testCompareTabAndSetOnAll`, `FleetToolsUITest::_testProfileCompareAndApply`
+  (`test/Vehicle`); `FleetMultiVehicleUITest::_testCompareTabAndSetOnAll`,
+  `FleetToolsUITest::_testProfileCompareAndApply`
 
 ### `src/QmlControls/FleetParameterProfiles.h`
 
@@ -540,10 +542,10 @@ This area holds the fleet tools that live outside the Fly view, the settings the
 ### `src/QmlControls/FleetParameterCompare.qml`
 
 - **Status:** added by the fork
-- **Commits:** the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles`; the
-  column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `0175853ff` fix(params): keep
-  profiles in memory and stop rebuilding the compare table; `22940799c` feat(params): compare and apply fleet parameter
-  profiles; `bb03a13c7` feat(params): choose, compare and set parameters across vehicles
+- **Commits:** `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4`
+  fix(fleet): keep compare titles and drone names in their columns; `0175853ff` fix(params): keep profiles in memory and
+  stop rebuilding the compare table; `22940799c` feat(params): compare and apply fleet parameter profiles; `bb03a13c7`
+  feat(params): choose, compare and set parameters across vehicles
 - **Purpose:** the content of the "Compare vehicles" tab (objectName `parameterEditor_compare`), with the inputs
   `sourceVehicle`, `searchText` and `editor` (the `ParameterEditor`). It owns a `FleetParameterCompareModel` with
   `active: root.visible`, and shows "Only differences" (`parameterEditor_compareOnlyDifferences`), "Compare with" (the
@@ -561,7 +563,7 @@ This area holds the fleet tools that live outside the Fly view, the settings the
   `editor._openEditorFor()`; "Set on all…" (`parameterEditor_setOnAll_<name>`) calls `editor.openSetOnAll()`. When the
   chosen profile is deleted or renamed it goes back to the vehicle.
 - **Why:** the UI of the compare model (`bb03a13c7`, `22940799c`). The list rows filled the whole width and spread
-  their columns away from the titles until the column-fix commit.
+  their columns away from the titles until `122505dc4`.
 - **Registered in / depends on:** `QML_FILES` of `QGroundControl.Controls` in `src/QmlControls/CMakeLists.txt`;
   loaded by `ParameterEditor.qml`. Uses `FleetParameterCompareModel`, `FleetParameterProfiles`,
   `BeSwarmFleetSettings` and `QGroundControl.multiVehicleManager.getVehicleById()`.
@@ -609,10 +611,11 @@ This area holds the fleet tools that live outside the Fly view, the settings the
 - **Purpose:** the "Apply profile NAME" dialog (objectName `parameterEditor_profileApplyDialog`), opened with
   `profileName` and `applyController` (the editor's `FleetProfileApplyController`, which outlives the dialog while the
   values are written). It calls `applyController.prepare(profileName)` on completion and again when `busy` turns off,
-  lists each vehicle (`parameterEditor_profileApplyVehicle_<id>`, its changes `parameterEditor_profileApplyChanges_<id>`,
-  `parameterEditor_profileApplyNotApplicable_<id>` and the expandable list `parameterEditor_profileApplyList_<id>`),
-  the count (`parameterEditor_profileApplyCount`) and a busy note (`parameterEditor_profileApplyBusy`). Save is
-  enabled when not busy and something is selected, and calls `applyController.apply()`.
+  lists each vehicle (`parameterEditor_profileApplyVehicle_<id>`, its changes
+  `parameterEditor_profileApplyChanges_<id>`, `parameterEditor_profileApplyNotApplicable_<id>` and the expandable list
+  `parameterEditor_profileApplyList_<id>`), the count (`parameterEditor_profileApplyCount`) and a busy note
+  (`parameterEditor_profileApplyBusy`). Save is enabled when not busy and something is selected, and calls
+  `applyController.apply()`.
 - **Why:** show what a profile would change on each vehicle before writing it.
 - **Registered in / depends on:** `QML_FILES` of `QGroundControl.Controls` in `src/QmlControls/CMakeLists.txt`;
   opened by `ParameterEditor.openApplyProfile()`.
@@ -658,7 +661,8 @@ This area holds the fleet tools that live outside the Fly view, the settings the
   - Three `QGCPopupDialogFactory` + `Component` pairs: `setOnAllDialogFactory` (`FleetSetOnAllDialog`),
     `profilesDialogFactory` (`FleetProfilesDialog`), `profileApplyDialogFactory` (`FleetProfileApplyDialog`).
   - Header row: a "Vehicle" label and a `QGCComboBox` (`parameterEditor_vehicleCombo`, visible with more than one
-    vehicle) that sets `QGroundControl.multiVehicleManager.activeVehicle`; the search field gets
+    vehicle, one entry "Vehicle <id> · <vehicle.firmwareLabel>" per vehicle, so it depends on the fork's
+    `Vehicle::firmwareLabel`) that sets `QGroundControl.multiVehicleManager.activeVehicle`; the search field gets
     `objectName: "parameterEditor_searchField"`.
   - The tab `QGCGroupBox` gets `id: parameterTabs`, a fourth tab "Compare vehicles"
     (`buttonObjectName: "parameterEditor_compareTab"`, `tabVisible: _multipleVehicles`), and `onCurrentIndexChanged`
@@ -680,7 +684,8 @@ This area holds the fleet tools that live outside the Fly view, the settings the
   the tab indexes (Full List 0, Modified 1, Favorites 2), adjust `currentIndex === 3` in `onCurrentIndexChanged` and
   in `onCountChanged`. Keep the objectNames: the UI tests find them.
 - **Tests:** `FleetMultiVehicleUITest` (`_testParameterEditorSwitchesVehicle`,
-  `_testParameterAppliedToChosenVehicles`, `_testCompareTabAndSetOnAll`), `FleetToolsUITest::_testProfileCompareAndApply`
+  `_testParameterAppliedToChosenVehicles`, `_testCompareTabAndSetOnAll`),
+  `FleetToolsUITest::_testProfileCompareAndApply`
 
 ### `src/QmlControls/ParameterEditorDialog.qml`
 
@@ -701,8 +706,9 @@ This area holds the fleet tools that live outside the Fly view, the settings the
 - **Why:** when one vehicle's parameter is saved, the same value can go to the other vehicles the user marks.
 - **Re-apply on conflict:** take upstream's file, add the two properties, the `valueAccepted` flag in every branch
   of `onAccepted` that writes `fact.value` or `fact.enumIndex` and the `applyRawValue()` call after them, the
-  `valueField` objectName and the fleet `ColumnLayout` before the final warning label. If upstream adds a new way to
-  accept a value, set `valueAccepted` there too.
+  `valueField` objectName and the fleet `ColumnLayout` (`parameterEditor_fleetSection`) right after the "Application
+  restart required after change" label and before the "Warning: Modifying values while vehicle is in flight…" label.
+  If upstream adds a new way to accept a value, set `valueAccepted` there too.
 - **Tests:** `FleetMultiVehicleUITest::_testParameterAppliedToChosenVehicles`
 
 ### `src/QmlControls/ParameterEditorController.cc`
@@ -714,7 +720,8 @@ This area holds the fleet tools that live outside the Fly view, the settings the
   is in QGC or Mission Planner format." becomes "... in %1 or Mission Planner format." with
   `QGuiApplication::applicationDisplayName()`.
 - **Why:** user-facing text names the application by its display name.
-- **Re-apply on conflict:** keep the include and the `%1` placeholder with `.arg(QGuiApplication::applicationDisplayName())`.
+- **Re-apply on conflict:** keep the include and the `%1` placeholder with
+  `.arg(QGuiApplication::applicationDisplayName())`.
 - **Tests:** `ParameterEditorControllerTest` (upstream; it matches the message by its start, "No valid parameters
   found")
 
@@ -827,8 +834,8 @@ This area holds the fleet tools that live outside the Fly view, the settings the
 - **Commits:** `f8a08338d` style: fix lint findings in fleet multi-vehicle files; `d825993a9` feat(fleet): add the
   phase 2 fleet interfaces
 - **What changed:** adds `FleetLogDownloader.cc` and `FleetLogDownloader.h` before `OnboardLogController.cc` in
-  `target_sources(${CMAKE_PROJECT_NAME} PRIVATE ...)`; the deleted line only splits `target_sources(${CMAKE_PROJECT_NAME}`
-  over two lines (formatting).
+  `target_sources(${CMAKE_PROJECT_NAME} PRIVATE ...)`; the deleted line only splits
+  `target_sources(${CMAKE_PROJECT_NAME}` over two lines (formatting).
 - **Why:** builds the fleet log downloader into the application.
 - **Re-apply on conflict:** keep upstream's formatting and add the two lines back in alphabetical order.
 - **Tests:** the build; `FleetLogDownloaderTest`
@@ -907,7 +914,8 @@ This area holds the fleet tools that live outside the Fly view, the settings the
 - **Commits:** `83120084e` feat(flyview): add takeoff, reboot and resend fields to the fleet panel and confirm Land
   and Reboot in the center; `f1af36671` feat(flyview): send fleet RTL at once, confirm fleet Land and expose the
   attempts setting
-- **What changed:** a section `{ "heading": "Fleet Panel", "keywords": [...], "controls": [ flyViewSettings.fleetCommandAttempts,
+- **What changed:** a section
+  `{ "heading": "Fleet Panel", "keywords": [...], "controls": [ flyViewSettings.fleetCommandAttempts,
   flyViewSettings.fleetCommandIntervalSec ] }` after the "Guided Commands" section and before the
   `MavlinkActionSettings` component.
 - **Why:** the number of RTL/Land sends and the seconds between them can be changed in the Fly View settings.

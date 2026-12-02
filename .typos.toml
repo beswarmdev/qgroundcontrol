@@ -42,4 +42,5 @@ extend-exclude = [
     "docs/uk/",
     # Portuguese plans and guides
     "docs/superpowers/",
+    "docs/beswarm/guia-do-desenvolvedor.md",
 ]

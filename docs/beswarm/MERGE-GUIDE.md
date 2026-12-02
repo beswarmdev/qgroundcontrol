@@ -116,9 +116,11 @@ The git commands run in Git Bash; the build and test commands of section 8 run i
    - **CMake list or QML module file list:** keep both sides; the fork's lines are listed in section 6.
    - **`AGENTS.md`:** take upstream's text and keep the `## BeSwarm Fork` section at the end of the file.
    - **Upstream deleted or renamed a file the fork modified** (a modify/delete conflict): find where the code went
-     (`git log --oneline --name-status 6eb58f084..upstream/master -- <path>`), move the fork's hunks there,
-     `git rm <path>`, and move the entry to the new path.
-   - Mark each file resolved with `git add <path>`; `git diff --cached --check` must report no conflict markers.
+     (`git log --oneline --name-status 6eb58f084..upstream/master -- <path>` names the commit that removed it, and
+     `git show -M --stat <commit>` shows where a rename sent it), move the fork's hunks there, `git rm <path>`, and
+     move the entry to the new path.
+   - Mark each file resolved with `git add <path>`; `git diff --cached --check` must report no conflict markers. It
+     also lists trailing whitespace, which upstream lines may already carry: only the conflict markers block the merge.
 
 5. Check what merged without conflicts too. The fork's added files call upstream APIs (each entry's
    **Registered in / depends on** line, and the hooks in section 6); an upstream rename breaks the build, or, in QML,
@@ -136,7 +138,8 @@ The git commands run in Git Bash; the build and test commands of section 8 run i
 
 The upstream files the fork changed most, ranked by the lines it added (first column of
 `git diff --numstat --diff-filter=M 6eb58f084 master | sort -k1,1nr`). Past the 20th file the fork adds 22 lines or
-fewer per file. The full entry of each file is in the area file named in parentheses.
+fewer per file; the 21st, `src/Vehicle/MultiVehicleManager.h` (+22 −0, vehicle), ties the 20th and is left out. The full
+entry of each file is in the area file named in parentheses.
 
 1. `src/MainWindow/MainWindow.qml` (+215 −0, views). The fleet's shared state and overlays: one
    `FleetCommandController` (`id: fleetCommandController`, `mainWindow.fleetController`) fed by `fleetTargetIds` and
@@ -189,7 +192,8 @@ fewer per file. The full entry of each file is in the area file named in parenth
     `FleetDuplicateIdDetector` (`duplicateDetector`), keeps the set of muted vehicle ids, creates `FleetRtlLayers` in
     `init()`, and shows the display name in the duplicate system id message.
 13. `src/FlightMap/MapItems/VehicleMapItem.qml` (+47 −1, views). Paints the vehicle icon in its fleet color
-    (`BeSwarmFleetSettings.vehicleColor`) over an outline, at full opacity.
+    (`BeSwarmFleetSettings.vehicleColor`) over an outline, at full opacity; without a fleet color, a vehicle other
+    than the active one keeps upstream's half opacity.
 14. `src/FlyView/FlyViewGeoMap.qml` (+41 −0, views). The same proximity circle and distance label on the geo map
     (`GeoMapCircle`, `GeoMapMissionLabel`).
 15. `src/FirmwarePlugin/APM/APMFirmwarePlugin.cc` (+37 −0, platform-and-build). Overrides `fleetFirmwareSupported()`
@@ -368,6 +372,7 @@ would lose the users' settings and links and break upstream merges.
 git diff 6eb58f084 upstream/master -- src |
     grep -nE '^\+.*((qsTr|\btr)\(.*(QGroundControl|QGC)|applicationName\(\))|^\+\s*"[^"]*(QGroundControl|QGC)' |
     grep -v 'QGroundControl\.appName'
+# The last filter drops every line that reads QGroundControl.appName: read those by eye when they also spell the name
 # JSON settings text
 git diff 6eb58f084 upstream/master -- 'src/*.json' | grep -nE '^\+.*"(shortDesc|longDesc|label)".*(QGroundControl|QGC)'
 # Branding assets the merge changed: each must be the fork's file, or a new upstream asset that needs a BeSwarm version
@@ -547,22 +552,20 @@ non-zero on any failure. The Linux AppImage gets the same boot test from `dist-l
   baseline everywhere in `docs/beswarm` (`grep -rln 6eb58f084 docs/beswarm`), rank the hotspots again (section 3),
   update the entries whose re-apply instructions changed, and refresh the known failures (section 8) from a full run.
 - **Screenshots of the developer guide.** `BeSwarmDocsTourUITest` makes them again: run it on screen like the other
-  UI tests, with `BESWARM_DOCS_SHOTS_DIR` set to the output folder.
+  UI tests, on Windows (it skips itself on other systems), with `BESWARM_DOCS_SHOTS_DIR` set to the output folder.
 
 ## 10. File index
 
 One row per fork file, as `git diff --name-status 6eb58f084 master` lists them: the path, whether the fork added the
 file or modified an upstream one, the area file that holds its entry, and the fork's commits on it, oldest first
 (`git log --reverse --format=%h 6eb58f084..master -- <path>`). Hashes have 9 characters, or 16 where the spell checker
-(`typos`) reads letters of the 9-character form as a misspelled word. The commit that wrote this index,
-`docs(beswarm): index every fork file in the merge guide`, the commit that fixed the final review of the guides,
-`docs(beswarm): fix what the final review found`, and the column-fix commit, `fix(fleet): keep compare titles and
-drone names in their columns`, are named by their subjects in the rows of the files they changed: a commit cannot cite
-its own hash. Section 9's coverage check confirms that every fork file has a row here.
+(`typos`) reads letters of the 9-character form as a misspelled word. A commit that changes the guides cannot cite
+its own hash, so it names itself by its subject in the rows of the files it changed, and a later docs update swaps in
+the hash (section 9). Section 9's coverage check confirms that every fork file has a row here.
 
 | Path | Status | Area | Commits |
 | --- | --- | --- | --- |
-| `.typos.toml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `08a30491b` |
+| `.typos.toml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `08a30491b` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
 | `AGENTS.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972` |
 | `android/res/drawable-hdpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `android/res/drawable-ldpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
@@ -610,8 +613,8 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
 | `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
-| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, the file-index commit `docs(beswarm): index every fork file in the merge guide`, the final-review commit `docs(beswarm): fix what the final review found` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
-| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
+| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
 | `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
@@ -623,7 +626,7 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `docs/beswarm/imagens/09-fleet-messages.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/10-painel-mavsysid-repetido.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/11-fleet-parameters.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
+| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4` |
 | `docs/beswarm/imagens/13-parametros-definir-em-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/14-fleet-parameterProfiles.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/15-config-beswarm-fleet.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
@@ -647,11 +650,11 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `docs/beswarm/imagens/33-fleet-flightSummary-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
-| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, the final-review commit `docs(beswarm): fix what the final review found` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
-| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, the file-index commit `docs(beswarm): index every fork file in the merge guide`, the final-review commit `docs(beswarm): fix what the final review found` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
-| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217` and the final-review commit `docs(beswarm): fix what the final review found` |
-| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, the file-index commit `docs(beswarm): index every fork file in the merge guide`, the final-review commit `docs(beswarm): fix what the final review found` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
+| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4` |
+| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
+| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217`, `f187e9e36` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
 | `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
 | `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
@@ -660,7 +663,7 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `docs/superpowers/plans/2026-11-30-beswarm-frota-multiveiculo.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `760fc134a`, `e306d9a7d`, `2e8a8251b`, `9a68e32f1` |
 | `docs/superpowers/plans/2026-12-01-beswarm-tela-fleet.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `27540e32e`, `1916cb20e`, `5f9673161` |
 | `docs/superpowers/plans/2026-12-02-beswarm-cores-no-mapa.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `0cbe3d155` |
-| `docs/superpowers/plans/2026-12-02-beswarm-documentacao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `cecbe0f7a` and the file-index commit `docs(beswarm): index every fork file in the merge guide` |
+| `docs/superpowers/plans/2026-12-02-beswarm-documentacao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `cecbe0f7a`, `66d9ffdb5` |
 | `docs/superpowers/specs/2026-11-09-windows-rebuild-design.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/specs/2026-12-01-beswarm-tela-fleet-design.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `27540e32e`, `1916cb20e`, `5f9673161` |
 | `docs/superpowers/specs/2026-12-02-beswarm-cores-no-mapa-design.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `0cbe3d155` |
@@ -713,7 +716,7 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `src/FlyView/FleetFlightEndedNotice.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `a5d18eaa2`, `610e15823` |
 | `src/FlyView/FleetGoNoGoWindow.qml` | added | [views](merge-guide/views.md) | `0feb070c1`, `0175853ff` |
 | `src/FlyView/FleetGroupsDialog.qml` | added | [views](merge-guide/views.md) | `338560c05` |
-| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f`, the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` and the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles` |
+| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f`, `122505dc4`, `60a2ec94c` |
 | `src/FlyView/FleetMessagesWindow.qml` | added | [views](merge-guide/views.md) | `215fe860c` |
 | `src/FlyView/FleetOperatorLogWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` |
 | `src/FlyView/FleetProximityBanner.qml` | added | [views](merge-guide/views.md) | `0ce6fa090`, `bf73f4825` |
@@ -723,7 +726,7 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `src/FlyView/FlyViewGeoMap.qml` | modified | [views](merge-guide/views.md) | `0ce6fa090` |
 | `src/FlyView/FlyViewMap.qml` | modified | [views](merge-guide/views.md) | `69d03e8fe` |
 | `src/FlyView/FlyViewOccluders.qml` | modified | [views](merge-guide/views.md) | `7a11df075` |
-| `src/FlyView/FlyViewWidgetLayer.qml` | modified | [views](merge-guide/views.md) | `7a11df075`, `ae05a5dea`, `83120084e`, `84141be4a`, `54ddaa4bc`, `9722aef81`, `bdc441885` and the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off` |
+| `src/FlyView/FlyViewWidgetLayer.qml` | modified | [views](merge-guide/views.md) | `7a11df075`, `ae05a5dea`, `83120084e`, `84141be4a`, `54ddaa4bc`, `9722aef81`, `bdc441885`, `bd9fb93bd` |
 | `src/FlyView/PreFlightSoundCheck.qml` | modified | [views](merge-guide/views.md) | `45a054b06` |
 | `src/GPS/Qml/GPSReceiverSettings.qml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `45a054b06` |
 | `src/GPS/Receiver/GPSReceiverMessages.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
@@ -745,7 +748,7 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `src/PlanView/PlanView.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `f86c0ac92`, `9722aef81`, `71f8b47b3` |
 | `src/QGCApplication.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `src/QmlControls/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `bb03a13c7`, `d825993a9`, `22940799c` |
-| `src/QmlControls/FleetParameterCompare.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `22940799c`, `0175853ff`, the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` and the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles` |
+| `src/QmlControls/FleetParameterCompare.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `22940799c`, `0175853ff`, `122505dc4`, `60a2ec94c` |
 | `src/QmlControls/FleetParameterCompareModel.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `0d0dbc4cd`, `d825993a9`, `c3e1f9460`, `0175853ff` |
 | `src/QmlControls/FleetParameterCompareModel.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `0d0dbc4cd`, `d825993a9`, `c3e1f9460`, `0175853ff` |
 | `src/QmlControls/FleetParameterController.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `eff0a268e`, `c3e1f9460`, `d48e69f67` |
@@ -813,21 +816,21 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `test/MissionManager/FleetGeoControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `b4a0d1b10` |
 | `test/MissionManager/FleetMissionControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `dc19a45b0`, `4c4bc69d9`, `8de0f2cbc` |
 | `test/MissionManager/FleetMissionControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `4c4bc69d9`, `8de0f2cbc` |
-| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e` and the final-review commit `docs(beswarm): fix what the final review found` |
-| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36` |
 | `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |
 | `test/QmlUITests/FleetMissionUITest.cc` | added | [views](merge-guide/views.md) | `955d13b87`, `32e8bd2d4`, `292d33f26` |
 | `test/QmlUITests/FleetMissionUITest.h` | added | [views](merge-guide/views.md) | `955d13b87`, `292d33f26` |
-| `test/QmlUITests/FleetMultiVehicleUITest.cc` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96`, the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` and the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles` |
+| `test/QmlUITests/FleetMultiVehicleUITest.cc` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96`, `122505dc4`, `60a2ec94c` |
 | `test/QmlUITests/FleetMultiVehicleUITest.h` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96` |
 | `test/QmlUITests/FleetSbcColorsUITest.cc` | added | [views](merge-guide/views.md) | `05d285be3`, `00f63bcd0`, `069af61f2`, `f45cbf396` |
 | `test/QmlUITests/FleetSbcColorsUITest.h` | added | [views](merge-guide/views.md) | `05d285be3`, `069af61f2`, `f45cbf396` |
-| `test/QmlUITests/FleetToolsUITest.cc` | added | [views](merge-guide/views.md) | `2a0417e05`, `eab26d5b8`, `b2a874a44`, `32e8bd2d4`, the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` and the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles` |
+| `test/QmlUITests/FleetToolsUITest.cc` | added | [views](merge-guide/views.md) | `2a0417e05`, `eab26d5b8`, `b2a874a44`, `32e8bd2d4`, `122505dc4`, `60a2ec94c` |
 | `test/QmlUITests/FleetToolsUITest.h` | added | [views](merge-guide/views.md) | `2a0417e05`, `b2a874a44` |
 | `test/QmlUITests/FleetViewUITest.cc` | added | [views](merge-guide/views.md) | `b2a874a44`, `32e8bd2d4`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
 | `test/QmlUITests/FleetViewUITest.h` | added | [views](merge-guide/views.md) | `b2a874a44`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
-| `test/QmlUITests/FlyViewFleetPanelUITest.cc` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `e4470ffd4`, `4b52cd37e`, `c2bbb77a2`, `62a4f418c`, `292d33f26`, `59c59809c` and the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off` |
-| `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c` and the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off` |
+| `test/QmlUITests/FlyViewFleetPanelUITest.cc` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `e4470ffd4`, `4b52cd37e`, `c2bbb77a2`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
+| `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b351b5088`, `eab26d5b8`, `3f22ce359`, `069af61f2` |
