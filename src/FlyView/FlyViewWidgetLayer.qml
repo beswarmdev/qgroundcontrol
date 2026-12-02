@@ -100,6 +100,13 @@ Item {
         maximumHeight:          Math.min(parent.height * 0.45,
                                          parent.height - bottomRightRowLayout.height - _margins * 2 -
                                          (topRightColumnLayout.visible ? topRightColumnLayout.y + topRightColumnLayout.childrenRect.height + _margins : 0))
+        // Room above maximumHeight that keeps one vehicle whole: down to the camera controls, or to the multi-vehicle
+        // panel, which gives way down to its minimum height
+        availableHeight:        parent.height - bottomRightRowLayout.height - _margins * 2 -
+                                (topRightPanel.visible
+                                 ? topRightPanel.y + topRightPanel.minimumHeight + _margins
+                                 : (topRightColumnLayout.visible
+                                    ? topRightColumnLayout.y + topRightColumnLayout.childrenRect.height + _margins : 0))
     }
 
     FlyViewMissionCompleteDialog {

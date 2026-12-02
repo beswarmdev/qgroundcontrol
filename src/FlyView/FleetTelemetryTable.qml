@@ -20,6 +20,8 @@ Item {
     /// Size of the whole table; the table scrolls when it gets less
     readonly property real contentWidth: tableColumn.width
     readonly property real contentHeight: tableColumn.height
+    /// Height of the column titles and the first row: the least that shows one vehicle whole
+    readonly property real minimumContentHeight: Math.min(contentHeight, _rowHeight * 2)
 
     readonly property var _vehicles: QGroundControl.multiVehicleManager.vehicles
     readonly property real _charWidth: ScreenTools.defaultFontPixelWidth * fontPointSize / ScreenTools.defaultFontPointSize

@@ -16,6 +16,8 @@ Item {
     objectName: "flyViewFleetPanel"
 
     property real maximumHeight
+    /// Height the panel may take above maximumHeight so that the list keeps one vehicle card or table row whole
+    property real availableHeight: maximumHeight
     /// FleetConfirmOverlay which asks for the confirmation of the commands; shared with the Fleet view
     readonly property var confirmOverlay: mainWindow.fleetConfirmOverlay
 
@@ -62,6 +64,10 @@ Item {
     // upwards, so the buttons keep their place instead of moving down when they appear
     readonly property real _commandExtrasHeight: (summaryLabel.visible ? summaryLabel.implicitHeight + column.spacing : 0) +
                                                  (stopButton.visible ? stopButton.implicitHeight + column.spacing : 0)
+    // Height the list of vehicles can give up and still show one vehicle whole, set by a delayed Binding below
+    property real _listSpareHeight: 0
+    // Panel height, without the command summary and Stop button, with the list of vehicles at its least
+    readonly property real _shortestHeight: column.implicitHeight + _margin * 2 - _listSpareHeight - _commandExtrasHeight
 
     function _targetVehicles() {
         let targets = []
@@ -657,7 +663,11 @@ Item {
     // Wider in the table layout, so the columns of the table fit
     width: Math.max(ScreenTools.defaultFontPixelWidth * 36 * contentScale,
                     _tableLayout && _expanded ? telemetryTable.contentWidth + _margin * 2 : 0)
-    height: Math.min(maximumHeight + _commandExtrasHeight, column.implicitHeight + _margin * 2)
+    // Above maximumHeight only as far as it takes to keep one vehicle whole, within availableHeight, which also leaves
+    // room for the command summary and Stop button
+    height: Math.min(Math.max(maximumHeight, Math.min(availableHeight - _commandExtrasHeight, _shortestHeight)) +
+                     _commandExtrasHeight,
+                     column.implicitHeight + _margin * 2)
     visible: !QGroundControl.videoManager.fullScreen && _vehicles.count > 0
 
     on_TargetIdsChanged: _refreshCommonModes()
@@ -677,6 +687,23 @@ Item {
         running: root.controller.busy
         onTriggered: root._nowMs = Date.now()
         onRunningChanged: if (running) { root._nowMs = Date.now() }
+    }
+
+    // Delayed: the list gets a new content height while the panel resizes it, which would come back into the panel
+    // height while the panel sets it
+    Binding {
+        target: root
+        property: "_listSpareHeight"
+        delayed: true
+        value: {
+            if (!root._expanded) {
+                return 0
+            }
+            if (root._tableLayout) {
+                return Math.max(0, telemetryTable.Layout.preferredHeight - telemetryTable.minimumContentHeight)
+            }
+            return Math.max(0, vehicleList.Layout.preferredHeight - vehicleList._tallestCardHeight)
+        }
     }
 
     Connections {
@@ -1223,6 +1250,16 @@ Item {
         QGCListView {
             id: vehicleList
             objectName: "fleetVehicleList"
+
+            // Reads every card, so it follows the cards that come, go or change height
+            readonly property real _tallestCardHeight: {
+                let tallest = 0
+                for (let i = 0; i < contentItem.children.length; i++) {
+                    tallest = Math.max(tallest, contentItem.children[i].height)
+                }
+                return tallest
+            }
+
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: Math.min(contentHeight, ScreenTools.defaultFontPixelHeight * 12 * root.contentScale)
