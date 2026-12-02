@@ -21,7 +21,8 @@ Item {
     readonly property var _events: flight.events ? flight.events.filter(event => typeof event.sec === "number") : []
     readonly property var _operatorEvents: _events.filter(event => event.kind === "operator")
     readonly property var _modeNames: _collectModes()
-    readonly property var _palette: BeSwarmFleetSettings.autoPalette()
+    // Without the reds and oranges, which belong to the Too close and Warning marks and the errors
+    readonly property var _palette: Array.from(BeSwarmFleetSettings.autoPalette()).filter(color => !_isAlertHue(color))
     readonly property real _margin: ScreenTools.defaultFontPixelWidth
     readonly property real _labelWidth: ScreenTools.defaultFontPixelWidth * 12
     readonly property real _bandHeight: ScreenTools.defaultFontPixelHeight * 1.4
@@ -41,6 +42,11 @@ Item {
             }
         }
         return names
+    }
+
+    function _isAlertHue(color) {
+        const hue = color.hsvHue * 360
+        return color.hsvSaturation > 0.3 && (hue < 40 || hue > 345)
     }
 
     function _modeColor(mode) {
