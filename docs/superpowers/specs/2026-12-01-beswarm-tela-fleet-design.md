@@ -94,8 +94,8 @@ seis funções novas para voar vários drones ao mesmo tempo:
 - Novo comando no `FleetCommandController`: **Hold**. Para cada drone do alvo que está voando, troca para
   `vehicle->pauseFlightMode()` (no ArduCopter, BRAKE). Usa o mesmo mecanismo de RTL/LAND: modo alvo, reenvio
   ("Send N times, every N s") e confirmação quando o modo muda.
-- Drones no chão: "Skipped (not flying)". Firmware sem modo de pausa: "Unsupported". Sem link: enviado uma vez,
-  "may not arrive", como os outros comandos.
+- Drones no chão: "Skipped (not flying)". Firmware sem modo de pausa: "Unsupported". Sem link: reenviado como
+  RTL e LAND, com "May not arrive (comm lost)" na confirmação.
 - Confirmação de uma etapa, como RTL e LAND, com a lista "Vehicle / Now / Will be". Um drone em missão aparece como
   "Brake (leaves its mission)".
 - Registro no Operator log como os outros comandos.
@@ -195,7 +195,8 @@ seis funções novas para voar vários drones ao mesmo tempo:
   - drone no chão: modo guiado, arma e manda `MAV_CMD_MISSION_START`, como `APMFirmwarePlugin::startMission`, em
     passos com tempo-limite como o TAKEOFF ALL;
   - respeita "Takeoff / land: One by one" e o intervalo do escalonamento;
-  - drone sem missão: "Skipped (no mission)"; sem link: "Skipped";
+  - drone sem missão: "Skipped (no mission)"; sem link: "Skipped (comm lost)", conferido de novo na vez de cada
+    drone escalonado;
   - confirmação com "Now / Will" por drone.
 
 ### 7. Resumo do voo da frota (página 16)

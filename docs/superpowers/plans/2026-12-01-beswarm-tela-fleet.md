@@ -95,8 +95,9 @@ MockLink, PowerShell 5.1, WSL2 `Ubuntu-26.04` (só para o build Linux), uv 0.13.
 
 ## Review Focus
 
-- Drone que cai de link no meio de um comando de frota (Hold, SetMode, StartMission): deve ficar "Sent once, may not
-  arrive"/"Failed", nunca travar o `busy`. Teste: `FleetCommandControllerTest::_testHoldLostVehicle` (Task B1).
+- Drone que cai de link no meio de um comando de frota (Hold, SetMode, StartMission): Hold e SetMode ficam "May not
+  arrive (comm lost)"/"Failed"; StartMission fica Skipped "comm lost"; nunca travar o `busy`.
+  Teste: `FleetCommandControllerTest::_testHoldLostVehicle` (Task B1).
 - Dois drones parados lado a lado no chão, a 1 m: o alerta **não** pode tocar. Teste:
   `FleetProximityMonitorTest::_testNeedsOneFlying` (Task B2).
 - Plano com item de ROI, home e itens sem coordenada (ex. `DO_CHANGE_SPEED`): só os itens de posição se movem. Teste:
@@ -533,7 +534,8 @@ modo, registro no Operator log, `vehicleStatus`):
 | SetMode(m) | todos os alvos | `m` | já em `m`: Skipped "already in m"; `m` fora de `vehicle->flightModes()`: Unsupported "no m mode" |
 | StartMission | alvos com missão (`missionManager()->missionItems().count() >= 2`) | voando: `missionFlightMode()`; no chão: passos Mode (o modo que o TAKEOFF ALL usa) → Arm → Start (`MAV_CMD_MISSION_START`; sucesso quando o ACK vem `MAV_RESULT_ACCEPTED` ou o modo vira `missionFlightMode()`, em até `kStartMissionStepTimeoutMs`) | sem missão: Skipped "no mission" |
 
-Drone sem link: enviado uma vez, como os comandos existentes. StartMission respeita `staggerIntervalMs` como o
+Drone sem link: Hold e SetMode reenviam como RTL e LAND; StartMission pula com Skipped "comm lost", conferido
+de novo na vez de cada drone escalonado. StartMission respeita `staggerIntervalMs` como o
 Takeoff. `commonFlightModes()` ignora drones sem link e devolve `[]` se não houver alvo com link.
 
 **PX — proximidade:**
@@ -641,7 +643,8 @@ Confirmações (no `FleetConfirmOverlay`, colunas `"Vehicle"`, `"Now"`, `"Will b
 | StartMission | `"START MISSION %1"` (alvo) | `"%1 vehicles will arm, take off and fly their mission."` + `" Takeoff: one at a time, every %1 s."` quando escalonado | `"START MISSION %1"` (número) | `qgcPal.colorGreen` |
 
 Textos de "Will be" por drone: `"%1 (leaves its mission)"` (em missão), `"Skipped (not flying)"`,
-`"Skipped (already in %1)"`, `"Skipped (no mission)"`, `"Sent once, may not arrive"` (sem link), `"Take off and fly it"`,
+`"Skipped (already in %1)"`, `"Skipped (no mission)"`, `"May not arrive (comm lost)"` (sem link, Hold e SetMode),
+`"Skipped (comm lost)"` (sem link, StartMission), `"Take off and fly it"`,
 `"Take off %1 s later"`, `"Switch to %1"` (StartMission com o drone voando).
 
 Proximidade: faixa `fleetProximityBanner` no topo do `MainWindow`, abaixo da barra, visível em qualquer tela:
