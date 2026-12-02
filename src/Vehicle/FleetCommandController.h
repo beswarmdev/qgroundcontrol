@@ -91,6 +91,9 @@ public:
     Q_INVOKABLE QStringList commonFlightModes() const;
     /// Mission items the vehicle with this id holds (missionManager()->missionItems().count()); 0 when unknown
     Q_INVOKABLE int missionItemCount(int vehicleId) const;
+    /// True while the last command (Takeoff, Start mission, Force arm) is arming the vehicle or has started it, which
+    /// it may not show as underway yet: HOLD stops it too
+    Q_INVOKABLE bool isTakingOff(int vehicleId) const;
 
     bool busy() const { return _busy; }
 
@@ -152,7 +155,12 @@ private:
     };
 
     void _start(Command command, const QSet<quint32>& chosenIds = {}, const QString& mode = {});
-    VehicleEntry _classify(Command command, Vehicle* vehicle, bool armingSent, const QString& mode) const;
+    VehicleEntry _classify(Command command, Vehicle* vehicle, bool armingSent, bool takingOff,
+                           const QString& mode) const;
+    /// The arming of a takeoff, mission start or force arm went out, and the command has not finished with it
+    bool _armingSent(const VehicleEntry& entry) const;
+    /// _armingSent, or armed and past the climb or the mission start
+    bool _takingOff(const VehicleEntry& entry) const;
     void _begin(quint32 id);
     void _sendAttempt(quint32 id);
     void _attemptWindowElapsed();

@@ -149,6 +149,27 @@ int FleetCommandController::missionItemCount(int vehicleId) const
         MultiVehicleManager::instance()->getVehicleById(static_cast<quint32>(vehicleId)));
 }
 
+bool FleetCommandController::isTakingOff(int vehicleId) const
+{
+    const auto it = _entries.constFind(static_cast<quint32>(vehicleId));
+    return (it != _entries.cend()) && _takingOff(*it);
+}
+
+bool FleetCommandController::_armingSent(const VehicleEntry& entry) const
+{
+    const bool sent = (entry.step == TakeoffStep::Arm) || (entry.step == TakeoffStep::Climb) ||
+                      (entry.step == TakeoffStep::Start) || (_activeCommand == Command::ForceArm);
+    return sent && ((entry.state == VehicleState::Pending) || (entry.state == VehicleState::Cancelled));
+}
+
+bool FleetCommandController::_takingOff(const VehicleEntry& entry) const
+{
+    // Past its climb or mission start, an armed vehicle may still be on the ground, spinning up
+    const bool started = ((entry.step == TakeoffStep::Climb) || (entry.step == TakeoffStep::Start)) &&
+                         (entry.state == VehicleState::Succeeded) && entry.vehicle && entry.vehicle->armed();
+    return started || _armingSent(entry);
+}
+
 void FleetCommandController::setTargetVehicleIds(const QVariantList& vehicleIds)
 {
     if (_targetVehicleIds != vehicleIds) {
@@ -215,13 +236,16 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
         return;
     }
 
-    // A takeoff which gets replaced may have sent the arming already, which a still disarmed vehicle does not show yet
+    // A takeoff which gets replaced may have sent the arming already, which a still disarmed vehicle does not show yet,
+    // or started a vehicle that is not underway yet
     QSet<quint32> arming;
+    QSet<quint32> takingOff;
     for (auto it = _entries.cbegin(); it != _entries.cend(); ++it) {
-        const bool armingSent = (it->step == TakeoffStep::Arm) || (it->step == TakeoffStep::Climb) ||
-                                (it->step == TakeoffStep::Start) || (_activeCommand == Command::ForceArm);
-        if (armingSent && ((it->state == VehicleState::Pending) || (it->state == VehicleState::Cancelled))) {
+        if (_armingSent(*it)) {
             arming.insert(it.key());
+        }
+        if (_takingOff(*it)) {
+            takingOff.insert(it.key());
         }
     }
 
@@ -251,7 +275,8 @@ void FleetCommandController::_start(Command command, const QSet<quint32>& chosen
         const bool leftOut = (command == Command::ForceArm) && vehicle && !chosenIds.contains(vehicle->id());
         const bool notTargeted = vehicle && !targets.isEmpty() && !targets.contains(vehicle->id());
         if (vehicle && !leftOut && !notTargeted) {
-            _entries.insert(vehicle->id(), _classify(command, vehicle, arming.contains(vehicle->id()), mode));
+            _entries.insert(vehicle->id(), _classify(command, vehicle, arming.contains(vehicle->id()),
+                                                     takingOff.contains(vehicle->id()), mode));
         }
     }
 
@@ -372,7 +397,8 @@ void FleetCommandController::_recordFinished()
 }
 
 FleetCommandController::VehicleEntry FleetCommandController::_classify(Command command, Vehicle* vehicle,
-                                                                       bool armingSent, const QString& mode) const
+                                                                       bool armingSent, bool takingOff,
+                                                                       const QString& mode) const
 {
     VehicleEntry entry;
     entry.vehicle = vehicle;
@@ -438,7 +464,7 @@ FleetCommandController::VehicleEntry FleetCommandController::_classify(Command c
         if (entry.targetMode.isEmpty()) {
             entry.state = VehicleState::Unsupported;
             entry.detail = tr("no hold mode");
-        } else if (!vehicle->underway()) {
+        } else if (!vehicle->underway() && !takingOff) {
             entry.state = VehicleState::Skipped;
             entry.detail = tr("not flying");
         } else {

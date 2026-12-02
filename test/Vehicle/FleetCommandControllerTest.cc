@@ -1196,6 +1196,84 @@ void FleetCommandControllerTest::_testHoldLostVehicle()
     QCOMPARE(finishedSpy.count(), 1);
 }
 
+void FleetCommandControllerTest::_testHoldReachesVehicleStartingMission()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const link = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const vehicle = _connectVehicle(link, false);
+    QVERIFY(vehicle);
+    QVERIFY(_writeMission(vehicle));
+    const int id = static_cast<int>(vehicle->id());
+
+    FleetCommandController controller;
+    QVERIFY(!controller.isTakingOff(id));
+    controller.startMissionAll();
+
+    // MockLink accepts MAV_CMD_MISSION_START and stays on the ground: the vehicle is armed and started, but not
+    // underway yet, as ArduCopter is while it spins up
+    QTRY_COMPARE_WITH_TIMEOUT(
+        _state(controller, vehicle), int(FleetCommandController::VehicleState::Succeeded),
+        2 * FleetCommandController::kTakeoffStepTimeoutMs + FleetCommandController::kStartMissionStepTimeoutMs);
+    QCOMPARE(_step(controller, vehicle), int(FleetCommandController::TakeoffStep::Start));
+    QVERIFY(vehicle->armed());
+    QVERIFY(!vehicle->underway());
+    QVERIFY(controller.isTakingOff(id));
+
+    controller.holdAll();
+    QCOMPARE(controller.activeCommand(), FleetCommandController::Command::Hold);
+    QVERIFY(_state(controller, vehicle) != int(FleetCommandController::VehicleState::Skipped));
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, vehicle), int(FleetCommandController::VehicleState::Succeeded),
+                              TestTimeout::longMs());
+    QCOMPARE(vehicle->flightMode(), vehicle->pauseFlightMode());
+}
+
+void FleetCommandControllerTest::_testHoldStopsStaggeredStartMission()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    MockLink* const linkA = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const a = _connectVehicle(linkA, false);
+    QVERIFY(a);
+    MockLink* const linkB = _startLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* const b = _connectVehicle(linkB, false);
+    QVERIFY(b);
+    QVERIFY(_writeMission(a));
+    QVERIFY(_writeMission(b));
+    Vehicle* const first = (a->id() < b->id()) ? a : b;
+    Vehicle* const second = (first == a) ? b : a;
+    MockLink* const secondLink = (second == a) ? linkA : linkB;
+    secondLink->clearReceivedMavCommandCounts();
+
+    // Long enough for the first vehicle to be started before the second one's turn
+    constexpr int staggerMs = 8000;
+    FleetCommandController controller;
+    controller.setStaggerIntervalMs(staggerMs);
+    controller.startMissionAll();
+    QTRY_COMPARE_WITH_TIMEOUT(_state(controller, first), int(FleetCommandController::VehicleState::Succeeded),
+                              staggerMs - 1000);
+    QCOMPARE(_step(controller, second), int(FleetCommandController::TakeoffStep::None));
+
+    controller.holdAll();
+    QVERIFY(_state(controller, first) != int(FleetCommandController::VehicleState::Skipped));
+    QCOMPARE(_state(controller, second), int(FleetCommandController::VehicleState::Skipped));
+    QTRY_COMPARE_WITH_TIMEOUT(first->flightMode(), first->pauseFlightMode(), TestTimeout::longMs());
+
+    // The second vehicle's turn of the replaced start would have come by now, and its arming soon after
+    QVERIFY2(!QTest::qWaitFor(
+                 [&] {
+                     return (secondLink->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM) > 0) ||
+                            (secondLink->receivedMavCommandCount(MAV_CMD_MISSION_START) > 0) || second->armed();
+                 },
+                 staggerMs + FleetCommandController::kTakeoffStepTimeoutMs),
+             "The replaced start mission went on with the second vehicle");
+    QVERIFY(!controller.busy());
+}
+
 void FleetCommandControllerTest::_testSetModeAll()
 {
     if (!apmFirmwareSupported()) {

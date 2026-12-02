@@ -53,6 +53,8 @@ private slots:
     void _testHoldAll();
     void _testHoldSkipsGround();
     void _testHoldLostVehicle();
+    void _testHoldReachesVehicleStartingMission();
+    void _testHoldStopsStaggeredStartMission();
     void _testSetModeAll();
     void _testSetModeSkipsSameMode();
     void _testCommonFlightModes();

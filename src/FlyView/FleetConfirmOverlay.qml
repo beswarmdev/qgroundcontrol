@@ -179,13 +179,15 @@ Item {
         if (holdMode === "") {
             return _skipRow(row, qsTr("Not supported (no hold mode)"))
         }
-        if (!vehicle.underway) {
+        // A vehicle that a takeoff or mission start is arming or has started may not be underway yet
+        const takingOff = mainWindow.fleetController.isTakingOff(vehicle.id)
+        if (!vehicle.underway && !takingOff) {
             return _skipRow(row, qsTr("Skipped (not flying)"))
         }
         if (vehicle.vehicleLinkManager.communicationLost) {
             return _commLostRow(row)
         }
-        row.outcome = _leaveMissionText(vehicle, holdMode)
+        row.outcome = vehicle.underway ? _leaveMissionText(vehicle, holdMode) : qsTr("%1 (stops its takeoff)").arg(holdMode)
         row.outcomeBold = true
         return row
     }
