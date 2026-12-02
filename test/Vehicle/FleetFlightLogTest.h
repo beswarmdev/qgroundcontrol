@@ -15,6 +15,8 @@ private slots:
     void _testVehicleStats();
     void _testEnded();
     void _testLostVehicleStops();
+    void _testCommLostGraceEndsAtLoss();
+    void _testCommRegainedWithinGrace();
     void _testModeSegments();
     void _testEventsAndTotals();
     void _testIncompleteOnShutdown();
@@ -24,6 +26,7 @@ private slots:
     void _testRecorderSavesFile();
     void _testRecorderClosestFromAlert();
     void _testRecorderClosestOnlyWhileFlying();
+    void _testRecorderKeepsFlightWhileLinkLost();
     /// Last: the recorder stops recording for good, as when the program closes
     void _testSaveIncompleteStopsRecording();
 

@@ -43,8 +43,17 @@ public:
     void operatorCommand(qint64 ms, const QString& action, const QString& result);
 
     bool active() const;  ///< some vehicle with a link is armed
+    /// No vehicle with a link is armed, and none of the armed vehicles without one lost it less than kCommLostGraceMs
+    /// before nowMs: the flight is over
+    bool over(qint64 nowMs) const;
+    /// When the wait for the armed vehicles without a link ends: their latest loss plus kCommLostGraceMs; -1 when no
+    /// armed vehicle is without a link
+    qint64 graceEndMs() const;
     QJsonObject toJson(bool incomplete) const;
     static QString csv(const QJsonObject& flight);
+
+    /// An armed vehicle that lost its link keeps the flight open this long, in case its link comes back
+    static constexpr qint64 kCommLostGraceMs = 60000;
 
 private:
     struct ModeSegment

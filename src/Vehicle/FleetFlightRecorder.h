@@ -71,5 +71,7 @@ private:
     qint64 _flightStartMs = 0;
     QString _flightFolder;  ///< folder() when the flight started: at shutdown the settings may already be gone
     QTimer* _sampleTimer = nullptr;
+    /// Ends the flight when no armed vehicle without a link came back in time
+    QTimer* _graceTimer = nullptr;
     bool _stopped = false;  ///< saveIncompleteFlight() was called: the program is closing
 };

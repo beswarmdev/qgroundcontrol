@@ -18,6 +18,7 @@
 #include "FleetFlightRecorder.h"
 #include "FleetProximityMonitor.h"
 #include "Vehicle.h"
+#include "VehicleLinkManager.h"
 
 namespace {
 
@@ -180,6 +181,54 @@ void FleetFlightLogTest::_testLostVehicleStops()
     QCOMPARE(vehicle.value(QStringLiteral("ended")).toString(), QStringLiteral("Comm lost at 14:30:03"));
     QCOMPARE(flightTotals(flight).value(QStringLiteral("lost")).toInt(), 1);
     QCOMPARE(flight.value(QStringLiteral("durationSec")).toInt(), 10);
+}
+
+void FleetFlightLogTest::_testCommLostGraceEndsAtLoss()
+{
+    FleetFlightLog log;
+    log.vehicleArmed(1, flightAt(0));
+    log.vehicleArmed(2, flightAt(0));
+    log.vehicleCommLost(1, flightAt(100));
+    log.vehicleCommLost(2, flightAt(105));
+
+    // Every link went, as when the shared radio drops: the vehicles may still be flying
+    QVERIFY(!log.active());
+    QVERIFY(!log.over(flightAt(105)));
+    QVERIFY(!log.over(flightAt(164)));
+    QCOMPARE(log.graceEndMs(), flightAt(105) + FleetFlightLog::kCommLostGraceMs);
+    QVERIFY(log.over(flightAt(165)));
+
+    // None came back within the grace: the flight ends at the last loss
+    const QJsonObject flight = log.toJson(false);
+    QCOMPARE(flight.value(QStringLiteral("end")).toString(), QStringLiteral("2026-12-01T14:31:45"));
+    QCOMPARE(flight.value(QStringLiteral("durationSec")).toInt(), 105);
+    QCOMPARE(flightTotals(flight).value(QStringLiteral("lost")).toInt(), 2);
+    QCOMPARE(flightVehicle(flight, 2).value(QStringLiteral("ended")).toString(),
+             QStringLiteral("Comm lost at 14:31:45"));
+}
+
+void FleetFlightLogTest::_testCommRegainedWithinGrace()
+{
+    FleetFlightLog log;
+    log.vehicleArmed(1, flightAt(0));
+    log.vehicleCommLost(1, flightAt(100));
+    QVERIFY(!log.over(flightAt(130)));
+
+    // Back armed within the grace: the same flight goes on
+    log.vehicleCommRegained(1, flightAt(130));
+    QVERIFY(log.active());
+    QCOMPARE(log.graceEndMs(), qint64(-1));
+    QVERIFY(!log.over(flightAt(200)));
+    log.vehicleDisarmed(1, flightAt(300), true);
+    QVERIFY(log.over(flightAt(300)));
+
+    const QJsonObject flight = log.toJson(false);
+    QCOMPARE(flight.value(QStringLiteral("durationSec")).toInt(), 300);
+    QCOMPARE(flightTotals(flight).value(QStringLiteral("lost")).toInt(), 0);
+    const QJsonObject vehicle = flightVehicle(flight, 1);
+    QVERIFY(!vehicle.value(QStringLiteral("lost")).toBool());
+    QCOMPARE(vehicle.value(QStringLiteral("flightTimeSec")).toInt(), 270);
+    QCOMPARE(vehicle.value(QStringLiteral("ended")).toString(), QStringLiteral("Landed"));
 }
 
 void FleetFlightLogTest::_testModeSegments()
@@ -519,6 +568,53 @@ void FleetFlightLogTest::_testRecorderClosestOnlyWhileFlying()
     for (int i = 0; i < endedSpy.count(); i++) {
         QVERIFY(QFile::remove(QDir(recorder->folder()).filePath(endedSpy[i][0].toString())));
     }
+}
+
+void FleetFlightLogTest::_testRecorderKeepsFlightWhileLinkLost()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const vehicle = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(vehicle);
+    const int id = static_cast<int>(vehicle->id());
+
+    FleetFlightRecorder* const recorder = FleetFlightRecorder::instance();
+    QSignalSpy endedSpy(recorder, &FleetFlightRecorder::flightEnded);
+    QVERIFY(endedSpy.isValid());
+    vehicle->setArmed(true, false);
+    QTRY_VERIFY_WITH_TIMEOUT(recorder->flightActive(), TestTimeout::longMs());
+
+    // The only link goes: the vehicle may still be flying, so the flight stays open
+    _setCommLost(vehicle, true);
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->vehicleLinkManager()->communicationLost(), TestTimeout::longMs());
+    QVERIFY(recorder->flightActive());
+    QCOMPARE(endedSpy.count(), 0);
+
+    // Back armed within the grace: the same flight goes on
+    _setCommLost(vehicle, false);
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicle->vehicleLinkManager()->communicationLost(), TestTimeout::longMs());
+    QVERIFY(vehicle->armed());
+    QVERIFY(recorder->flightActive());
+    QCOMPARE(endedSpy.count(), 0);
+
+    vehicle->setArmed(false, false);
+    QTRY_COMPARE_WITH_TIMEOUT(endedSpy.count(), 1, TestTimeout::longMs());
+    const QString fileName = endedSpy[0][0].toString();
+    const QJsonObject flight = QJsonObject::fromVariantMap(recorder->loadFlight(fileName));
+    QStringList kinds;
+    const QJsonArray events = flight.value(QStringLiteral("events")).toArray();
+    for (const QJsonValue& event : events) {
+        kinds.append(event.toObject().value(QStringLiteral("kind")).toString());
+    }
+    QCOMPARE(kinds.count(QStringLiteral("armed")), 1);
+    QVERIFY2(kinds.contains(QStringLiteral("commLost")) && kinds.contains(QStringLiteral("commRegained")),
+             qPrintable(kinds.join(QLatin1Char(','))));
+    QVERIFY(!flightVehicle(flight, id).value(QStringLiteral("lost")).toBool());
+    QCOMPARE(flightTotals(flight).value(QStringLiteral("lost")).toInt(), 0);
+
+    QVERIFY(QFile::remove(QDir(recorder->folder()).filePath(fileName)));
 }
 
 void FleetFlightLogTest::_testSaveIncompleteStopsRecording()

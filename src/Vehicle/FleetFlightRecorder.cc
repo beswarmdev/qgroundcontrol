@@ -81,9 +81,12 @@ QStringList flightRecorderOperatorFields(const QString& line)
 FleetFlightRecorder::FleetFlightRecorder(QObject* parent)
     : QObject(parent)
     , _sampleTimer(new QTimer(this))
+    , _graceTimer(new QTimer(this))
 {
     _sampleTimer->setInterval(kSampleIntervalMs);
     (void) connect(_sampleTimer, &QTimer::timeout, this, &FleetFlightRecorder::_sample);
+    _graceTimer->setSingleShot(true);
+    (void) connect(_graceTimer, &QTimer::timeout, this, &FleetFlightRecorder::_endIfOver);
 
     FleetProximityMonitor* const monitor = FleetProximityMonitor::instance();
     (void) connect(monitor, &FleetProximityMonitor::pairEntered, this,
@@ -103,7 +106,7 @@ FleetFlightRecorder::FleetFlightRecorder(QObject* parent)
     MultiVehicleManager* const manager = MultiVehicleManager::instance();
     (void) connect(manager, &MultiVehicleManager::vehicleAdded, this, &FleetFlightRecorder::_connectVehicle);
     (void) connect(manager, &MultiVehicleManager::vehicleRemoved, this, [this](Vehicle* vehicle) {
-        // A vehicle whose links closed is lost for the rest of the flight
+        // A vehicle whose links closed counts as lost, as when its link goes
         if (_log && vehicle) {
             _log->vehicleCommLost(static_cast<int>(vehicle->id()), flightRecorderNow());
             _endIfOver();
@@ -303,8 +306,16 @@ void FleetFlightRecorder::_communicationLostChanged(Vehicle* vehicle, bool lost)
 
 void FleetFlightRecorder::_endIfOver()
 {
-    if (_log && !_log->active()) {
+    if (!_log) {
+        return;
+    }
+
+    const qint64 now = flightRecorderNow();
+    if (_log->over(now)) {
         _endFlight(false);
+    } else if (!_log->active()) {
+        // Only armed vehicles without a link are left: they may still be flying, and their link may come back
+        _graceTimer->start(static_cast<int>(qMax<qint64>(0, _log->graceEndMs() - now)));
     }
 }
 
@@ -315,6 +326,7 @@ void FleetFlightRecorder::_endFlight(bool incomplete)
     }
 
     _sampleTimer->stop();
+    _graceTimer->stop();
     _addOperatorCommands(_flightStartMs, flightRecorderNow());
     const QJsonObject flight = _log->toJson(incomplete);
     _log.reset();

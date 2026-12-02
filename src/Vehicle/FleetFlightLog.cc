@@ -331,6 +331,26 @@ bool FleetFlightLog::active() const
                        [](const VehicleRecord& record) { return record.armed && !record.lost; });
 }
 
+bool FleetFlightLog::over(qint64 nowMs) const
+{
+    if (active()) {
+        return false;
+    }
+    const qint64 graceEnd = graceEndMs();
+    return (graceEnd < 0) || (nowMs >= graceEnd);
+}
+
+qint64 FleetFlightLog::graceEndMs() const
+{
+    qint64 lastLossMs = -1;
+    for (const VehicleRecord& record : _vehicles) {
+        if (record.armed && record.lost) {
+            lastLossMs = qMax(lastLossMs, record.lostAtMs);
+        }
+    }
+    return (lastLossMs < 0) ? -1 : (lastLossMs + kCommLostGraceMs);
+}
+
 QJsonObject FleetFlightLog::toJson(bool incomplete) const
 {
     const qint64 endMs = (_endMs >= 0) ? _endMs : _lastMs;
