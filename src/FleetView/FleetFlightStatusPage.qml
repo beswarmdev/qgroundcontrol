@@ -76,6 +76,11 @@ Item {
     Popup {
         id: modeMenu
         objectName: "fleetStatus_modeMenu"
+
+        // Room from the button down to the bottom of the window, set when the menu opens: the modes scroll in it
+        property real maximumHeight: 0
+
+        height: Math.min(implicitHeight, maximumHeight)
         padding: root._margin
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -88,31 +93,41 @@ Item {
             border.width: 1
         }
 
-        contentItem: ColumnLayout {
-            spacing: root._margin / 2
+        contentItem: QGCFlickable {
+            implicitWidth: modeColumn.implicitWidth
+            implicitHeight: modeColumn.implicitHeight
+            contentWidth: width
+            contentHeight: modeColumn.implicitHeight
+            flickableDirection: Flickable.VerticalFlick
 
-            Repeater {
-                model: root._commonModes
+            ColumnLayout {
+                id: modeColumn
+                width: parent.width
+                spacing: root._margin / 2
 
-                QGCButton {
-                    id: modeButton
+                Repeater {
+                    model: root._commonModes
 
-                    required property string modelData
+                    QGCButton {
+                        id: modeButton
 
-                    objectName: "fleetStatus_mode_" + modeButton.modelData
-                    Layout.fillWidth: true
-                    text: modeButton.modelData
-                    onClicked: {
-                        modeMenu.close()
-                        root._confirmOverlay.confirmSetMode(modeButton.modelData)
+                        required property string modelData
+
+                        objectName: "fleetStatus_mode_" + modeButton.modelData
+                        Layout.fillWidth: true
+                        text: modeButton.modelData
+                        onClicked: {
+                            modeMenu.close()
+                            root._confirmOverlay.confirmSetMode(modeButton.modelData)
+                        }
                     }
                 }
-            }
 
-            QGCLabel {
-                visible: root._commonModes.length === 0
-                color: qgcPal.warningText
-                text: qsTr("The target vehicles share no flight mode")
+                QGCLabel {
+                    visible: root._commonModes.length === 0
+                    color: qgcPal.warningText
+                    text: qsTr("The target vehicles share no flight mode")
+                }
             }
         }
     }
@@ -196,6 +211,7 @@ Item {
                 onClicked: {
                     modeMenu.parent = modeAllButton
                     modeMenu.y = modeAllButton.height
+                    modeMenu.maximumHeight = root.Window.height - modeAllButton.mapToItem(null, 0, modeAllButton.height).y - root._margin
                     modeMenu.open()
                 }
             }

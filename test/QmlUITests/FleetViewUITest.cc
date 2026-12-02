@@ -82,6 +82,15 @@ constexpr const char* kFleetViewWideIdsFlight = R"json({
       "modes": [ { "mode": "Guided", "start": 0, "end": 11 }, { "mode": "Brake", "start": 11, "end": 22 } ] } ],
   "events": [] })json";
 
+/// Position and size of \a item in window coordinates, after its layout has been polished.
+QRectF fleetViewSceneRect(QQuickItem* item)
+{
+    for (QQuickItem* ancestor = item; ancestor; ancestor = ancestor->parentItem()) {
+        ancestor->ensurePolished();
+    }
+    return QRectF(item->mapToScene(QPointF(0, 0)), QSizeF(item->width(), item->height()));
+}
+
 /// The visible texts at or below \a item that do not show whole: elided, or wider than their label.
 QStringList fleetViewCutTexts(QQuickItem* item)
 {
@@ -459,6 +468,48 @@ void FleetViewUITest::_testFlightStatusTable()
                                           TestTimeout::shortMs());
             }
         });
+}
+
+void FleetViewUITest::_testModeMenuReachesEveryMode()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
+                    [this](QPointer<MockLink>, Vehicle* vehicle) {
+                        QVERIFY(_openFleetSection(QStringLiteral("flightStatus")));
+                        QQuickItem* const modeAll =
+                            findVisibleItem(_rootItem, QStringLiteral("fleetStatus_modeAll"), TestTimeout::mediumMs());
+                        QVERIFY2(modeAll, "Mode for ALL not shown");
+                        QTRY_VERIFY_WITH_TIMEOUT(modeAll->isEnabled(), TestTimeout::mediumMs());
+                        const QStringList modes = vehicle->flightModes();
+                        QVERIFY2(modes.count() > 20, qPrintable(modes.join(QStringLiteral(", "))));
+
+                        // ArduCopter has more modes than the window has room for: the list scrolls to the last one
+                        QVERIFY(clickButton(QStringLiteral("fleetStatus_modeAll")));
+                        const QString lastName = QStringLiteral("fleetStatus_mode_") + modes.last();
+                        QQuickItem* const lastMode = findVisibleItem(_rootItem, lastName, TestTimeout::shortMs());
+                        QVERIFY2(lastMode, qPrintable(lastName + QStringLiteral(" not listed")));
+                        QVERIFY(scrollIntoAncestorFlickable(lastMode));
+                        const QRectF windowRect(0, 0, _rootItem->width(), _rootItem->height());
+                        QTRY_VERIFY2_WITH_TIMEOUT(windowRect.contains(fleetViewSceneRect(lastMode)),
+                                                  qPrintable(QStringLiteral("%1 at y %2 to %3 of %4")
+                                                                 .arg(lastName)
+                                                                 .arg(fleetViewSceneRect(lastMode).top())
+                                                                 .arg(fleetViewSceneRect(lastMode).bottom())
+                                                                 .arg(windowRect.height())),
+                                                  TestTimeout::shortMs());
+
+                        QVERIFY(clickButton(lastName));
+                        QVERIFY2(
+                            findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), TestTimeout::mediumMs()),
+                            "The last mode did not open the confirmation");
+                        QVERIFY(_itemTexts(QStringLiteral("fleetConfirmTitle")).startsWith(modes.last().toUpper()));
+                        QVERIFY(clickButton(QStringLiteral("fleetConfirmCancelButton")));
+                        QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("fleetConfirmOverlay"), 0),
+                                                 TestTimeout::shortMs());
+                    });
 }
 
 void FleetViewUITest::_testProximityBanner()

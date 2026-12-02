@@ -68,6 +68,10 @@ Item {
     property real _listSpareHeight: 0
     // Panel height, without the command summary and Stop button, with the list of vehicles at its least
     readonly property real _shortestHeight: column.implicitHeight + _margin * 2 - _listSpareHeight - _commandExtrasHeight
+    // Height the panel leaves to the list of vehicles and the rows below HOLD, RTL and LAND together, all of which those
+    // rows take once the list is down to nothing
+    readonly property real _lowerRowsRoom: height - _margin * 2 - column.implicitHeight + lowerRows.implicitHeight +
+                                           (_tableLayout ? telemetryTable.Layout.preferredHeight : vehicleList.Layout.preferredHeight)
 
     function _targetVehicles() {
         let targets = []
@@ -1768,137 +1772,158 @@ Item {
             }
         }
 
-        RowLayout {
-            objectName: "fleetModeRow"
+        // Below HOLD, RTL and LAND: when the panel is too short for every row, these scroll inside it once the list of
+        // vehicles gave up its height, so no row shows over the map and the instruments below the panel
+        QGCFlickable {
+            id: lowerRowsFlickable
+            objectName: "fleetLowerRows"
             Layout.fillWidth: true
-            spacing: root._margin
+            Layout.fillHeight: true
+            Layout.preferredHeight: lowerRows.implicitHeight
+            Layout.minimumHeight: Math.max(0, Math.min(lowerRows.implicitHeight, root._lowerRowsRoom))
             visible: root._expanded
+            contentWidth: width
+            contentHeight: lowerRows.implicitHeight
+            flickableDirection: Flickable.VerticalFlick
 
-            QGCLabel {
-                font.pointSize: root._fontPointSize
-                text: qsTr("Mode for %1").arg(root._targetWord)
-            }
+            ColumnLayout {
+                id: lowerRows
+                width: lowerRowsFlickable.width
+                spacing: root._margin
 
-            QGCComboBox {
-                id: modeCombo
-                objectName: "fleetModeCombo"
-                Layout.fillWidth: true
-                enabled: !root._targetEmpty && root._commonModes.length > 0
-                font.pointSize: root._fontPointSize
-                model: root._commonModes
-                alternateText: root._commonModes.length === 0 ? qsTr("The target vehicles share no flight mode") : ""
-            }
+                RowLayout {
+                    objectName: "fleetModeRow"
+                    Layout.fillWidth: true
+                    spacing: root._margin
+                    visible: root._expanded
 
-            QGCButton {
-                objectName: "fleetModeSetButton"
-                enabled: modeCombo.enabled && modeCombo.currentIndex >= 0
-                pointSize: root._fontPointSize
-                heightFactor: 0.3 * root.contentScale
-                text: qsTr("SET")
-                onClicked: root.confirmOverlay.confirmSetMode(modeCombo.currentText)
-            }
+                    QGCLabel {
+                        font.pointSize: root._fontPointSize
+                        text: qsTr("Mode for %1").arg(root._targetWord)
+                    }
 
-            Connections {
-                target: modeCombo.popup
+                    QGCComboBox {
+                        id: modeCombo
+                        objectName: "fleetModeCombo"
+                        Layout.fillWidth: true
+                        enabled: !root._targetEmpty && root._commonModes.length > 0
+                        font.pointSize: root._fontPointSize
+                        model: root._commonModes
+                        alternateText: root._commonModes.length === 0 ? qsTr("The target vehicles share no flight mode") : ""
+                    }
 
-                function onAboutToShow() {
-                    root._refreshCommonModes()
+                    QGCButton {
+                        objectName: "fleetModeSetButton"
+                        enabled: modeCombo.enabled && modeCombo.currentIndex >= 0
+                        pointSize: root._fontPointSize
+                        heightFactor: 0.3 * root.contentScale
+                        text: qsTr("SET")
+                        onClicked: root.confirmOverlay.confirmSetMode(modeCombo.currentText)
+                    }
+
+                    Connections {
+                        target: modeCombo.popup
+
+                        function onAboutToShow() {
+                            root._refreshCommonModes()
+                        }
+                    }
                 }
-            }
-        }
 
-        RowLayout {
-            objectName: "fleetTakeoffMissionRow"
-            Layout.fillWidth: true
-            spacing: root._margin
-            visible: root._expanded
+                RowLayout {
+                    objectName: "fleetTakeoffMissionRow"
+                    Layout.fillWidth: true
+                    spacing: root._margin
+                    visible: root._expanded
 
-            QGCButton {
-                objectName: "fleetTakeoffAllButton"
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                enabled: !root._targetEmpty
-                pointSize: root._fittedPointSize(text, availableWidth)
-                heightFactor: 0.3 * root.contentScale
-                text: qsTr("TAKEOFF %1 %2 m").arg(root._targetWord).arg(root.controller.takeoffAltitude)
-                backgroundColor: qgcPal.colorGreen
-                textColor: qgcPal.mapWidgetBorderDark
-                onClicked: root.controller.takeoffAll()
-            }
+                    QGCButton {
+                        objectName: "fleetTakeoffAllButton"
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        enabled: !root._targetEmpty
+                        pointSize: root._fittedPointSize(text, availableWidth)
+                        heightFactor: 0.3 * root.contentScale
+                        text: qsTr("TAKEOFF %1 %2 m").arg(root._targetWord).arg(root.controller.takeoffAltitude)
+                        backgroundColor: qgcPal.colorGreen
+                        textColor: qgcPal.mapWidgetBorderDark
+                        onClicked: root.controller.takeoffAll()
+                    }
 
-            QGCButton {
-                objectName: "fleetStartMissionAllButton"
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                enabled: !root._targetEmpty
-                pointSize: root._fittedPointSize(text, availableWidth)
-                heightFactor: 0.3 * root.contentScale
-                text: qsTr("START MISSION %1").arg(root._targetWord)
-                backgroundColor: qgcPal.colorGreen
-                textColor: qgcPal.mapWidgetBorderDark
-                onClicked: root.confirmOverlay.confirmStartMission()
-            }
-        }
+                    QGCButton {
+                        objectName: "fleetStartMissionAllButton"
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        enabled: !root._targetEmpty
+                        pointSize: root._fittedPointSize(text, availableWidth)
+                        heightFactor: 0.3 * root.contentScale
+                        text: qsTr("START MISSION %1").arg(root._targetWord)
+                        backgroundColor: qgcPal.colorGreen
+                        textColor: qgcPal.mapWidgetBorderDark
+                        onClicked: root.confirmOverlay.confirmStartMission()
+                    }
+                }
 
-        RowLayout {
-            objectName: "fleetForceArmRow"
-            Layout.fillWidth: true
-            spacing: root._margin
-            visible: root._expanded
+                RowLayout {
+                    objectName: "fleetForceArmRow"
+                    Layout.fillWidth: true
+                    spacing: root._margin
+                    visible: root._expanded
 
-            QGCButton {
-                objectName: "fleetForceArmAllButton"
-                Layout.fillWidth: true
-                enabled: !root._targetEmpty && root._countArmedAmong(root._targetVehicles()) < root._targetVehicles().length
-                pointSize: root._fontPointSize
-                heightFactor: 0.3 * root.contentScale
-                text: qsTr("FORCE ARM %1").arg(root._targetWord)
-                backgroundColor: qgcPal.colorRed
-                textColor: qgcPal.mapWidgetBorderLight
-                onClicked: root._confirmForceArm()
-            }
+                    QGCButton {
+                        objectName: "fleetForceArmAllButton"
+                        Layout.fillWidth: true
+                        enabled: !root._targetEmpty && root._countArmedAmong(root._targetVehicles()) < root._targetVehicles().length
+                        pointSize: root._fontPointSize
+                        heightFactor: 0.3 * root.contentScale
+                        text: qsTr("FORCE ARM %1").arg(root._targetWord)
+                        backgroundColor: qgcPal.colorRed
+                        textColor: qgcPal.mapWidgetBorderLight
+                        onClicked: root._confirmForceArm()
+                    }
 
-            QGCButton {
-                objectName: "fleetRebootAllButton"
-                Layout.fillWidth: true
-                enabled: !root._targetEmpty
-                pointSize: root._fontPointSize
-                heightFactor: 0.3 * root.contentScale
-                text: qsTr("REBOOT %1").arg(root._targetWord)
-                backgroundColor: qgcPal.colorOrange
-                textColor: qgcPal.mapWidgetBorderDark
-                onClicked: root._confirmReboot()
-            }
-        }
+                    QGCButton {
+                        objectName: "fleetRebootAllButton"
+                        Layout.fillWidth: true
+                        enabled: !root._targetEmpty
+                        pointSize: root._fontPointSize
+                        heightFactor: 0.3 * root.contentScale
+                        text: qsTr("REBOOT %1").arg(root._targetWord)
+                        backgroundColor: qgcPal.colorOrange
+                        textColor: qgcPal.mapWidgetBorderDark
+                        onClicked: root._confirmReboot()
+                    }
+                }
 
-        RowLayout {
-            objectName: "fleetResendRow"
-            Layout.fillWidth: true
-            spacing: root._margin
-            visible: root._expanded
+                RowLayout {
+                    objectName: "fleetResendRow"
+                    Layout.fillWidth: true
+                    spacing: root._margin
+                    visible: root._expanded
 
-            QGCLabel {
-                font.pointSize: root._fontPointSize
-                text: qsTr("Send")
-            }
+                    QGCLabel {
+                        font.pointSize: root._fontPointSize
+                        text: qsTr("Send")
+                    }
 
-            FactTextField {
-                objectName: "fleetAttemptsField"
-                Layout.preferredWidth: root._fieldWidth
-                font.pointSize: root._fontPointSize
-                fact: root._flyViewSettings.fleetCommandAttempts
-            }
+                    FactTextField {
+                        objectName: "fleetAttemptsField"
+                        Layout.preferredWidth: root._fieldWidth
+                        font.pointSize: root._fontPointSize
+                        fact: root._flyViewSettings.fleetCommandAttempts
+                    }
 
-            QGCLabel {
-                font.pointSize: root._fontPointSize
-                text: qsTr("times, every")
-            }
+                    QGCLabel {
+                        font.pointSize: root._fontPointSize
+                        text: qsTr("times, every")
+                    }
 
-            FactTextField {
-                objectName: "fleetIntervalField"
-                Layout.preferredWidth: root._fieldWidth
-                font.pointSize: root._fontPointSize
-                fact: root._flyViewSettings.fleetCommandIntervalSec
+                    FactTextField {
+                        objectName: "fleetIntervalField"
+                        Layout.preferredWidth: root._fieldWidth
+                        font.pointSize: root._fontPointSize
+                        fact: root._flyViewSettings.fleetCommandIntervalSec
+                    }
+                }
             }
         }
     }

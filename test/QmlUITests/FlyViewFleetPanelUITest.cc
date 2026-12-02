@@ -138,6 +138,18 @@ QQuickItem* fleetPanelItemWithText(QQuickItem* root, const QString& text)
     return nullptr;
 }
 
+/// The part of \a item that shows in window coordinates: its rectangle cut by every ancestor that clips.
+QRectF fleetPanelShownSceneRect(QQuickItem* item)
+{
+    QRectF shown = fleetPanelSceneRect(item);
+    for (QQuickItem* ancestor = item->parentItem(); ancestor; ancestor = ancestor->parentItem()) {
+        if (ancestor->clip()) {
+            shown = shown.intersected(fleetPanelSceneRect(ancestor));
+        }
+    }
+    return shown;
+}
+
 /// The visible texts at or below \a item that do not show whole: elided, or wider than their label.
 QStringList fleetPanelCutTexts(QQuickItem* item)
 {
@@ -663,6 +675,60 @@ void FlyViewFleetPanelUITest::_testFleetPanelLayoutWithMultiVehiclePanel()
                          text(sceneRect(bottomRightRow)));
             };
             QTRY_VERIFY2_WITH_TIMEOUT(panelsAreClear(), qPrintable(panelsDescription()), TestTimeout::mediumMs());
+
+            // A command adds its summary line above the rows, as in flight, and the rows no longer fit the panel. The
+            // connection notice of the second vehicle is a modal dialog that would swallow the click.
+            QVERIFY2(acceptDialog(TestTimeout::mediumMs()), "Connection notice not shown");
+            QVERIFY(clickButton(QStringLiteral("fleetRtlAllButton")));
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fleetSummary"), TestTimeout::mediumMs()),
+                     "Command summary not shown");
+
+            // No row shows outside the panel, over the map and the instruments: HOLD, RTL and LAND stay in full
+            // view, and the rows below them scroll inside the panel
+            const auto panelRect = [&sceneRect, fleetPanel] { return sceneRect(fleetPanel).adjusted(-1, -1, 1, 1); };
+            const auto rowDescription = [&panelRect](const QString& name, const QRectF& rect) {
+                return QStringLiteral("%1 shows from y %2 to %3, the panel from y %4 to %5")
+                    .arg(name)
+                    .arg(rect.top())
+                    .arg(rect.bottom())
+                    .arg(panelRect().top() + 1)
+                    .arg(panelRect().bottom() - 1);
+            };
+            const auto rowsOutsidePanel = [this, &panelRect, &rowDescription] {
+                QStringList outside;
+                for (const QString& name : {QStringLiteral("fleetPanelHeader"), QStringLiteral("fleetOptionsRow"),
+                                            QStringLiteral("fleetStopRow"), QStringLiteral("fleetModeRow"),
+                                            QStringLiteral("fleetTakeoffMissionRow"),
+                                            QStringLiteral("fleetForceArmRow"), QStringLiteral("fleetResendRow")}) {
+                    QQuickItem* const row = findVisibleItem(_rootItem, name, 0);
+                    const QRectF shown = row ? fleetPanelShownSceneRect(row) : QRectF();
+                    if (!row || (!shown.isEmpty() && !panelRect().contains(shown))) {
+                        outside.append(rowDescription(name, shown));
+                    }
+                }
+                return outside;
+            };
+            QTRY_VERIFY2_WITH_TIMEOUT(rowsOutsidePanel().isEmpty(),
+                                      qPrintable(rowsOutsidePanel().join(QStringLiteral(", "))),
+                                      TestTimeout::shortMs());
+            QQuickItem* const stopRow = findVisibleItem(_rootItem, QStringLiteral("fleetStopRow"), 0);
+            QCOMPARE(fleetPanelShownSceneRect(stopRow), fleetPanelSceneRect(stopRow));
+
+            QQuickItem* const resendRow = findVisibleItem(_rootItem, QStringLiteral("fleetResendRow"), 0);
+            QQuickItem* flickable = resendRow->parentItem();
+            while (flickable && !flickable->inherits("QQuickFlickable")) {
+                flickable = flickable->parentItem();
+            }
+            QVERIFY2(flickable && fleetPanel->isAncestorOf(flickable), "The last row does not scroll inside the panel");
+            QVERIFY2(flickable->property("contentHeight").toReal() > flickable->height() + 1.0,
+                     "The rows fit the panel: nothing to scroll");
+            flickable->setProperty("contentY", flickable->property("contentHeight").toReal() - flickable->height());
+            // The layout rounds fractional heights, which hides half a pixel of the row at most
+            QTRY_VERIFY2_WITH_TIMEOUT(
+                fleetPanelShownSceneRect(resendRow).height() >= fleetPanelSceneRect(resendRow).height() - 1.0 &&
+                    panelRect().contains(fleetPanelSceneRect(resendRow)),
+                qPrintable(rowDescription(QStringLiteral("fleetResendRow"), fleetPanelShownSceneRect(resendRow))),
+                TestTimeout::shortMs());
         });
 }
 
@@ -1094,6 +1160,54 @@ void FlyViewFleetPanelUITest::_testTableShowsWholeTexts()
                                                       qPrintable(fleetPanelCutTexts(row).join(QStringLiteral(", "))),
                                                       TestTimeout::shortMs());
                         }
+                    });
+}
+
+void FlyViewFleetPanelUITest::_testModeComboReachesEveryMode()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
+                    [this](QPointer<MockLink>, Vehicle* vehicle) {
+                        QQuickItem* const combo =
+                            findVisibleItem(_rootItem, QStringLiteral("fleetModeCombo"), TestTimeout::longMs());
+                        QVERIFY2(combo, "Mode combo not visible");
+                        const int modeCount = vehicle->flightModes().count();
+                        QVERIFY2(modeCount > 20, qPrintable(vehicle->flightModes().join(QStringLiteral(", "))));
+                        QTRY_COMPARE_WITH_TIMEOUT(combo->property("count").toInt(), modeCount, TestTimeout::mediumMs());
+
+                        QVERIFY(scrollIntoAncestorFlickable(combo));
+                        QVERIFY(clickButton(QStringLiteral("fleetModeCombo")));
+                        QObject* const popup = combo->property("popup").value<QObject*>();
+                        QVERIFY(popup);
+                        QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), TestTimeout::shortMs());
+                        const auto closePopup = qScopeGuard([popup] { QMetaObject::invokeMethod(popup, "close"); });
+
+                        // ArduCopter has more modes than the window has room for: the list scrolls to the last one
+                        auto* const list = qobject_cast<QQuickItem*>(popup->property("contentItem").value<QObject*>());
+                        QVERIFY(list);
+                        QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+                        const QRectF windowRect(0, 0, _rootItem->width(), _rootItem->height());
+                        const auto lastModeShown = [list, modeCount, &windowRect] {
+                            QQuickItem* last = nullptr;
+                            if (!QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, last),
+                                                           Q_ARG(int, modeCount - 1)) ||
+                                !last) {
+                                return false;
+                            }
+                            const QRectF lastRect = fleetPanelSceneRect(last);
+                            return fleetPanelSceneRect(list).adjusted(-1, -1, 1, 1).contains(lastRect) &&
+                                   windowRect.contains(lastRect);
+                        };
+                        QTRY_VERIFY2_WITH_TIMEOUT(
+                            lastModeShown(),
+                            qPrintable(QStringLiteral("Mode list at y %1 to %2 in a window %3 high")
+                                           .arg(fleetPanelSceneRect(list).top())
+                                           .arg(fleetPanelSceneRect(list).bottom())
+                                           .arg(windowRect.height())),
+                            TestTimeout::shortMs());
                     });
 }
 
