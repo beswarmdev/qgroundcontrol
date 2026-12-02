@@ -12,6 +12,8 @@ Rectangle {
     readonly property var _palette: BeSwarmFleetSettings.autoPalette()
     readonly property real _margins: ScreenTools.defaultFontPixelHeight
     readonly property real _swatchSize: ScreenTools.defaultFontPixelHeight * 1.5
+    // Wide enough for the longest id, MAV_SYSID 255, so the labels stay whole and the columns of both lists in line
+    readonly property real _sysIdLabelWidth: Math.max(ScreenTools.defaultFontPixelWidth * 12, Math.ceil(sysIdMetrics.advanceWidth) + 1)
     readonly property var _vehicles: QGroundControl.multiVehicleManager.vehicles
     readonly property var _rowIds: _buildRowIds()
     // Read by _buildRowIds() so that the rows follow the stored colors, which are not properties
@@ -82,6 +84,13 @@ Rectangle {
     anchors.fill: parent
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
+
+    TextMetrics {
+        id: sysIdMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.defaultFontPointSize
+        text: qsTr("MAV_SYSID %1").arg(255)
+    }
 
     Connections {
         target: BeSwarmFleetSettings
@@ -193,7 +202,7 @@ Rectangle {
                         spacing: ScreenTools.defaultFontPixelWidth * 2
 
                         QGCLabel {
-                            Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 12
+                            Layout.preferredWidth: root._sysIdLabelWidth
                             text: qsTr("MAV_SYSID %1").arg(colorRow.modelData)
                         }
 
@@ -320,7 +329,7 @@ Rectangle {
                     spacing: ScreenTools.defaultFontPixelWidth * 2
 
                     QGCLabel {
-                        Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 12
+                        Layout.preferredWidth: root._sysIdLabelWidth
                         text: qsTr("MAV_SYSID %1").arg(overrideRow.modelData)
                     }
 

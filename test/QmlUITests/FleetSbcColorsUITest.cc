@@ -389,6 +389,9 @@ void FleetSbcColorsUITest::_testTargetGroupAndLayers()
 void FleetSbcColorsUITest::_testFleetSettingsPage()
 {
     BeSwarmFleetSettings::instance()->setAutoColors(true);
+    // A stored color gives MAV_SYSID 255, the longest id, its rows on the page
+    constexpr int kLongestSysId = 255;
+    BeSwarmFleetSettings::instance()->setVehicleColor(kLongestSysId, BeSwarmFleetSettings::autoPalette().at(1));
 
     startUI();
     if (QTest::currentTestFailed()) {
@@ -411,4 +414,47 @@ void FleetSbcColorsUITest::_testFleetSettingsPage()
         findVisibleItem(_rootItem, QStringLiteral("fleetAutoColorsCheck"), TestTimeout::shortMs());
     QVERIFY2(autoColors, "Automatic colors check box not shown");
     QVERIFY(autoColors->property("checked").toBool());
+
+    // The MAV_SYSID labels show whole, clear of the color swatch and of the SBC log address field next to them
+    const QString idText = QStringLiteral("MAV_SYSID %1").arg(kLongestSysId);
+    QQuickItem* const colorRow =
+        findVisibleItem(_rootItem, QStringLiteral("fleetColorRow_%1").arg(kLongestSysId), TestTimeout::shortMs());
+    QVERIFY2(colorRow, "Color row not shown");
+    QQuickItem* const swatch = findVisibleItem(_rootItem, QStringLiteral("fleetColorSwatch_%1").arg(kLongestSysId), 0);
+    QQuickItem* const overrideField =
+        findVisibleItem(_rootItem, QStringLiteral("fleetSbcLogOverride_%1").arg(kLongestSysId), 0);
+    QVERIFY2(swatch && overrideField, "Swatch or SBC log address field not shown");
+    const auto labelIn = [&idText](QQuickItem* row) -> QQuickItem* {
+        for (QQuickItem* const child : row->childItems()) {
+            if (child->property("text").toString() == idText) {
+                return child;
+            }
+        }
+        return nullptr;
+    };
+    const QList<QPair<QQuickItem*, QQuickItem*>> labelsAndNeighbours = {
+        {labelIn(colorRow), swatch}, {labelIn(overrideField->parentItem()), overrideField}};
+    for (const auto& [label, neighbour] : labelsAndNeighbours) {
+        QVERIFY2(label, qPrintable(idText + QStringLiteral(" label not found")));
+        const auto textRight = [label] {
+            label->ensurePolished();
+            return label
+                ->mapToScene(
+                    QPointF(label->property("leftPadding").toReal() + label->property("contentWidth").toReal(), 0))
+                .x();
+        };
+        const auto neighbourLeft = [neighbour] {
+            neighbour->ensurePolished();
+            return neighbour->mapToScene(QPointF(0, 0)).x();
+        };
+        QTRY_VERIFY2_WITH_TIMEOUT(
+            textRight() <= neighbourLeft() && textRight() <= label->mapToScene(QPointF(label->width(), 0)).x() + 0.5,
+            qPrintable(QStringLiteral("%1 ends at x %2, its label at %3, %4 starts at x %5")
+                           .arg(idText)
+                           .arg(textRight())
+                           .arg(label->mapToScene(QPointF(label->width(), 0)).x())
+                           .arg(neighbour->objectName())
+                           .arg(neighbourLeft())),
+            TestTimeout::shortMs());
+    }
 }
