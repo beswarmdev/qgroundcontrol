@@ -4,7 +4,6 @@
 #include <cmath>
 
 #include <QtCore/QCoreApplication>
-#include <QtCore/QDateTime>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
 #include <QtQml/QJSEngine>
@@ -38,6 +37,7 @@ FleetProximityMonitor::FleetProximityMonitor(QObject* parent)
     _timer->setInterval(kIntervalMs);
     (void) connect(_timer, &QTimer::timeout, this, &FleetProximityMonitor::_evaluate);
     _timer->start();
+    _clock.start();
 }
 
 FleetProximityMonitor* FleetProximityMonitor::instance()
@@ -226,5 +226,5 @@ void FleetProximityMonitor::_evaluate()
         samples.append(sample);
     }
 
-    evaluateSamples(samples, QDateTime::currentMSecsSinceEpoch());
+    evaluateSamples(samples, _clock.elapsed());
 }

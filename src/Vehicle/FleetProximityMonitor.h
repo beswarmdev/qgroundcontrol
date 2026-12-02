@@ -2,6 +2,7 @@
 
 #include <functional>
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QMap>
@@ -48,7 +49,7 @@ public:
     QVariantMap nearest() const;
 
     static double distance3D(const QGeoCoordinate& a, double amslA, const QGeoCoordinate& b, double amslB);
-    /// The core of evaluate(): public so that tests can feed it positions
+    /// The core of evaluate(): public so that tests can feed it positions. nowMs: a clock that never goes back
     void evaluateSamples(const QList<Sample>& samples, qint64 nowMs);
     /// Replaces the speech output in tests
     void setSpeakerForTest(std::function<void(const QString&)> speaker);
@@ -78,6 +79,8 @@ private:
     void _speak(const QString& text);
 
     QTimer* _timer = nullptr;
+    /// The time of the evaluations, so that a step of the wall clock does not silence the repeated speech
+    QElapsedTimer _clock;
     QMap<QPair<int, int>, Alert> _alerts;  ///< Key: (vehicleA, vehicleB), vehicleA < vehicleB
     QVariantList _alertPairs;
     QVariantMap _nearest;
