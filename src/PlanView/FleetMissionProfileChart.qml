@@ -94,8 +94,12 @@ Item {
                 return
             }
 
-            const toX = (metres) => plotLeft + (metres / bounds.maxX) * plotWidth
-            const toY = (altitude) => plotBottom - ((altitude - bounds.minY) / (bounds.maxY - bounds.minY)) * plotHeight
+            // The lines keep off the axes and the edges, so no line lies on the frame
+            const inset = root._margin
+            const drawWidth = Math.max(1, plotWidth - inset * 2)
+            const drawHeight = Math.max(1, plotHeight - inset * 2)
+            const toX = (metres) => plotLeft + inset + (metres / bounds.maxX) * drawWidth
+            const toY = (altitude) => plotBottom - inset - ((altitude - bounds.minY) / (bounds.maxY - bounds.minY)) * drawHeight
 
             ctx.textAlign = "right"
             ctx.textBaseline = "top"
