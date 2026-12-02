@@ -15,7 +15,8 @@ class Vehicle;
 /// buttons, firmware labels, persisted collapse state, the order and texts of the command rows, RTL ALL and TAKEOFF ALL
 /// sending at once, LAND ALL, REBOOT ALL, HOLD ALL, Mode for ALL and START MISSION ALL waiting for the confirmation
 /// overlay in the middle of the screen, FORCE ARM ALL choosing its vehicles, the editable resend fields, the Cards and
-/// Table layouts, the shortcut to the Fleet view, and the layout next to the multi-vehicle panel.
+/// Table layouts with whole texts in the table, the shortcut to the Fleet view, and the layout next to the multi-vehicle
+/// panel.
 class FlyViewFleetPanelUITest : public QmlUITestBase
 {
     Q_OBJECT
@@ -41,6 +42,7 @@ private slots:
     void _testModeRow();
     void _testStartMissionConfirm();
     void _testTableLayout();
+    void _testTableShowsWholeTexts();
     void _testOpenFleetView();
     void _testArmablePillFollowsReadiness();
     void _testArmReasonBalloon();

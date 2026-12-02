@@ -1,5 +1,7 @@
 #include "FleetMissionUITest.h"
 
+#include <utility>
+
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
@@ -25,6 +27,34 @@ namespace {
 
 constexpr int kFleetMissionWindowWidth = 1280;
 constexpr int kFleetMissionWindowHeight = 720;
+
+/// The visible texts at or below \a item that do not show whole: elided, or wider than their label, which draws
+/// them into the next column.
+QStringList fleetMissionCutTexts(QQuickItem* item)
+{
+    QStringList cut;
+    if (!item->isVisible()) {
+        return cut;
+    }
+    item->ensurePolished();
+    if (item->inherits("QQuickText")) {
+        const qreal shownWidth =
+            item->width() - item->property("leftPadding").toReal() - item->property("rightPadding").toReal();
+        const qreal contentWidth = item->property("contentWidth").toReal();
+        if (item->property("truncated").toBool() || (contentWidth > shownWidth + 0.5)) {
+            const qreal neededWidth = item->implicitWidth() - item->property("leftPadding").toReal() -
+                                      item->property("rightPadding").toReal();
+            cut.append(QStringLiteral("\"%1\" (%2 px for %3 px)")
+                           .arg(item->property("text").toString())
+                           .arg(neededWidth)
+                           .arg(shownWidth));
+        }
+    }
+    for (QQuickItem* const child : item->childItems()) {
+        cut.append(fleetMissionCutTexts(child));
+    }
+    return cut;
+}
 
 }  // namespace
 
@@ -306,6 +336,26 @@ void FleetMissionUITest::_testPerVehicleBlock()
                                       _itemTexts(checksName).contains(QStringLiteral("even flying in step")),
                                   qPrintable(_itemTexts(checksName)), TestTimeout::mediumMs());
         QTRY_VERIFY_WITH_TIMEOUT(send && !send->isEnabled(), TestTimeout::shortMs());
+
+        // The names show whole and no text of the table runs into the next column
+        QList<QQuickItem*> rows;
+        for (const Vehicle* const vehicle : {first, second}) {
+            const QString rowName = QStringLiteral("fleetMission_row_%1").arg(vehicle->id());
+            QQuickItem* const row = findVisibleItem(_rootItem, rowName, 0);
+            QVERIFY2(row, qPrintable(rowName + QStringLiteral(" not listed")));
+            QVERIFY2(_descendantTexts(row).contains(QStringLiteral("Vehicle %1").arg(vehicle->id())),
+                     qPrintable(_itemTexts(rowName)));
+            rows.append(row);
+        }
+        const auto cutTexts = [&rows] {
+            QStringList cut;
+            for (QQuickItem* const row : std::as_const(rows)) {
+                cut.append(fleetMissionCutTexts(row));
+            }
+            return cut;
+        };
+        QTRY_VERIFY2_WITH_TIMEOUT(cutTexts().isEmpty(), qPrintable(cutTexts().join(QStringLiteral(", "))),
+                                  TestTimeout::shortMs());
     });
 }
 

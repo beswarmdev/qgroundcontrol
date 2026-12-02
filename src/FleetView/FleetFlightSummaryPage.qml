@@ -141,10 +141,40 @@ Item {
         property string rowNamePrefix: ""
 
         readonly property real _charWidth: ScreenTools.defaultFontPixelWidth
+        readonly property var _vehicles: summaryTable.page && summaryTable.page._flight.vehicles ? summaryTable.page._flight.vehicles : []
+        // Every column as wide as its title and its widest cell, so neither is cut
+        readonly property var _columnWidths: summaryTable.columns.map(column => summaryTable._columnWidth(column))
+
+        function _columnWidth(column) {
+            // Read so that the bindings which measure follow the fonts, which advanceWidth() does not tell them about
+            summaryMetrics.font
+            summaryBoldMetrics.font
+            let widest = summaryMetrics.advanceWidth(column.title)
+            for (const vehicle of summaryTable._vehicles) {
+                // The name is bold and starts after the color stripe
+                widest = Math.max(widest, column.key === "vehicle"
+                                  ? summaryBoldMetrics.advanceWidth(qsTr("Vehicle %1").arg(vehicle.vehicleId)) + summaryTable._charWidth
+                                  : summaryMetrics.advanceWidth(summaryTable.page._cellText(vehicle, column.key)))
+            }
+            return Math.max(column.chars * summaryTable._charWidth, Math.ceil(widest) + 1)
+        }
 
         spacing: 0
 
         QGCPalette { id: tablePal }
+
+        FontMetrics {
+            id: summaryMetrics
+            font.family: ScreenTools.normalFontFamily
+            font.pointSize: ScreenTools.defaultFontPointSize
+        }
+
+        FontMetrics {
+            id: summaryBoldMetrics
+            font.family: ScreenTools.normalFontFamily
+            font.pointSize: ScreenTools.defaultFontPointSize
+            font.bold: true
+        }
 
         RowLayout {
             spacing: summaryTable._charWidth
@@ -154,8 +184,9 @@ Item {
 
                 QGCLabel {
                     required property var modelData
+                    required property int index
 
-                    Layout.preferredWidth: modelData.chars * summaryTable._charWidth
+                    Layout.preferredWidth: summaryTable._columnWidths[index]
                     elide: Text.ElideRight
                     color: tablePal.textSecondary
                     text: modelData.title
@@ -164,7 +195,7 @@ Item {
         }
 
         Repeater {
-            model: summaryTable.page && summaryTable.page._flight.vehicles ? summaryTable.page._flight.vehicles : []
+            model: summaryTable._vehicles
 
             Rectangle {
                 id: summaryRow
@@ -199,8 +230,9 @@ Item {
                             id: summaryCell
 
                             required property var modelData
+                            required property int index
 
-                            Layout.preferredWidth: summaryCell.modelData.chars * summaryTable._charWidth - (summaryCell.modelData.key === "vehicle" ? summaryTable._charWidth : 0)
+                            Layout.preferredWidth: summaryTable._columnWidths[summaryCell.index] - (summaryCell.modelData.key === "vehicle" ? summaryTable._charWidth : 0)
                             elide: Text.ElideRight
                             font.bold: summaryCell.modelData.key === "vehicle"
                             color: summaryRow.modelData.lost && summaryCell.modelData.key === "ended" ? tablePal.colorOrange : tablePal.textPrimary

@@ -21,8 +21,14 @@ Rectangle {
     readonly property bool _perVehicle: BeSwarmFleetSettings.missionOffsetMode === "perVehicle"
     readonly property real _margin: ScreenTools.defaultFontPixelWidth
     readonly property real _fieldWidth: ScreenTools.defaultFontPixelWidth * 7
-    readonly property real _vehicleColumnWidth: ScreenTools.defaultFontPixelWidth * 11
-    readonly property real _fliesAtColumnWidth: ScreenTools.defaultFontPixelWidth * 10
+    // The table fits the panel with the longest name, of MAV_SYSID 255, and the altitudes of every row whole: its
+    // offset fields and its spacing are narrower than the step fields, and "Now" wraps in what is left
+    readonly property real _tableSpacing: _margin / 2
+    readonly property real _offsetFieldWidth: ScreenTools.defaultFontPixelWidth * 6
+    readonly property real _stripeWidth: ScreenTools.defaultFontPixelWidth * 0.6
+    readonly property real _vehicleColumnWidth: Math.max(_textWidth(qsTr("Vehicle")),
+                                                         _stripeWidth + _margin / 2 + _textWidth(qsTr("Vehicle %1").arg(255))) + 1
+    readonly property real _fliesAtColumnWidth: _widestFliesAtText() + 1
     readonly property var _lostIds: missionController.rows.filter(row => row.lost).map(row => row.vehicleId)
     readonly property var _targetChoices: [
         { value: "all", text: qsTr("All") },
@@ -74,6 +80,24 @@ Rectangle {
         let offset = BeSwarmFleetSettings.missionOffset(vehicleId)
         offset[["x", "y", "z"].indexOf(axis)] = value
         BeSwarmFleetSettings.setMissionOffset(vehicleId, offset[0], offset[1], offset[2])
+    }
+
+    function _fliesAtText(row) {
+        return qsTr("%1–%2 m").arg(_metres(row.minAlt)).arg(_metres(row.maxAlt))
+    }
+
+    function _widestFliesAtText() {
+        let widest = _textWidth(qsTr("Flies at"))
+        for (const row of missionController.rows) {
+            widest = Math.max(widest, _textWidth(_fliesAtText(row)))
+        }
+        return Math.ceil(widest)
+    }
+
+    function _textWidth(text) {
+        // Read so that the bindings which measure follow the font, which advanceWidth() does not tell them about
+        tableMetrics.font
+        return tableMetrics.advanceWidth(text)
     }
 
     function _nowText(row) {
@@ -128,6 +152,12 @@ Rectangle {
     border.width: 1
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
+
+    FontMetrics {
+        id: tableMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.defaultFontPointSize
+    }
 
     FleetMissionController {
         id: missionController
@@ -352,7 +382,7 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: root._margin
+                    spacing: root._tableSpacing
 
                     QGCLabel {
                         Layout.preferredWidth: root._vehicleColumnWidth
@@ -366,7 +396,7 @@ Rectangle {
                         QGCLabel {
                             required property string modelData
 
-                            Layout.preferredWidth: root._fieldWidth
+                            Layout.preferredWidth: root._offsetFieldWidth
                             color: qgcPal.textSecondary
                             text: modelData
                         }
@@ -398,14 +428,16 @@ Rectangle {
                         readonly property color _textColor: tableRow.modelData.lost ? qgcPal.colorGrey : qgcPal.textPrimary
 
                         Layout.fillWidth: true
-                        spacing: root._margin
+                        spacing: root._tableSpacing
 
                         RowLayout {
+                            // A layout in a layout fills by default, and would then give up the width of the name
+                            Layout.fillWidth: false
                             Layout.preferredWidth: root._vehicleColumnWidth
                             spacing: root._margin / 2
 
                             Rectangle {
-                                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 0.6
+                                Layout.preferredWidth: root._stripeWidth
                                 Layout.preferredHeight: ScreenTools.defaultFontPixelHeight
                                 radius: width / 2
                                 visible: tableRow._color.valid
@@ -429,7 +461,7 @@ Rectangle {
                                 required property string modelData
 
                                 objectName: "fleetMission_offset_" + tableRow.modelData.vehicleId + "_" + offsetField.modelData
-                                Layout.preferredWidth: root._fieldWidth
+                                Layout.preferredWidth: root._offsetFieldWidth
                                 enabled: root._perVehicle
                                 numericValuesOnly: true
                                 text: root._metres(tableRow.modelData[offsetField.modelData])
@@ -444,12 +476,12 @@ Rectangle {
                         QGCLabel {
                             Layout.preferredWidth: root._fliesAtColumnWidth
                             color: tableRow._textColor
-                            text: qsTr("%1–%2 m").arg(root._metres(tableRow.modelData.minAlt)).arg(root._metres(tableRow.modelData.maxAlt))
+                            text: root._fliesAtText(tableRow.modelData)
                         }
 
                         QGCLabel {
                             Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                             color: root._nowColor(tableRow.modelData)
                             text: root._nowText(tableRow.modelData)
                         }

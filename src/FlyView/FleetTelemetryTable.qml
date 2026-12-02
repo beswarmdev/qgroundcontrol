@@ -49,13 +49,44 @@ Item {
         { key: "nearest", title: qsTr("Nearest"), chars: 17 }
     ]
     readonly property string _unknown: "—"
+    // Room for the longest name, of MAV_SYSID 255, and for the nearest vehicle of every row, so neither is cut
+    readonly property real _vehicleTextWidth: _boldTextWidth(qsTr("Vehicle %1").arg(255))
+    readonly property real _nearestTextWidth: _widestNearestText()
     // Clock for the "lost N s" of the vehicles without a link
     property real _nowMs: Date.now()
     // Read by _vehicleColor() so that bindings follow the colors, which are not properties
     property int _colorsRevision: 0
 
     function _columnWidth(column) {
-        return column.chars * _charWidth + _cellPadding
+        let width = column.chars * _charWidth
+        switch (column.key) {
+        case "vehicle":
+            width = Math.max(width, _stripeWidth + _vehicleTextWidth)
+            break
+        case "nearest":
+            width = Math.max(width, _nearestTextWidth)
+            break
+        }
+        return Math.ceil(width) + _cellPadding
+    }
+
+    /// Widest nearest vehicle of the rows, and never less than one under a kilometre away, which keeps the column
+    /// still while the vehicles move
+    function _widestNearestText() {
+        let widest = _boldTextWidth(_nearestFormat("888.8", 255))
+        for (let i = 0; i < _vehicles.count; i++) {
+            const vehicle = _vehicles.get(i)
+            if (vehicle) {
+                widest = Math.max(widest, _boldTextWidth(_nearestText(vehicle)))
+            }
+        }
+        return widest
+    }
+
+    function _boldTextWidth(text) {
+        // Read so that the bindings which measure follow the font, which advanceWidth() does not tell them about
+        boldMetrics.font
+        return boldMetrics.advanceWidth(text)
     }
 
     function _vehicleColor(vehicle) {
@@ -95,9 +126,12 @@ Item {
         if (!nearest) {
             return _unknown
         }
-        const distance = Number(nearest.distance).toFixed(1)
-        return compact ? qsTr("%1 m (%2)").arg(distance).arg(nearest.vehicleId)
-                       : qsTr("%1 m · Vehicle %2").arg(distance).arg(nearest.vehicleId)
+        return _nearestFormat(Number(nearest.distance).toFixed(1), nearest.vehicleId)
+    }
+
+    function _nearestFormat(distance, vehicleId) {
+        return compact ? qsTr("%1 m · %2").arg(distance).arg(vehicleId)
+                       : qsTr("%1 m · Vehicle %2").arg(distance).arg(vehicleId)
     }
 
     function _cellText(vehicle, key, lostSeconds) {
@@ -174,6 +208,13 @@ Item {
     implicitHeight: tableColumn.height
 
     QGCPalette { id: qgcPal }
+
+    FontMetrics {
+        id: boldMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: root.fontPointSize
+        font.bold: true
+    }
 
     Timer {
         interval: 1000

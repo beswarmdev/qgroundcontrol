@@ -17,7 +17,8 @@ class QQuickWindow;
 class Vehicle;
 
 /// UI test for the Fleet view: its entry in the main menu, the twelve items of its side menu, the Flight status and
-/// Flight summary pages with and without vehicles, and the proximity banner shown above every view.
+/// Flight summary pages with and without vehicles and whole texts in their tables, and the proximity banner shown
+/// above every view.
 class FleetViewUITest : public QmlUITestBase
 {
     Q_OBJECT
@@ -31,6 +32,7 @@ private slots:
     void _testFlightStatusTable();
     void _testProximityBanner();
     void _testFlightSummary();
+    void _testSummaryShowsWholeTexts();
     void _testEmptyFleet();
 
 private:
@@ -67,6 +69,10 @@ private:
     /// Points the save path at an empty temporary folder until cleanup(), so that the saved fleet flights of other
     /// tests and runs stay out of the Flight summary page.
     void _useTemporarySavePath();
+
+    /// Saves \a json as the fleet flight \a fileName in the folder of the saved flights. Check
+    /// QTest::currentTestFailed() on return.
+    void _writeFlight(const QString& fileName, const char* json);
 
     std::unique_ptr<QTemporaryDir> _saveDir;
     QVariant _savedSavePath;

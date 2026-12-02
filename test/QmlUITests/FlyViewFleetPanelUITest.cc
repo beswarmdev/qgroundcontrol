@@ -138,6 +138,33 @@ QQuickItem* fleetPanelItemWithText(QQuickItem* root, const QString& text)
     return nullptr;
 }
 
+/// The visible texts at or below \a item that do not show whole: elided, or wider than their label.
+QStringList fleetPanelCutTexts(QQuickItem* item)
+{
+    QStringList cut;
+    if (!item->isVisible()) {
+        return cut;
+    }
+    item->ensurePolished();
+    if (item->inherits("QQuickText")) {
+        const qreal shownWidth =
+            item->width() - item->property("leftPadding").toReal() - item->property("rightPadding").toReal();
+        const qreal contentWidth = item->property("contentWidth").toReal();
+        if (item->property("truncated").toBool() || (contentWidth > shownWidth + 0.5)) {
+            const qreal neededWidth = item->implicitWidth() - item->property("leftPadding").toReal() -
+                                      item->property("rightPadding").toReal();
+            cut.append(QStringLiteral("\"%1\" (%2 px for %3 px)")
+                           .arg(item->property("text").toString())
+                           .arg(neededWidth)
+                           .arg(shownWidth));
+        }
+    }
+    for (QQuickItem* const child : item->childItems()) {
+        cut.append(fleetPanelCutTexts(child));
+    }
+    return cut;
+}
+
 }  // namespace
 
 QString FlyViewFleetPanelUITest::_visibleItemText(const QString& objectName)
@@ -1028,6 +1055,46 @@ void FlyViewFleetPanelUITest::_testTableLayout()
                                      TestTimeout::longMs()),
                      "The table layout was not remembered");
         });
+}
+
+void FlyViewFleetPanelUITest::_testTableShowsWholeTexts()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    const QVariant savedLayout = fleetPanelStoredGlobal(kFleetPanelTableLayoutKey);
+    const auto restoreLayout =
+        qScopeGuard([savedLayout] { fleetPanelStoreGlobal(kFleetPanelTableLayoutKey, savedLayout); });
+    fleetPanelStoreGlobal(kFleetPanelTableLayoutKey, true);
+
+    runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
+                    [this](QPointer<MockLink>, Vehicle* firstVehicle) {
+                        QPointer<MockLink> secondLink;
+                        Vehicle* secondVehicle = nullptr;
+                        _connectSecondArduCopter(secondLink, secondVehicle);
+                        if (QTest::currentTestFailed()) {
+                            return;
+                        }
+                        const auto disconnectSecondLink =
+                            qScopeGuard([this, secondLink] { _disconnectSecondArduCopter(secondLink); });
+
+                        // The rows can be told apart by their names, and the nearest vehicle shows whole even in the
+                        // narrow panel
+                        static const QRegularExpression nearestText(QStringLiteral("^\\d+\\.\\d m"));
+                        for (const Vehicle* const vehicle : {firstVehicle, secondVehicle}) {
+                            const QString rowName = _vehicleObjectName(QStringLiteral("fleetPanel_tableRow_"), vehicle);
+                            QQuickItem* const row = findVisibleItem(_rootItem, rowName, TestTimeout::longMs());
+                            QVERIFY2(row, qPrintable(rowName + QStringLiteral(" not shown")));
+                            QTRY_VERIFY2_WITH_TIMEOUT(!_descendantTexts(row).filter(nearestText).isEmpty(),
+                                                      qPrintable(_descendantTexts(row).join(QStringLiteral(" | "))),
+                                                      TestTimeout::mediumMs());
+                            QVERIFY(fleetPanelItemWithText(row, QStringLiteral("Vehicle %1").arg(vehicle->id())));
+                            QTRY_VERIFY2_WITH_TIMEOUT(fleetPanelCutTexts(row).isEmpty(),
+                                                      qPrintable(fleetPanelCutTexts(row).join(QStringLiteral(", "))),
+                                                      TestTimeout::shortMs());
+                        }
+                    });
 }
 
 void FlyViewFleetPanelUITest::_testOpenFleetView()

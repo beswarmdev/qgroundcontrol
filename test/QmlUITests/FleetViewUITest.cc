@@ -64,6 +64,68 @@ constexpr const char* kFleetViewSampleFlight = R"json({
     { "time": "14:40:07", "sec": 545, "vehicleId": 2, "otherId": null, "kind": "commLost",
       "text": "Comm lost", "level": "warning" } ] })json";
 
+/// A fleet flight of vehicles 128 and 255, whose names and closest approaches are the longest the tables show.
+constexpr const char* kFleetViewWideIdsFlight = R"json({
+  "start": "2026-12-02T00:38:45", "end": "2026-12-02T00:39:07", "durationSec": 22, "incomplete": false,
+  "totals": { "flew": 2, "landed": 0, "lost": 0, "proximityAlerts": 1, "operatorCommands": 2,
+              "closest": { "vehicleA": 128, "vehicleB": 255, "distance": 13.4, "time": "00:38:46" } },
+  "vehicles": [
+    { "vehicleId": 128, "flightTimeSec": 22, "maxAltM": 5.0, "maxHomeDistM": 0, "distanceM": 0,
+      "batteryStartPct": 83, "batteryEndPct": 62, "minVoltage": 12.6, "waypointsReached": 0, "waypointsTotal": 5,
+      "ended": "Disarmed in the air", "closestM": 13.4, "closestId": 255, "warnings": 0, "linkLossPct": 69,
+      "lost": false, "lostAt": "",
+      "modes": [ { "mode": "Guided", "start": 0, "end": 11 }, { "mode": "Brake", "start": 11, "end": 22 } ] },
+    { "vehicleId": 255, "flightTimeSec": 22, "maxAltM": 5.0, "maxHomeDistM": 0, "distanceM": 0,
+      "batteryStartPct": 87, "batteryEndPct": 65, "minVoltage": 12.6, "waypointsReached": 0, "waypointsTotal": 5,
+      "ended": "Disarmed in the air", "closestM": 13.4, "closestId": 128, "warnings": 0, "linkLossPct": 73,
+      "lost": false, "lostAt": "",
+      "modes": [ { "mode": "Guided", "start": 0, "end": 11 }, { "mode": "Brake", "start": 11, "end": 22 } ] } ],
+  "events": [] })json";
+
+/// The visible texts at or below \a item that do not show whole: elided, or wider than their label.
+QStringList fleetViewCutTexts(QQuickItem* item)
+{
+    QStringList cut;
+    if (!item->isVisible()) {
+        return cut;
+    }
+    item->ensurePolished();
+    if (item->inherits("QQuickText")) {
+        const qreal shownWidth =
+            item->width() - item->property("leftPadding").toReal() - item->property("rightPadding").toReal();
+        const qreal contentWidth = item->property("contentWidth").toReal();
+        if (item->property("truncated").toBool() || (contentWidth > shownWidth + 0.5)) {
+            const qreal neededWidth = item->implicitWidth() - item->property("leftPadding").toReal() -
+                                      item->property("rightPadding").toReal();
+            cut.append(QStringLiteral("\"%1\" (%2 px for %3 px)")
+                           .arg(item->property("text").toString())
+                           .arg(neededWidth)
+                           .arg(shownWidth));
+        }
+    }
+    for (QQuickItem* const child : item->childItems()) {
+        cut.append(fleetViewCutTexts(child));
+    }
+    return cut;
+}
+
+/// The first visible item at or below \a root whose text is \a text.
+QQuickItem* fleetViewItemWithText(QQuickItem* root, const QString& text)
+{
+    if (!root->isVisible()) {
+        return nullptr;
+    }
+    if (root->property("text").toString() == text) {
+        return root;
+    }
+    for (QQuickItem* const child : root->childItems()) {
+        if (QQuickItem* const found = fleetViewItemWithText(child, text)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 void FleetViewUITest::init()
@@ -209,6 +271,16 @@ void FleetViewUITest::_useTemporarySavePath()
     Fact* const savePath = SettingsManager::instance()->appSettings()->savePath();
     _savedSavePath = savePath->rawValue();
     savePath->setRawValue(_saveDir->path());
+}
+
+void FleetViewUITest::_writeFlight(const QString& fileName, const char* json)
+{
+    const QString folder = FleetFlightRecorder::instance()->folder();
+    QVERIFY2(folder.startsWith(_saveDir->path()), qPrintable(folder));
+    QVERIFY(QDir().mkpath(folder));
+    QFile file(QDir(folder).filePath(fileName));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QVERIFY(file.write(json) > 0);
 }
 
 void FleetViewUITest::_testMenuHasFleet()
@@ -371,6 +443,21 @@ void FleetViewUITest::_testFlightStatusTable()
             const QString modeCellName = QStringLiteral("fleetStatus_cell_%1_mode").arg(vehicleA->id());
             QTRY_VERIFY2_WITH_TIMEOUT(_itemTexts(modeCellName).contains(vehicleA->flightMode()),
                                       qPrintable(_itemTexts(modeCellName)), TestTimeout::mediumMs());
+
+            // The names and the nearest vehicle show whole, so the rows can be told apart without their colors
+            for (const Vehicle* const vehicle : {vehicleA, vehicleB}) {
+                const QString nearestName = QStringLiteral("fleetStatus_cell_%1_nearest").arg(vehicle->id());
+                QTRY_VERIFY2_WITH_TIMEOUT(_itemTexts(nearestName).contains(QStringLiteral("Vehicle")),
+                                          qPrintable(_itemTexts(nearestName)), TestTimeout::mediumMs());
+                QQuickItem* const row =
+                    findVisibleItem(_rootItem, QStringLiteral("fleetStatus_row_%1").arg(vehicle->id()), 0);
+                QVERIFY(row);
+                QVERIFY2(fleetViewItemWithText(row, QStringLiteral("Vehicle %1").arg(vehicle->id())),
+                         "The row does not name its vehicle");
+                QTRY_VERIFY2_WITH_TIMEOUT(fleetViewCutTexts(row).isEmpty(),
+                                          qPrintable(fleetViewCutTexts(row).join(QStringLiteral(", "))),
+                                          TestTimeout::shortMs());
+            }
         });
 }
 
@@ -437,13 +524,10 @@ void FleetViewUITest::_testFlightSummary()
     stopUI();
 
     // The saved flights are listed when the page is built
-    const QString folder = FleetFlightRecorder::instance()->folder();
-    QVERIFY2(folder.startsWith(_saveDir->path()), qPrintable(folder));
-    QVERIFY(QDir().mkpath(folder));
-    QFile file(QDir(folder).filePath(QStringLiteral("fleet-flight-20261201-143102.json")));
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    QVERIFY(file.write(kFleetViewSampleFlight) > 0);
-    file.close();
+    _writeFlight(QStringLiteral("fleet-flight-20261201-143102.json"), kFleetViewSampleFlight);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     _startFleetUI();
     if (QTest::currentTestFailed()) {
@@ -474,6 +558,51 @@ void FleetViewUITest::_testFlightSummary()
              "Events not shown back on the Table tab");
     QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("fleetSummary_timeline"), 0),
                              TestTimeout::shortMs());
+
+    stopUI();
+}
+
+void FleetViewUITest::_testSummaryShowsWholeTexts()
+{
+    _useTemporarySavePath();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    _writeFlight(QStringLiteral("fleet-flight-20261202-003845.json"), kFleetViewWideIdsFlight);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    _startFleetUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QVERIFY(_openFleetSection(QStringLiteral("flightSummary")));
+
+    // Titles, names and closest approaches show whole in both tabs
+    const auto expectWholeTexts = [this](const QString& objectName) {
+        QQuickItem* const item = findVisibleItem(_rootItem, objectName, TestTimeout::mediumMs());
+        QVERIFY2(item, qPrintable(objectName + QStringLiteral(" not shown")));
+        QTRY_VERIFY2_WITH_TIMEOUT(
+            fleetViewCutTexts(item).isEmpty(),
+            qPrintable(objectName + QStringLiteral(": ") + fleetViewCutTexts(item).join(QStringLiteral(", "))),
+            TestTimeout::shortMs());
+    };
+    expectWholeTexts(QStringLiteral("fleetSummary_table"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QVERIFY(_itemTexts(QStringLiteral("fleetSummary_row_255")).contains(QStringLiteral("13.4 m (Vehicle 128)")));
+
+    QVERIFY(clickButton(QStringLiteral("fleetSummary_tabTimeline")));
+    for (const QString& name :
+         {QStringLiteral("fleetSummary_timelineTable"), QStringLiteral("fleetSummary_timelineBand_128"),
+          QStringLiteral("fleetSummary_timelineBand_255")}) {
+        expectWholeTexts(name);
+        if (QTest::currentTestFailed()) {
+            return;
+        }
+    }
 
     stopUI();
 }

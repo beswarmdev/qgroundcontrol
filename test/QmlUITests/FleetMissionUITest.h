@@ -14,8 +14,8 @@ class QQuickItem;
 class Vehicle;
 
 /// UI test for the fleet mission panel of the Plan view: how it opens next to the fleet fence and rally panel and
-/// from the Fleet view, the offsets of the Step mode, the red check that blocks the send in the Per vehicle mode, and
-/// the result of sending the mission to two vehicles.
+/// from the Fleet view, the offsets of the Step mode, the red check that blocks the send in the Per vehicle mode with
+/// every text of the table whole and in its column, and the result of sending the mission to two vehicles.
 class FleetMissionUITest : public QmlUITestBase
 {
     Q_OBJECT
