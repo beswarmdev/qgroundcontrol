@@ -144,17 +144,22 @@ Window {
             }
         }
 
+        // The margins and the drone column of the rows, so each title sits over its column
         RowLayout {
             Layout.fillWidth: true
+            Layout.leftMargin: root._margin * 1.5
+            Layout.rightMargin: root._margin
             spacing: root._margin
 
             QGCLabel {
-                Layout.preferredWidth: root._droneColumnWidth
+                objectName: "fleetLogsDroneTitle"
+                Layout.preferredWidth: root._droneColumnWidth - root._margin
                 color: qgcPal.textSecondary
                 text: qsTr("Drone")
             }
 
             QGCLabel {
+                objectName: "fleetLogsAutopilotTitle"
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 color: qgcPal.textSecondary
@@ -162,6 +167,7 @@ Window {
             }
 
             QGCLabel {
+                objectName: "fleetLogsSbcTitle"
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 color: qgcPal.textSecondary
@@ -222,6 +228,7 @@ Window {
                         }
 
                         ColumnLayout {
+                            objectName: "fleetLogsAutopilot_" + logRow.object.vehicleId
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             Layout.alignment: Qt.AlignTop
@@ -248,6 +255,7 @@ Window {
                         }
 
                         ColumnLayout {
+                            objectName: "fleetLogsSbc_" + logRow.object.vehicleId
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             Layout.alignment: Qt.AlignTop

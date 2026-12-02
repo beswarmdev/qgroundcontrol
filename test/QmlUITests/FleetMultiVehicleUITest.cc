@@ -600,6 +600,12 @@ void FleetMultiVehicleUITest::_testCompareTabAndSetOnAll()
             QTRY_COMPARE_WITH_TIMEOUT(sceneX(sourceTitleName), sceneX(sourceValueName), TestTimeout::shortMs());
             QTRY_COMPARE_WITH_TIMEOUT(sceneX(titleNameB), sceneX(cellName), TestTimeout::shortMs());
 
+            // The title of the vehicle on screen shows whole, "Vehicle <id> (this)"
+            const QQuickItem* const sourceTitle = findVisibleItem(_rootItem, sourceTitleName, 0);
+            QVERIFY2(sourceTitle, "Title of the vehicle on screen not shown");
+            QTRY_VERIFY2_WITH_TIMEOUT(!sourceTitle->property("truncated").toBool(),
+                                      qPrintable(sourceTitle->property("text").toString()), TestTimeout::shortMs());
+
             QVERIFY(clickButton(QStringLiteral("parameterEditor_setOnAll_%1").arg(kFleetUiParameter)));
             QVERIFY2(waitForDialog(QStringLiteral("Set WP_SPD on all vehicles")), "Set on all dialog not shown");
             QQuickItem* const targetA =

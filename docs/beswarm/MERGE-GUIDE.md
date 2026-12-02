@@ -713,7 +713,7 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `src/FlyView/FleetFlightEndedNotice.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `a5d18eaa2`, `610e15823` |
 | `src/FlyView/FleetGoNoGoWindow.qml` | added | [views](merge-guide/views.md) | `0feb070c1`, `0175853ff` |
 | `src/FlyView/FleetGroupsDialog.qml` | added | [views](merge-guide/views.md) | `338560c05` |
-| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
+| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f`, the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` and the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles` |
 | `src/FlyView/FleetMessagesWindow.qml` | added | [views](merge-guide/views.md) | `215fe860c` |
 | `src/FlyView/FleetOperatorLogWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` |
 | `src/FlyView/FleetProximityBanner.qml` | added | [views](merge-guide/views.md) | `0ce6fa090`, `bf73f4825` |
@@ -745,7 +745,7 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `src/PlanView/PlanView.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `f86c0ac92`, `9722aef81`, `71f8b47b3` |
 | `src/QGCApplication.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `src/QmlControls/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `bb03a13c7`, `d825993a9`, `22940799c` |
-| `src/QmlControls/FleetParameterCompare.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `22940799c`, `0175853ff` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
+| `src/QmlControls/FleetParameterCompare.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `22940799c`, `0175853ff`, the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` and the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles` |
 | `src/QmlControls/FleetParameterCompareModel.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `0d0dbc4cd`, `d825993a9`, `c3e1f9460`, `0175853ff` |
 | `src/QmlControls/FleetParameterCompareModel.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `0d0dbc4cd`, `d825993a9`, `c3e1f9460`, `0175853ff` |
 | `src/QmlControls/FleetParameterController.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `eff0a268e`, `c3e1f9460`, `d48e69f67` |
@@ -818,11 +818,11 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |
 | `test/QmlUITests/FleetMissionUITest.cc` | added | [views](merge-guide/views.md) | `955d13b87`, `32e8bd2d4`, `292d33f26` |
 | `test/QmlUITests/FleetMissionUITest.h` | added | [views](merge-guide/views.md) | `955d13b87`, `292d33f26` |
-| `test/QmlUITests/FleetMultiVehicleUITest.cc` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
+| `test/QmlUITests/FleetMultiVehicleUITest.cc` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96`, the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` and the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles` |
 | `test/QmlUITests/FleetMultiVehicleUITest.h` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96` |
 | `test/QmlUITests/FleetSbcColorsUITest.cc` | added | [views](merge-guide/views.md) | `05d285be3`, `00f63bcd0`, `069af61f2`, `f45cbf396` |
 | `test/QmlUITests/FleetSbcColorsUITest.h` | added | [views](merge-guide/views.md) | `05d285be3`, `069af61f2`, `f45cbf396` |
-| `test/QmlUITests/FleetToolsUITest.cc` | added | [views](merge-guide/views.md) | `2a0417e05`, `eab26d5b8`, `b2a874a44`, `32e8bd2d4` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
+| `test/QmlUITests/FleetToolsUITest.cc` | added | [views](merge-guide/views.md) | `2a0417e05`, `eab26d5b8`, `b2a874a44`, `32e8bd2d4`, the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` and the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles` |
 | `test/QmlUITests/FleetToolsUITest.h` | added | [views](merge-guide/views.md) | `2a0417e05`, `b2a874a44` |
 | `test/QmlUITests/FleetViewUITest.cc` | added | [views](merge-guide/views.md) | `b2a874a44`, `32e8bd2d4`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
 | `test/QmlUITests/FleetViewUITest.h` | added | [views](merge-guide/views.md) | `b2a874a44`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |

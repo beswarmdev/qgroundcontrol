@@ -540,22 +540,24 @@ This area holds the fleet tools that live outside the Fly view, the settings the
 ### `src/QmlControls/FleetParameterCompare.qml`
 
 - **Status:** added by the fork
-- **Commits:** the column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `0175853ff`
-  fix(params): keep profiles in memory and stop rebuilding the compare table; `22940799c` feat(params): compare and
-  apply fleet parameter profiles; `bb03a13c7` feat(params): choose, compare and set parameters across vehicles
+- **Commits:** the title-fix commit `fix(fleet): show the whole compare title and line up the Fleet logs titles`; the
+  column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `0175853ff` fix(params): keep
+  profiles in memory and stop rebuilding the compare table; `22940799c` feat(params): compare and apply fleet parameter
+  profiles; `bb03a13c7` feat(params): choose, compare and set parameters across vehicles
 - **Purpose:** the content of the "Compare vehicles" tab (objectName `parameterEditor_compare`), with the inputs
   `sourceVehicle`, `searchText` and `editor` (the `ParameterEditor`). It owns a `FleetParameterCompareModel` with
   `active: root.visible`, and shows "Only differences" (`parameterEditor_compareOnlyDifferences`), "Compare with" (the
   vehicle on screen or a profile, `parameterEditor_compareWith`, stored in `BeSwarmFleetSettings.currentProfile`), the
-  Autopilot and SBC buttons (`parameterEditor_componentAutopilot`, `parameterEditor_componentSbc`), "Manage
-  profiles…" (`parameterEditor_manageProfiles`, `editor.openProfiles()`), "Apply profile…"
-  (`parameterEditor_applyProfile`, `editor.openApplyProfile()`), a header with each vehicle's color
-  (`parameterEditor_compareHeaderSource`, `parameterEditor_compareHeader_<id>`), the differences row of profile mode
-  (`parameterEditor_compareDifferences`) and the list (`parameterEditor_compareList`). The columns have fixed widths
-  (`_nameWidth`, `_valueWidth`, `_buttonWidth`); the header row is only as wide as its columns, and each list row ends
-  in an `Item { Layout.fillWidth: true }` that takes the rest of the width, so the values stay under their titles
-  instead of the columns spreading out. The value of the vehicle on screen is `parameterEditor_compareSource_<name>`; a
-  cell (`parameterEditor_compareCell_<name>_<id>`) opens the editor for that vehicle's parameter through
+  Autopilot and SBC buttons (`parameterEditor_componentAutopilot`, `parameterEditor_componentSbc`), "Manage profiles…"
+  (`parameterEditor_manageProfiles`, `editor.openProfiles()`), "Apply profile…" (`parameterEditor_applyProfile`,
+  `editor.openApplyProfile()`), a header with each vehicle's color (`parameterEditor_compareHeaderSource`,
+  `parameterEditor_compareHeader_<id>`), the differences row of profile mode (`parameterEditor_compareDifferences`) and
+  the list (`parameterEditor_compareList`). The columns have fixed widths (`_nameWidth`, `_valueWidth`, `_buttonWidth`;
+  `_valueWidth` is at least the bold "Vehicle 255 (this)" measured by `TextMetrics { id: sourceTitleMetrics }`, so the
+  title of the vehicle on screen shows whole); the header row is only as wide as its columns, and each list row ends in
+  an `Item { Layout.fillWidth: true }` that takes the rest of the width, so the values stay under their titles instead
+  of the columns spreading out. The value of the vehicle on screen is `parameterEditor_compareSource_<name>`; a cell
+  (`parameterEditor_compareCell_<name>_<id>`) opens the editor for that vehicle's parameter through
   `editor._openEditorFor()`; "Set on all…" (`parameterEditor_setOnAll_<name>`) calls `editor.openSetOnAll()`. When the
   chosen profile is deleted or renamed it goes back to the vehicle.
 - **Why:** the UI of the compare model (`bb03a13c7`, `22940799c`). The list rows filled the whole width and spread

@@ -19,7 +19,7 @@ Item {
     property var editor: null
 
     readonly property real _nameWidth: ScreenTools.defaultFontPixelWidth * 22
-    readonly property real _valueWidth: ScreenTools.defaultFontPixelWidth * 16
+    readonly property real _valueWidth: Math.max(ScreenTools.defaultFontPixelWidth * 16, Math.ceil(sourceTitleMetrics.advanceWidth) + 1)
     readonly property real _buttonWidth: ScreenTools.defaultFontPixelWidth * 14
     readonly property real _spacing: ScreenTools.defaultFontPixelWidth
     readonly property real _tableWidth: _nameWidth + _valueWidth * (1 + compareModel.columns.length) + _buttonWidth + _spacing * (compareModel.columns.length + 2)
@@ -47,6 +47,14 @@ Item {
     }
 
     QGCPalette { id: qgcPal }
+
+    TextMetrics {
+        id: sourceTitleMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.defaultFontPointSize
+        font.bold: true
+        text: qsTr("Vehicle %1 (this)").arg(255)
+    }
 
     FleetParameterCompareModel {
         id: compareModel

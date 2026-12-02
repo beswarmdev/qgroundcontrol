@@ -1,5 +1,7 @@
 #include "FleetToolsUITest.h"
 
+#include <utility>
+
 #include <QtCore/QAbstractItemModel>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
@@ -520,6 +522,21 @@ void FleetToolsUITest::_testFleetLogsWindow()
                                                      .arg(droneName->implicitWidth())
                                                      .arg(droneName->width())),
                                       TestTimeout::shortMs());
+
+            // Each column title sits over the column of the rows
+            const auto sceneX = [this, logsWindow](const QString& objectName) {
+                const QQuickItem* const item = _windowItem(logsWindow, objectName);
+                return item ? item->mapToScene(QPointF()).x() : -1.0;
+            };
+            for (const auto& [title, column] :
+                 {std::pair{QStringLiteral("fleetLogsDroneTitle"), QStringLiteral("fleetLogsDrone_%1")},
+                  std::pair{QStringLiteral("fleetLogsAutopilotTitle"), QStringLiteral("fleetLogsAutopilot_%1")},
+                  std::pair{QStringLiteral("fleetLogsSbcTitle"), QStringLiteral("fleetLogsSbc_%1")}}) {
+                const QString columnName = column.arg(vehicle->id());
+                QVERIFY2(_windowItem(logsWindow, title) && _windowItem(logsWindow, columnName),
+                         qPrintable(title + QStringLiteral(" or ") + columnName + QStringLiteral(" not shown")));
+                QTRY_COMPARE_WITH_TIMEOUT(sceneX(title), sceneX(columnName), TestTimeout::shortMs());
+            }
             QTRY_VERIFY_WITH_TIMEOUT(downloadButton->isEnabled(), TestTimeout::longMs());
 
             QVERIFY(_openFleetSection(QStringLiteral("operatorLog")));
