@@ -613,48 +613,48 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
 | `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
-| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
-| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
-| `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/04-painel-opcoes.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/05-painel-grupos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/06-painel-sbc.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/07-painel-motivos-armar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/08-fleet-goNoGo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/09-fleet-messages.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/10-painel-mavsysid-repetido.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/11-fleet-parameters.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4` |
-| `docs/beswarm/imagens/13-parametros-definir-em-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/14-fleet-parameterProfiles.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/15-config-beswarm-fleet.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/16-config-beswarm-fleet-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/17-config-fly-view.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/18-fleet-fleetSettings.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/19-fleet-restartAll.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/20-fleet-fleetMission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/21-plan-fleet-mission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/22-plan-bloqueio.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/23-fleet-fenceRally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/24-plan-fence-rally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/25-painel-confirmacao.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/26-painel-voando-cards.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/27-painel-voando-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/28-painel-720p.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/29-painel-modo-para-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/30-fleet-flightStatus.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/31-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/32-fim-de-voo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/33-fleet-flightSummary-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, the review-notes commit `docs(beswarm): settle the open notes of the documentation review` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, the review-notes commit `docs(beswarm): settle the open notes of the documentation review` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/04-painel-opcoes.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/05-painel-grupos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/06-painel-sbc.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/07-painel-motivos-armar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/08-fleet-goNoGo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/09-fleet-messages.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/10-painel-mavsysid-repetido.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/11-fleet-parameters.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/13-parametros-definir-em-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/14-fleet-parameterProfiles.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/15-config-beswarm-fleet.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/16-config-beswarm-fleet-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/17-config-fly-view.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/18-fleet-fleetSettings.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/19-fleet-restartAll.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/20-fleet-fleetMission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/21-plan-fleet-mission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/22-plan-bloqueio.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/23-fleet-fenceRally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/24-plan-fence-rally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/25-painel-confirmacao.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/26-painel-voando-cards.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/27-painel-voando-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/28-painel-720p.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/29-painel-modo-para-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/30-fleet-flightStatus.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/31-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/32-fim-de-voo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/33-fleet-flightSummary-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
 | `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
-| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, the review-notes commit `docs(beswarm): settle the open notes of the documentation review` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
 | `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217`, `f187e9e36` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
-| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, the review-notes commit `docs(beswarm): settle the open notes of the documentation review` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
 | `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
 | `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
@@ -816,8 +816,8 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/MissionManager/FleetGeoControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `b4a0d1b10` |
 | `test/MissionManager/FleetMissionControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `dc19a45b0`, `4c4bc69d9`, `8de0f2cbc` |
 | `test/MissionManager/FleetMissionControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `4c4bc69d9`, `8de0f2cbc` |
-| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36` |
-| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
 | `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |
 | `test/QmlUITests/FleetMissionUITest.cc` | added | [views](merge-guide/views.md) | `955d13b87`, `32e8bd2d4`, `292d33f26` |
 | `test/QmlUITests/FleetMissionUITest.h` | added | [views](merge-guide/views.md) | `955d13b87`, `292d33f26` |

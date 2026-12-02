@@ -40,7 +40,8 @@ As imagens deste guia vêm do teste `BeSwarmDocsTourUITest` (veja [Refazer as ca
 abre o app numa janela de 1600×900 (1280×720 numa delas) com dois ArduCopter simulados pelo MockLink, de `MAV_SYSID`
 128 e 129, cada um com um SBC simulado. Observe:
 
-- os mapas são do Bing Maps (tipo Road), um serviço da Microsoft;
+- o fundo é o mapa cinza da swisstopo, o órgão federal de cartografia da Suíça: dados abertos que podem ser publicados
+  com o crédito "© swisstopo" (os drones simulados ficam em Zurique). No app, o mapa é o que estiver em Settings;
 - o simulador informa perda de mensagens alta (por volta de 80 %), 8 satélites e HDOP 3,0;
 - o painel multi-veículo do QGC estava desligado (veja [Tamanho do painel](#tamanho-do-painel));
 - os caminhos `C:/BeSwarmDocsTour/...` que aparecem em algumas janelas são a pasta de dados que o teste usa; no uso
@@ -65,9 +66,9 @@ está em `src/Toolbar/SelectViewDropdown.qml`. A lista completa de onde a marca 
 O painel **Fleet** fica no canto inferior direito do Fly, acima da bússola, sempre que há pelo menos um drone
 conectado (some com o vídeo em tela cheia). É dele que partem os comandos para a frota inteira.
 
-![Fly com o painel da frota em Cards, dois drones no chão e o cartão do Vehicle 128](imagens/02-painel-solo.png)
+![Fly com o painel da frota em Cards e os cartões dos dois drones no chão, o Vehicle 128 e o 129](imagens/02-painel-solo.png)
 
-Mapas: Bing Maps, Microsoft.
+Mapas: © swisstopo.
 
 **Cabeçalho.**
 
@@ -114,9 +115,9 @@ escolha de veículo da barra de ferramentas). Os drones do alvo **Selected** sã
 desligado, não há onde marcá-los.
 
 Quando a janela é baixa, as linhas abaixo de HOLD, RTL e LAND rolam dentro do painel em vez de cobrir o mapa. Em
-1280×720, em Table, cabem a linha de um drone e todos os botões:
+1280×720, em Table e sem o painel multi-veículo, cabem as linhas dos dois drones e todos os botões:
 
-![Painel da frota em Table numa janela de 1280×720, com todas as linhas de botões visíveis](imagens/28-painel-720p.png)
+![Painel da frota em Table numa janela de 1280×720, com os dois drones e todas as linhas de botões](imagens/28-painel-720p.png)
 
 ### Alvo, retorno e decolagem ou pouso
 

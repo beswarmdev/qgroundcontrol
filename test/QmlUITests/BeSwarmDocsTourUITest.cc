@@ -113,7 +113,7 @@ constexpr int kDocsTourSmallHeight = 720;
 constexpr qreal kDocsTourCropMargin = 40.0;
 constexpr QSizeF kDocsTourMapCrop(560.0, 360.0);
 constexpr QSize kDocsTourBoardSize(1300, 320);
-constexpr double kDocsTourIconZoom = 20.0;
+constexpr double kDocsTourIconZoom = 19.0;
 constexpr double kDocsTourProximityZoom = 19.0;
 
 /// An image is still once its thumbnail stops changing for this long.
@@ -124,8 +124,14 @@ constexpr QSize kDocsTourThumbSize(160, 90);
 /// QImage quality 0 is the strongest PNG compression.
 constexpr int kDocsTourPngQuality = 0;
 
-/// Street map tiles keep the PNGs small; satellite imagery takes the images past the size budget of the guide.
-constexpr const char* kDocsTourMapType = "Road";
+/// The grey swissTLM3D map of swisstopo, the Swiss federal mapping office: open data that may be published with the
+/// credit "© swisstopo", over Zurich, where the MockLink vehicles start. The grey keeps the fleet colors in front, and
+/// its PNG tiles keep the screenshots small (the JPEG tiles of the other maps and aerial imagery take the images past
+/// the size budget of the guide); its tiles go up to zoom 19.
+constexpr const char* kDocsTourMapProvider = "CustomURL";
+constexpr const char* kDocsTourMapType = "Custom";
+constexpr const char* kDocsTourTileUrl =
+    "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swisstlm3d-karte-grau/default/current/3857/{z}/{x}/{y}.png";
 constexpr double kDocsTourProbeLatitude = 47.3977;
 constexpr double kDocsTourProbeLongitude = 8.5456;
 constexpr int kDocsTourProbeZoom = 17;
@@ -271,7 +277,9 @@ void BeSwarmDocsTourUITest::init()
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     _savedSavePath = appSettings->savePath()->rawValue();
     _savedMultiVehiclePanel = appSettings->enableMultiVehiclePanel()->rawValue();
+    _savedMapProvider = SettingsManager::instance()->flightMapSettings()->mapProvider()->rawValue();
     _savedMapType = SettingsManager::instance()->flightMapSettings()->mapType()->rawValue();
+    _savedCustomUrl = appSettings->customURL()->rawValue();
 }
 
 void BeSwarmDocsTourUITest::cleanup()
@@ -280,7 +288,9 @@ void BeSwarmDocsTourUITest::cleanup()
 
     _dumpCapturedLog();
     UnitTestTileGenerator::setForcedMissCount(0);
+    SettingsManager::instance()->flightMapSettings()->mapProvider()->setRawValue(_savedMapProvider);
     SettingsManager::instance()->flightMapSettings()->mapType()->setRawValue(_savedMapType);
+    SettingsManager::instance()->appSettings()->customURL()->setRawValue(_savedCustomUrl);
 
     FleetParameterProfiles::instance()->remove(kDocsTourProfileName);
 
@@ -342,6 +352,11 @@ void BeSwarmDocsTourUITest::_tour()
                      QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
     ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+    // The fresh links of the flight replace vehicles that were still asking for these streams
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
+                                                       "MAV_CMD_SET_MESSAGE_INTERVAL message: "
+                                                       "(EXTENDED_SYS_STATE|HOME_POSITION)")));
 
     // The upstream multi-vehicle panel takes the room the fleet panel needs to keep one vehicle whole in a short window
     SettingsManager::instance()->appSettings()->enableMultiVehiclePanel()->setRawValue(false);
@@ -449,15 +464,18 @@ bool BeSwarmDocsTourUITest::_useSaveFolder()
 void BeSwarmDocsTourUITest::_useRealMapTiles()
 {
     FlightMapSettings* const mapSettings = SettingsManager::instance()->flightMapSettings();
+    const QString provider = QString::fromLatin1(kDocsTourMapProvider);
     const QString mapType = QString::fromLatin1(kDocsTourMapType);
-    const QString type = QStringLiteral("%1 %2").arg(mapSettings->mapProvider()->rawValue().toString(), mapType);
+    const QString type = QStringLiteral("%1 %2").arg(provider, mapType);
     if (!UrlFactory::getProviderTypes().contains(type)) {
         _note(QStringLiteral("map type '%1' unknown: simulator placeholder tiles").arg(type));
         return;
     }
+    SettingsManager::instance()->appSettings()->customURL()->setRawValue(QString::fromLatin1(kDocsTourTileUrl));
+    mapSettings->mapProvider()->setRawValue(provider);
     mapSettings->mapType()->setRawValue(mapType);
 
-    // One tile of the default provider tells whether this host can download them
+    // One tile of the map tells whether this host can download them
     const int zoom = kDocsTourProbeZoom;
     const QNetworkRequest request = QGeoTileFetcherQGC::getNetworkRequest(
         UrlFactory::getQtMapIdFromProviderType(type), UrlFactory::long2tileX(type, kDocsTourProbeLongitude, zoom),
@@ -1810,7 +1828,7 @@ void BeSwarmDocsTourUITest::_sectionTakeoffAndPanel()
     _startScreen(QStringLiteral("painel-720p"));
     if (_resize(kDocsTourSmallWidth, kDocsTourSmallHeight)) {
         _scrollPanelListsToTop();
-        _note(QStringLiteral("rows shown at %1x%2: %3, %4")
+        _note(QStringLiteral("rows created at %1x%2 (the panel may clip them): %3, %4")
                   .arg(kDocsTourSmallWidth)
                   .arg(kDocsTourSmallHeight)
                   .arg(findVisibleItem(_rootItem, tableRow, 0) != nullptr)

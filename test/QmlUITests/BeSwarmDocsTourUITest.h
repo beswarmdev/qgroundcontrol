@@ -120,7 +120,9 @@ private:
     QVariant _savedMapCenter;
 
     QVariant _savedSavePath;
+    QVariant _savedMapProvider;
     QVariant _savedMapType;
+    QVariant _savedCustomUrl;
     QVariant _savedMultiVehiclePanel;
     QString _savedTarget;
     QString _savedOffsetMode;

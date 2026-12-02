@@ -1211,8 +1211,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/BeSwarmDocsTourUITest.h`
 
 - **Status:** added by the fork
-- **Commits:** `f187e9e36` docs(beswarm): fix what the final review found; `346a41b8e` test(docs): add the
-  BeSwarm docs screenshot tour
+- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; `f187e9e36`
+  docs(beswarm): fix what the final review found; `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
 - **Purpose:** declares `BeSwarmDocsTourUITest : QmlUITestBase` with the one test slot `_tour()`, the 18 section
   functions (`_sectionMainMenu()` to `_sectionAfterFlightWindows()`), the folder helpers (`_clearShotsFolder()`,
   `_useSaveFolder()`), the notes (`_note()`, `_check()`, `_dumpCapturedLog()`, written to `_notesDir`), the capture
@@ -1229,8 +1229,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/BeSwarmDocsTourUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** `f187e9e36` docs(beswarm): fix what the final review found; `346a41b8e` test(docs): add the
-  BeSwarm docs screenshot tour
+- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; `f187e9e36`
+  docs(beswarm): fix what the final review found; `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
 - **Purpose:** takes the screenshots of `docs/beswarm/guia-do-desenvolvedor.md`. Registered with
   `UT_REGISTER_TEST_STANDALONE(BeSwarmDocsTourUITest, TestLabel::Integration)`, so ctest and CI never run it.
   - It runs on Windows only: on other systems it skips itself (`QSKIP` under `#ifndef Q_OS_WIN`), since its save
@@ -1248,9 +1248,11 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
     once its thumbnail stops changing for 1 s. The Go / No-Go board is resized to `kDocsTourBoardSize` (1300×320)
     before its grab, and the upstream multi-vehicle panel is turned off so that the fleet panel can grow to keep one
     vehicle whole in a short window.
-  - The map uses the Road tiles of the map provider in the settings when a probe download works
+  - The map is the grey swissTLM3D map of swisstopo in PNG tiles (`kDocsTourTileUrl` through the `CustomURL` provider;
+    open data published with the credit "© swisstopo"), when a probe download works
     (`UnitTestTileGenerator::setForcedMissCount()` sends the cache misses to the network), else the simulator's
-    placeholder tiles.
+    placeholder tiles. The tour saves and restores the map provider, the map type and the custom URL, and takes the map
+    icons at zoom 19 (`kDocsTourIconZoom`), the last zoom of those tiles.
   - `_useSaveFolder()` points the application's save path at the fixed folder `kDocsTourSaveFolderName` =
     "BeSwarmDocsTour" at the root of the drive (`C:\BeSwarmDocsTour` on Windows), because the windows show that path:
     the fleet flights, the operator log and the parameter profile go there. The tour fails at once, before it deletes

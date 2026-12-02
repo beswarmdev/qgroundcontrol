@@ -884,11 +884,12 @@ them current.
 ### `docs/beswarm/MERGE-GUIDE.md`
 
 - **Status:** added by the fork
-- **Commits:** the review-notes commit `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd`
-  fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet): show
-  the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names
-  in their columns; `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm): index every
-  fork file in the merge guide; `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
+- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; the review-notes commit
+  `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd` fix(flyview): give the fleet panel the
+  right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet): show the whole compare title and line up the
+  Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36`
+  docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide;
+  `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
 - **Purpose:** the entry point of the merge guide: the fork and its baseline (`6eb58f084`), the remotes, the four area
   files and their path patterns, the entry format, the merge procedure, the conflict hotspots, the registration points,
   the branding checklist, the verification after a merge, the upkeep with the coverage check, and the file index.
@@ -908,19 +909,21 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
   - `vehicle.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
     `f187e9e36` docs(beswarm): fix what the final review found; `c5abdf217` docs(beswarm): document the vehicle files
     for upstream merges
-  - `views.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd`
-    fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet):
-    show the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and
-    drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm):
-    index every fork file in the merge guide; `a7c4f82ed` docs(beswarm): document the view files for upstream merges
+  - `views.md`: the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; the review-notes
+    commit `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd` fix(flyview): give the fleet
+    panel the right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet): show the whole compare title and
+    line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names in their columns;
+    `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the
+    merge guide; `a7c4f82ed` docs(beswarm): document the view files for upstream merges
   - `planning-and-tools.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
     `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep
     compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review found;
     `262a9b99c` docs(beswarm): document the planning and tool files for upstream merges
-  - `platform-and-build.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
-    `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what
-    the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `85d0585b3`
-    docs(beswarm): document the platform and build files for upstream merges
+  - `platform-and-build.md`: the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; the
+    review-notes commit `docs(beswarm): settle the open notes of the documentation review`; `122505dc4` fix(fleet): keep
+    compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review found;
+    `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `85d0585b3` docs(beswarm): document the
+    platform and build files for upstream merges
 - **Purpose:** one entry per fork file, in the format of section 1 of the main guide; a file belongs to the first area
   whose pattern matches its path (`^(src|test)/Vehicle/`, then
   `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`, then
@@ -934,9 +937,10 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 ### `docs/beswarm/guia-do-desenvolvedor.md`
 
 - **Status:** added by the fork
-- **Commits:** the review-notes commit `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd`
-  fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off; `f187e9e36` docs(beswarm):
-  fix what the final review found; `e649b1550` docs(beswarm): add the developer guide with screenshots
+- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; the review-notes commit
+  `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd` fix(flyview): give the fleet panel the
+  right column when the multi-vehicle panel is off; `f187e9e36` docs(beswarm): fix what the final review found;
+  `e649b1550` docs(beswarm): add the developer guide with screenshots
 - **Purpose:** the developer guide, in Portuguese, for the team that flies and tests the fleet and also changes the code
   and builds the packages: what the fork is, each screen and feature it adds with its screenshots and where it lives in
   the code, and how to build, test with MockLink vehicles, package and take the screenshots again.
@@ -970,7 +974,8 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
 `docs/beswarm/imagens/36-fleet-fleetLogs.png`.
 
 - **Status:** added by the fork
-- **Commits:** `122505dc4` fix(fleet): keep compare titles and drone names in their columns (took
+- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` (all 36 images, over the
+  swisstopo map); `122505dc4` fix(fleet): keep compare titles and drone names in their columns (took
   `docs/beswarm/imagens/12-parametros-comparar.png` and `docs/beswarm/imagens/36-fleet-fleetLogs.png` again);
   `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
 - **Purpose:** the 36 images of the developer guide, named `NN-<slug>.png`, where `NN` is the slug's position in the
@@ -979,9 +984,11 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
   two ArduCopter MockLink vehicles, one image pixel per window point: the window is 1600×900 (1280×720 for
   `28-painel-720p.png`), small subjects are cropped (popups and menus with the fleet panel, dialogs to their box, the
   map icons to 560×360), the Go / No-Go board is resized to `kDocsTourBoardSize` (1300×320) before the grab, and the
-  Messages, Operator log and Fleet logs windows are taken at their own size. The map shows the road tiles of the map
-  provider in the settings when the tour can download them, else the simulator's tiles. Together they stay within the
-  10 MB budget: `du -ch docs/beswarm/imagens/*.png | tail -1` prints `7.7M`.
+  Messages, Operator log and Fleet logs windows are taken at their own size. The map is the grey swissTLM3D map of
+  swisstopo, open data published with the credit "© swisstopo" (the guide gives it), when the tour can download it, else
+  the simulator's tiles. Together they stay within the 15 MB budget: `du -ch docs/beswarm/imagens/*.png | tail -1`
+  prints `14M` (the detailed swisstopo map takes about twice the bytes of the earlier Bing road map, which kept them
+  under 10 MB).
 - **Why:** the developer guide shows each fork screen as the committed code draws it.
 - **Registered in / depends on:** made by `BeSwarmDocsTourUITest` ([views.md](views.md)), whose list of slugs is
   `kDocsTourScreens`. Run it on screen, on Windows (it skips itself on other systems), with `BESWARM_DOCS_SHOTS_DIR`
