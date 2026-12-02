@@ -385,8 +385,13 @@ ApplicationWindow {
         // For some reason on the Qml side Qt doesn't automatically disconnect a signal when an object is destroyed.
         // So we have to do it ourselves otherwise the signal flows through on app shutdown to an object which no longer exists.
         firstRunPromptManager.clearNextPromptSignal()
-        // Before the links go: removing the vehicles would end a fleet flight in progress as if every link was lost
-        FleetFlightRecorder.saveIncompleteFlight()
+        // Before the links go: removing the vehicles would end a fleet flight in progress as if every link was lost.
+        // Saving it must never stop the close.
+        try {
+            FleetFlightRecorder.saveIncompleteFlight()
+        } catch (error) {
+            console.warn("Fleet flight not saved on close:", error)
+        }
         QGroundControl.linkManager.shutdown()
         QGroundControl.videoManager.stopVideo();
         mainWindow.close()
