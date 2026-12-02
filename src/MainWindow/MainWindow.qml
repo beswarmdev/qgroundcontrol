@@ -666,22 +666,24 @@ ApplicationWindow {
         }
     }
 
-    // Below the toolbar of every view and tool, under the confirmation of the fleet commands and the dialogs
+    // Below the toolbar of every view and tool, under the confirmation of the fleet commands and the dialogs. A strip in
+    // the middle over the view, which moves nothing and covers no control; below the notice of a fleet flight that
+    // ended while that shows.
     FleetProximityBanner {
-        id:                 fleetProximityBanner
-        anchors.left:       parent.left
-        anchors.right:      parent.right
-        anchors.top:        parent.top
-        anchors.topMargin:  ScreenTools.toolbarHeight
-        z:                  QGroundControl.zOrderTopMost + 1
+        id:                         fleetProximityBanner
+        anchors.horizontalCenter:   parent.horizontalCenter
+        anchors.top:                parent.top
+        anchors.topMargin:          ScreenTools.toolbarHeight + (fleetFlightEndedNotice.visible ? fleetFlightEndedNotice.height + _topBottomMargins * 2 : 0)
+        maximumWidth:               parent.width - ScreenTools.defaultFontPixelWidth * 2
+        z:                          QGroundControl.zOrderTopMost + 1
     }
 
-    // At the top of the Fly view, under the proximity alert when there is one
+    // At the top of the Fly view
     FleetFlightEndedNotice {
         id:                         fleetFlightEndedNotice
         anchors.horizontalCenter:   parent.horizontalCenter
         anchors.top:                parent.top
-        anchors.topMargin:          ScreenTools.toolbarHeight + (fleetProximityBanner.visible ? fleetProximityBanner.height : 0) + _topBottomMargins
+        anchors.topMargin:          ScreenTools.toolbarHeight + _topBottomMargins
         z:                          QGroundControl.zOrderTopMost + 1
         visible:                    active && flyView.visible && !toolDrawer.visible
     }

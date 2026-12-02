@@ -6,6 +6,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QVariantMap>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QWindow>
 #include <QtPositioning/QGeoCoordinate>
@@ -133,6 +134,18 @@ QQuickItem* fleetViewItemWithText(QQuickItem* root, const QString& text)
         }
     }
     return nullptr;
+}
+
+/// Vehicle 1 flies and vehicle 2 stands on the ground at the same height, \a distance east of it. Without vehicles
+/// the monitor's own evaluation clears the pairs every half second, so every check feeds the pair again.
+void fleetViewFeedPair(double distance)
+{
+    const QGeoCoordinate position(47.397, 8.5455);
+    const FleetProximityMonitor::Sample flying{
+        .vehicleId = 1, .coordinate = position, .altitudeAmsl = 500.0, .underway = true};
+    const FleetProximityMonitor::Sample landed{
+        .vehicleId = 2, .coordinate = position.atDistanceAndAzimuth(distance, 90.0), .altitudeAmsl = 500.0};
+    FleetProximityMonitor::instance()->evaluateSamples({flying, landed}, QDateTime::currentMSecsSinceEpoch());
 }
 
 }  // namespace
@@ -290,6 +303,13 @@ void FleetViewUITest::_writeFlight(const QString& fileName, const char* json)
     QFile file(QDir(folder).filePath(fileName));
     QVERIFY(file.open(QIODevice::WriteOnly));
     QVERIFY(file.write(json) > 0);
+}
+
+QRectF FleetViewUITest::_bannerRectAt(double distance)
+{
+    fleetViewFeedPair(distance);
+    QQuickItem* const banner = findVisibleItem(_rootItem, QStringLiteral("fleetProximityBanner"), 0);
+    return banner ? fleetViewSceneRect(banner) : QRectF();
 }
 
 void FleetViewUITest::_testMenuHasFleet()
@@ -531,19 +551,9 @@ void FleetViewUITest::_testProximityBanner()
         return;
     }
 
-    // Vehicle 1 flies, vehicle 2 stands on the ground at the same height. Without vehicles the monitor's own
-    // evaluation clears the pairs every half second, so every check feeds the pair again.
-    const QGeoCoordinate position(47.397, 8.5455);
-    const auto feedPair = [monitor, &position](double distance) {
-        const FleetProximityMonitor::Sample flying{
-            .vehicleId = 1, .coordinate = position, .altitudeAmsl = 500.0, .underway = true};
-        const FleetProximityMonitor::Sample landed{
-            .vehicleId = 2, .coordinate = position.atDistanceAndAzimuth(distance, 90.0), .altitudeAmsl = 500.0};
-        monitor->evaluateSamples({flying, landed}, QDateTime::currentMSecsSinceEpoch());
-    };
     const QString bannerName = QStringLiteral("fleetProximityBanner");
-    const auto bannerTextAt = [this, &feedPair, &bannerName](double distance) {
-        feedPair(distance);
+    const auto bannerTextAt = [this, &bannerName](double distance) {
+        fleetViewFeedPair(distance);
         return _itemTexts(bannerName);
     };
 
@@ -551,8 +561,87 @@ void FleetViewUITest::_testProximityBanner()
     QTRY_VERIFY2_WITH_TIMEOUT(bannerTextAt(1.6).contains(expected), qPrintable(bannerTextAt(1.6)),
                               TestTimeout::mediumMs());
 
+    // A strip in the middle under the toolbar, as wide as its text: it covers no control and moves none
+    const auto rectText = [](const QRectF& rect) {
+        return QStringLiteral("(%1, %2, %3 x %4)").arg(rect.x()).arg(rect.y()).arg(rect.width()).arg(rect.height());
+    };
+    const auto bannerClearOf = [this, &rectText](QQuickItem* item, const QString& name) {
+        const QRectF itemRect = fleetViewSceneRect(item);
+        QTRY_VERIFY2_WITH_TIMEOUT(
+            !_bannerRectAt(1.6).isEmpty() && !_bannerRectAt(1.6).intersects(itemRect),
+            qPrintable(
+                QStringLiteral("banner %1 covers %2 %3").arg(rectText(_bannerRectAt(1.6)), name, rectText(itemRect))),
+            TestTimeout::shortMs());
+    };
+    const qreal windowCenter = _rootItem->width() / 2;
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        qAbs(_bannerRectAt(1.6).center().x() - windowCenter) <= 1.0 && _bannerRectAt(1.6).width() < windowCenter,
+        qPrintable(
+            QStringLiteral("banner %1 in a window %2 wide").arg(rectText(_bannerRectAt(1.6))).arg(_rootItem->width())),
+        TestTimeout::shortMs());
+
+    // Fly view: the tool strip, the map scale and the panels on the right
+    QQuickItem* const widgetLayer =
+        findVisibleItem(_rootItem, QStringLiteral("flyViewWidgetLayer"), TestTimeout::mediumMs());
+    QVERIFY2(widgetLayer, "Fly view widgets not shown");
+    const QObject* const occluders = widgetLayer->property("occluders").value<QObject*>();
+    QVERIFY(occluders);
+    const QRectF toolStrip = widgetLayer->mapRectToScene(occluders->property("toolStrip").toRectF());
+    QVERIFY2(!toolStrip.isEmpty(), "Tool strip not shown");
+    for (const char* const type : {"toolStrip", "mapScale", "topRight"}) {
+        const QRectF covered = widgetLayer->mapRectToScene(occluders->property(type).toRectF());
+        QTRY_VERIFY2_WITH_TIMEOUT(
+            covered.isEmpty() || !_bannerRectAt(1.6).intersects(covered),
+            qPrintable(
+                QStringLiteral("banner %1 covers %2 %3").arg(rectText(_bannerRectAt(1.6)), type, rectText(covered))),
+            TestTimeout::shortMs());
+    }
+
+    // The notice of a fleet flight that ended keeps its place when the banner comes, which goes below it
+    QQuickItem* const notice = findItem(_rootItem, QStringLiteral("fleetFlightEndedNotice"));
+    QVERIFY(notice);
+    const QVariantMap totals = {{QStringLiteral("durationSec"), 22}};
+    QVERIFY(QMetaObject::invokeMethod(notice, "showFlight", Q_ARG(QVariant, QString()), Q_ARG(QVariant, totals)));
+    QTRY_VERIFY_WITH_TIMEOUT(bannerTextAt(3.0).isEmpty() && notice->isVisible(), TestTimeout::mediumMs());
+    const QRectF noticeRect = fleetViewSceneRect(notice);
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        !_bannerRectAt(1.6).isEmpty() && !_bannerRectAt(1.6).intersects(noticeRect) &&
+            fleetViewSceneRect(notice) == noticeRect,
+        qPrintable(QStringLiteral("banner %1, notice %2 moved to %3")
+                       .arg(rectText(_bannerRectAt(1.6)), rectText(noticeRect), rectText(fleetViewSceneRect(notice)))),
+        TestTimeout::shortMs());
+    QVERIFY(QMetaObject::invokeMethod(notice, "dismiss"));
+
+    // Flight status: its title and the summary line
+    QVERIFY(_openFleetSection(QStringLiteral("flightStatus")));
+    QQuickItem* const statusPage =
+        findVisibleItem(_rootItem, QStringLiteral("fleetView_flightStatusPage"), TestTimeout::mediumMs());
+    QVERIFY2(statusPage, "Flight status page not shown");
+    QQuickItem* const title = fleetViewItemWithText(statusPage, QStringLiteral("Flight status"));
+    QVERIFY2(title, "Flight status title not shown");
+    bannerClearOf(title, QStringLiteral("the Flight status title"));
+    QQuickItem* const summary = findVisibleItem(_rootItem, QStringLiteral("fleetStatus_summary"), 0);
+    QVERIFY(summary);
+    bannerClearOf(summary, QStringLiteral("the Flight status summary"));
+    const QRectF titleWithBanner = fleetViewSceneRect(title);
+
+    // Settings: the search field
+    QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
+    QQuickItem* const searchField =
+        findVisibleItem(_rootItem, QStringLiteral("settings_searchField"), TestTimeout::mediumMs());
+    QVERIFY2(searchField, "Settings search field not shown");
+    bannerClearOf(searchField, QStringLiteral("the settings search field"));
+
     // Beyond the radius and its hysteresis the alert ends and the banner goes away
     QTRY_VERIFY_WITH_TIMEOUT(bannerTextAt(3.0).isEmpty(), TestTimeout::mediumMs());
+
+    // Nothing moved for the banner
+    QVERIFY(_openFleetSection(QStringLiteral("flightStatus")));
+    QQuickItem* const titleWithoutBanner = fleetViewItemWithText(
+        findVisibleItem(_rootItem, QStringLiteral("fleetView_flightStatusPage"), TestTimeout::mediumMs()),
+        QStringLiteral("Flight status"));
+    QVERIFY(titleWithoutBanner);
+    QCOMPARE(fleetViewSceneRect(titleWithoutBanner), titleWithBanner);
 
     stopUI();
 }
