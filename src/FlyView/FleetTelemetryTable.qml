@@ -206,7 +206,7 @@ Item {
                         required property var modelData
 
                         width: root._columnWidth(modelData)
-                        height: parent.height
+                        height: root._rowHeight
                         leftPadding: modelData.key === "vehicle" ? root._stripeWidth + root._cellPadding / 2 : root._cellPadding / 2
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
@@ -269,7 +269,8 @@ Item {
                                             ? root.cellNamePrefix + tableRow._vehicle.id + "_" + cell.modelData.key
                                             : ""
                                 width: root._columnWidth(cell.modelData)
-                                height: parent.height
+                                // Not parent.height: the Repeater unparents the cells while it tears a row down
+                                height: root._rowHeight
                                 leftPadding: cell.modelData.key === "vehicle" ? root._stripeWidth + root._cellPadding / 2 : root._cellPadding / 2
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideRight
