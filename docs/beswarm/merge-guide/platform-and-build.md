@@ -9,10 +9,11 @@ fork modified and 67 files it added. Similar files share one entry that names ea
 the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as
-`git log --format='%h %s' 6eb58f084..master -- <path>` prints them. The files that the documentation series added after
-this file was written (`views.md`, this file, the developer guide and its screenshots) name their commit by its subject
-only; `git log` gives the hash. One hash is written with 16 characters, `1f1dbe32ad100df2`: the lint's spell checker
-(`typos`) reads letters inside its 9-character form as a misspelled word and ignores hex runs of 16 characters or more.
+`git log --format='%h %s' 6eb58f084..master -- <path>` prints them. The commit that wrote the file index of the main
+guide, `docs(beswarm): index every fork file in the merge guide`, is named by its subject in the entries of the files it
+changed: a commit cannot cite its own hash. One hash is written with 16 characters, `1f1dbe32ad100df2`: the lint's
+spell checker (`typos`) reads letters inside its 9-character form as a misspelled word and ignores hex runs of 16
+characters or more.
 
 ## Area summary
 
@@ -847,7 +848,7 @@ share with `VehicleSbc`.
 ### `AGENTS.md`
 
 - **Status:** modified upstream file
-- **Commits:** `5eb382f05` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
+- **Commits:** `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
 - **What changed:** adds the section `## BeSwarm Fork` at the end of the file, after upstream's closing "**Key
   Principle**" line: every change to something the fork added or changed also updates `docs/beswarm/`, its entry in the
   merge guide and, when users see it, the developer guide `docs/beswarm/guia-do-desenvolvedor.md` and its screenshots.
@@ -879,7 +880,8 @@ them current.
 ### `docs/beswarm/MERGE-GUIDE.md`
 
 - **Status:** added by the fork
-- **Commits:** `5eb382f05` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
+- **Commits:** `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule; and the file-index
+  commit `docs(beswarm): index every fork file in the merge guide`
 - **Purpose:** the entry point of the merge guide: the fork and its baseline (`6eb58f084`), the remotes, the four area
   files and their path patterns, the entry format, the merge procedure, the conflict hotspots, the registration points,
   the branding checklist, the verification after a merge, the upkeep with the coverage check, and the file index.
@@ -896,10 +898,12 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 
 - **Status:** added by the fork
 - **Commits:**
-  - `vehicle.md`: `d998d9138` docs(beswarm): document the vehicle files for upstream merges
-  - `views.md`: docs(beswarm): document the view files for upstream merges
-  - `planning-and-tools.md`: `71f425513` docs(beswarm): document the planning and tool files for upstream merges
-  - `platform-and-build.md`: docs(beswarm): document the platform and build files for upstream merges
+  - `vehicle.md`: `c5abdf217` docs(beswarm): document the vehicle files for upstream merges
+  - `views.md`: `a7c4f82ed` docs(beswarm): document the view files for upstream merges; and the file-index commit
+    `docs(beswarm): index every fork file in the merge guide`
+  - `planning-and-tools.md`: `262a9b99c` docs(beswarm): document the planning and tool files for upstream merges
+  - `platform-and-build.md`: `85d0585b3` docs(beswarm): document the platform and build files for upstream merges;
+    and the file-index commit `docs(beswarm): index every fork file in the merge guide`
 - **Purpose:** one entry per fork file, in the format of section 1 of the main guide; a file belongs to the first area
   whose pattern matches its path (`^(src|test)/Vehicle/`, then
   `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`, then
@@ -913,7 +917,7 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 ### `docs/beswarm/guia-do-desenvolvedor.md`
 
 - **Status:** added by the fork
-- **Commits:** docs(beswarm): add the developer guide with screenshots
+- **Commits:** `e649b1550` docs(beswarm): add the developer guide with screenshots
 - **Purpose:** the developer guide, in Portuguese, for the team that flies and tests the fleet and also changes the code
   and builds the packages: what the fork is, each screen and feature it adds with its screenshots and where it lives in
   the code, and how to build, test with MockLink vehicles, package and take the screenshots again.
@@ -947,18 +951,21 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
 `docs/beswarm/imagens/36-fleet-fleetLogs.png`.
 
 - **Status:** added by the fork
-- **Commits:** test(docs): add the BeSwarm docs screenshot tour
-- **Purpose:** the 36 images of the developer guide, named `NN-<slug>.png` in the order the tour takes them. They are
-  RGB PNGs of the app with two ArduCopter MockLink vehicles, one image pixel per window point: the window is 1600×900
-  (1280×720 for `28-painel-720p.png`), small subjects are cropped (popups and menus with the fleet panel, dialogs to
-  their box, the map icons to 560×360), and the Go / No-Go, Messages, Operator log and Fleet logs windows are taken at
-  their own size. The map shows the default provider's road tiles when the tour can download them, else the simulator's
-  tiles. Together they take about 7.4 MiB of the 10 MB budget.
+- **Commits:** `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
+- **Purpose:** the 36 images of the developer guide, named `NN-<slug>.png`, where `NN` is the slug's position in the
+  tour's list `kDocsTourScreens` (the order of the guide, not the order the tour takes them in). They are RGB PNGs of
+  the app with two ArduCopter MockLink vehicles, one image pixel per window point: the window is 1600×900 (1280×720 for
+  `28-painel-720p.png`), small subjects are cropped (popups and menus with the fleet panel, dialogs to their box, the
+  map icons to 560×360), the Go / No-Go board is resized to `kDocsTourBoardSize` (1300×320) before the grab, and the
+  Messages, Operator log and Fleet logs windows are taken at their own size. The map shows the road tiles of the map
+  provider in the settings when the tour can download them, else the simulator's tiles. Together they stay within the
+  10 MB budget: `du -ch docs/beswarm/imagens/*.png | tail -1` prints `7.7M`.
 - **Why:** the developer guide shows each fork screen as the committed code draws it.
 - **Registered in / depends on:** made by `BeSwarmDocsTourUITest` ([views.md](views.md)), whose list of slugs is
   `kDocsTourScreens`. Run it on screen with `BESWARM_DOCS_SHOTS_DIR` set to this folder (section 9 of the main guide);
-  it first deletes the old `NN-*.png` and `tour-notes.txt` there, and its `tour-notes.txt` and `tour-log.txt` must be
-  moved out before committing. The guide `docs/beswarm/guia-do-desenvolvedor.md` cites every image.
+  it first deletes the old `NN-*.png` there and then writes only the images: its notes, `tour-notes.txt` and
+  `tour-log.txt`, go to `%TEMP%\BeSwarmDocsTour-notes`, so there is nothing to move out of this folder before a commit.
+  The guide `docs/beswarm/guia-do-desenvolvedor.md` cites every image.
 - **Tests:** `BeSwarmDocsTourUITest` fails when a screen cannot be reached or is not captured.
 
 ### `docs/superpowers/guides/windows-build-e-migracao.md`
@@ -1002,8 +1009,10 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
     `docs/superpowers/specs/2026-12-02-beswarm-cores-no-mapa-design.md` (`0cbe3d155` docs: design and plan the fleet
     colors on the map vehicle icons): the fleet colors on the map icons.
   - `docs/superpowers/plans/2026-12-02-beswarm-documentacao.md` and
-    `docs/superpowers/specs/2026-12-02-beswarm-documentacao-design.md` (`03f719b1e` docs: design and plan the BeSwarm
-    fork documentation): this documentation (the merge guide, the developer guide and the screenshot test).
+    `docs/superpowers/specs/2026-12-02-beswarm-documentacao-design.md` (`cecbe0f7a` docs: design and plan the BeSwarm
+    fork documentation; for the plan, also the file-index commit
+    `docs(beswarm): index every fork file in the merge guide`): this documentation (the merge guide, the developer guide
+    and the screenshot test).
 - **Purpose:** the designs (`specs/`) and implementation plans (`plans/`), in Portuguese, behind the fork's features,
   named by date. They record the decisions and the rules each feature follows; the code at HEAD is the reference where
   they differ.

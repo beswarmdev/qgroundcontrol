@@ -80,9 +80,9 @@ done
 
 | Área | `AREA_FILE` | `PATTERN` |
 | --- | --- | --- |
-| vehicle | `docs/beswarm/merge-guide/vehicle.md` | `^(src|test)/Vehicle/` |
-| views | `docs/beswarm/merge-guide/views.md` | `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/` |
-| planning-and-tools | `docs/beswarm/merge-guide/planning-and-tools.md` | `^src/(MissionManager|PlanView|QmlControls|AnalyzeView|AppSettings|Settings)/|^test/MissionManager/` |
+| vehicle | `docs/beswarm/merge-guide/vehicle.md` | `^(src\|test)/Vehicle/` |
+| views | `docs/beswarm/merge-guide/views.md` | `^src/(FlyView\|FleetView\|FlightMap\|Toolbar\|MainWindow)/\|^test/QmlUITests/` |
+| planning-and-tools | `docs/beswarm/merge-guide/planning-and-tools.md` | `^src/(MissionManager\|PlanView\|QmlControls\|AnalyzeView\|AppSettings\|Settings)/\|^test/MissionManager/` |
 | platform-and-build | `docs/beswarm/merge-guide/platform-and-build.md` | tudo o que não casa com os três acima |
 
 ---
@@ -90,12 +90,14 @@ done
 ### Task 1: teste das capturas e imagens do guia
 
 **Arquivos:**
+
 - Criar: `test/QmlUITests/BeSwarmDocsTourUITest.h`, `test/QmlUITests/BeSwarmDocsTourUITest.cc`
 - Modificar: `test/QmlUITests/CMakeLists.txt` (duas linhas depois de `FleetViewUITest.h`, antes do comentário
   `# Manual perf benchmark`)
 - Criar: `docs/beswarm/imagens/*.png`
 
 **Interfaces:**
+
 - Consome: o roteiro temporário `FleetVisualTourUITest.{h,cc}` em
   `visual/tour-source/` do scratchpad da sessão que escreveu este plano (fora do repositório)
   (com `HOW-TO-RUN.txt`), e as montagens dos testes `FleetSbcColorsUITest`, `FlyViewFleetPanelUITest`,
@@ -140,10 +142,12 @@ done
 ### Task 2: entrada do guia de merge e regra no AGENTS.md
 
 **Arquivos:**
+
 - Criar: `docs/beswarm/MERGE-GUIDE.md`
 - Modificar: `AGENTS.md` (nova seção no fim)
 
 **Interfaces:**
+
 - Produz: as seções 1–3 e 6–9 do desenho (uso do guia, ponto de partida, procedimento de merge, pontos de conflito,
   registros e build, checklist da marca, verificação depois do merge, como manter em dia), com links para os quatro
   arquivos de área. A seção 10 (índice) fica para a tarefa 8.

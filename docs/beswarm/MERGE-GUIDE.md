@@ -67,7 +67,7 @@ entry that names each path in backticks.
 
 ```bash
 f=src/Vehicle/Vehicle.cc
-grep -rnF "### \`$f\`" docs/beswarm/merge-guide/        # the file's entry
+grep -rnF "\`$f\`" docs/beswarm/merge-guide/            # its entry, alone or grouped, and other mentions
 git log --format='%h %s' 6eb58f084..master -- "$f"      # the fork's commits on it
 git diff 6eb58f084 master -- "$f"                       # what the fork changed
 git diff 6eb58f084 upstream/master -- "$f"              # what upstream changed since the baseline
@@ -545,4 +545,321 @@ non-zero on any failure. The Linux AppImage gets the same boot test from `dist-l
 
 ## 10. File index
 
-The table of every fork file (path, added or modified, area and commits) follows.
+One row per fork file, as `git diff --name-status 6eb58f084 master` lists them: the path, whether the fork added the
+file or modified an upstream one, the area file that holds its entry, and the fork's commits on it, oldest first
+(`git log --reverse --format=%h 6eb58f084..master -- <path>`). Hashes have 9 characters, or 16 where the spell checker
+(`typos`) reads letters of the 9-character form as a misspelled word. The commit that wrote this index,
+`docs(beswarm): index every fork file in the merge guide`, is named by its subject in the rows of the files it changed:
+a commit cannot cite its own hash. Section 9's coverage check confirms that every fork file has a row here.
+
+| Path | Status | Area | Commits |
+| --- | --- | --- | --- |
+| `.typos.toml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `08a30491b` |
+| `AGENTS.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972` |
+| `android/res/drawable-hdpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/drawable-ldpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/drawable-mdpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/drawable-xhdpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/drawable-xxhdpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/drawable-xxxhdpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/drawable/ic_launcher_foreground.xml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/mipmap-hdpi/ic_launcher.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/mipmap-ldpi/ic_launcher.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/mipmap-mdpi/ic_launcher.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/mipmap-xhdpi/ic_launcher.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/mipmap-xxhdpi/ic_launcher.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/mipmap-xxxhdpi/ic_launcher.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `android/res/values/ic_launcher_colors.xml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `cmake/CustomOptions.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
+| `cmake/platform/Windows.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
+| `deploy/beswarm/README.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `90b532d7f` |
+| `deploy/beswarm/build-appimage.sh` | added | [platform-and-build](merge-guide/platform-and-build.md) | `90b532d7f` |
+| `deploy/beswarm/dist-linux.ps1` | added | [platform-and-build](merge-guide/platform-and-build.md) | `90b532d7f`, `88e5d9b65` |
+| `deploy/beswarm/dist-windows.ps1` | added | [platform-and-build](merge-guide/platform-and-build.md) | `2c9c53e2c`, `88e5d9b65` |
+| `deploy/beswarm/sbc/README.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a1ea245c4`, `02ac8e616` |
+| `deploy/beswarm/sbc/beswarm_sbc_logs.py` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
+| `deploy/beswarm/sbc/beswarm_sbc_status.py` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
+| `deploy/beswarm/sbc/install-logs-service.sh` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
+| `deploy/beswarm/sbc/install-status-service.sh` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/AppIcon29x29.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/AppIcon29x29@2x.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/AppIcon40x40@2x.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/AppIcon40x40~ipad.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/AppIcon60x60@2x.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/AppIcon76x76@2x~ipad.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/AppIcon76x76~ipad.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-1024.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-120.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-167.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-180.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-20.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-40.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-41.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-60.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/ios/Images.xcassets/AppIcon.appiconset/Icon-87.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/linux/QGroundControl.svg` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/linux/QGroundControl_256.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
+| `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972` and the file-index commit `docs(beswarm): index every fork file in the merge guide` |
+| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550` |
+| `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/04-painel-opcoes.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/05-painel-grupos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/06-painel-sbc.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/07-painel-motivos-armar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/08-fleet-goNoGo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/09-fleet-messages.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/10-painel-mavsysid-repetido.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/11-fleet-parameters.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/13-parametros-definir-em-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/14-fleet-parameterProfiles.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/15-config-beswarm-fleet.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/16-config-beswarm-fleet-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/17-config-fly-view.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/18-fleet-fleetSettings.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/19-fleet-restartAll.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/20-fleet-fleetMission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/21-plan-fleet-mission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/22-plan-bloqueio.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/23-fleet-fenceRally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/24-plan-fence-rally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/25-painel-confirmacao.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/26-painel-voando-cards.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/27-painel-voando-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/28-painel-720p.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/29-painel-modo-para-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/30-fleet-flightStatus.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/31-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/32-fim-de-voo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/33-fleet-flightSummary-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3` and the file-index commit `docs(beswarm): index every fork file in the merge guide` |
+| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed` and the file-index commit `docs(beswarm): index every fork file in the merge guide` |
+| `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
+| `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
+| `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
+| `docs/superpowers/plans/2026-11-20-beswarm-linux-e-painel-frota.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `f68b35c7a`, `08a30491b` |
+| `docs/superpowers/plans/2026-11-23-beswarm-acoes-da-frota.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `1f1dbe32ad100df2` |
+| `docs/superpowers/plans/2026-11-30-beswarm-frota-multiveiculo.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `760fc134a`, `e306d9a7d`, `2e8a8251b`, `9a68e32f1` |
+| `docs/superpowers/plans/2026-12-01-beswarm-tela-fleet.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `27540e32e`, `1916cb20e`, `5f9673161` |
+| `docs/superpowers/plans/2026-12-02-beswarm-cores-no-mapa.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `0cbe3d155` |
+| `docs/superpowers/plans/2026-12-02-beswarm-documentacao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `cecbe0f7a` and the file-index commit `docs(beswarm): index every fork file in the merge guide` |
+| `docs/superpowers/specs/2026-11-09-windows-rebuild-design.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
+| `docs/superpowers/specs/2026-12-01-beswarm-tela-fleet-design.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `27540e32e`, `1916cb20e`, `5f9673161` |
+| `docs/superpowers/specs/2026-12-02-beswarm-cores-no-mapa-design.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `0cbe3d155` |
+| `docs/superpowers/specs/2026-12-02-beswarm-documentacao-design.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `cecbe0f7a` |
+| `resources/QGCLogoArrow.svg` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
+| `resources/QGCLogoBlack.svg` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
+| `resources/QGCLogoFull.svg` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
+| `resources/QGCLogoWhite.svg` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
+| `resources/icons/BESWARM.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
+| `resources/icons/android_512x512.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `resources/icons/android_dev_512x512.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
+| `resources/icons/qgroundcontrol.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
+| `resources/icons/qgroundcontrol.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
+| `src/AnalyzeView/OnboardLogs/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `f8a08338d` |
+| `src/AnalyzeView/OnboardLogs/FleetLogDownloader.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `d48e69f67`, `b351b5088` |
+| `src/AnalyzeView/OnboardLogs/FleetLogDownloader.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `d48e69f67`, `b351b5088` |
+| `src/AnalyzeView/OnboardLogs/OnboardLogController.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `b351b5088` |
+| `src/AnalyzeView/OnboardLogs/OnboardLogController.h` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `b351b5088` |
+| `src/AnalyzeView/VideoRecordings/VideoRecordingsPage.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `45a054b06` |
+| `src/AppSettings/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `54ddaa4bc` |
+| `src/AppSettings/FleetSettingsPage.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `54ddaa4bc`, `38f07ae4e`, `eab26d5b8`, `0ce6fa090`, `4bc11b9b3`, `00f63bcd0`, `069af61f2` |
+| `src/AppSettings/HelpSettings.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `45a054b06` |
+| `src/AppSettings/pages/FlyView.SettingsUI.json` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `f1af36671`, `83120084e` |
+| `src/AppSettings/pages/SettingsPages.json` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `54ddaa4bc` |
+| `src/AutoPilotPlugins/Common/ESP8266Component.qml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `45a054b06` |
+| `src/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `921689031` |
+| `src/Comms/LinkInterface.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
+| `src/Comms/MAVLinkProtocol.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `d48e69f67`, `b351b5088` |
+| `src/Comms/MAVLinkProtocol.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `d48e69f67`, `b351b5088` |
+| `src/Comms/MockLink/MockConfiguration.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `6caa218c1` |
+| `src/Comms/MockLink/MockConfiguration.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `6caa218c1` |
+| `src/Comms/MockLink/MockLink.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `82f2c2b60`, `835dcee0f`, `6caa218c1`, `3fa5c0fd0` |
+| `src/Comms/MockLink/MockLink.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `835dcee0f`, `6caa218c1` |
+| `src/FactSystem/ParameterManager.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
+| `src/FirmwarePlugin/APM/APMFirmwarePlugin.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `82f2c2b60` |
+| `src/FirmwarePlugin/APM/APMFirmwarePlugin.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `82f2c2b60` |
+| `src/FirmwarePlugin/FirmwarePlugin.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `c99b3e530` |
+| `src/FirmwarePlugin/FirmwarePlugin.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `c99b3e530` |
+| `src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
+| `src/FleetView/CMakeLists.txt` | added | [views](merge-guide/views.md) | `921689031`, `579b2e170` |
+| `src/FleetView/FleetFlightStatusPage.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `7a6c1669b`, `59c59809c` |
+| `src/FleetView/FleetFlightSummaryPage.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `292d33f26` |
+| `src/FleetView/FleetSummaryTimeline.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `c81f288d7` |
+| `src/FleetView/FleetView.qml` | added | [views](merge-guide/views.md) | `921689031`, `9722aef81`, `579b2e170` |
+| `src/FlightMap/MapItems/VehicleMapItem.qml` | modified | [views](merge-guide/views.md) | `54ddaa4bc`, `f45cbf396` |
+| `src/FlightMap/Widgets/QGCCompassWidget.qml` | modified | [views](merge-guide/views.md) | `aa91f6e0f` |
+| `src/FlyView/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `7a11df075`, `6a7b8d70c`, `cddd6f0ae`, `215fe860c`, `54ddaa4bc`, `0feb070c1`, `338560c05`, `c0f88575f`, `ff2dc0014`, `0ce6fa090`, `579b2e170` |
+| `src/FlyView/FleetArmReasonPopup.qml` | added | [views](merge-guide/views.md) | `cddd6f0ae` |
+| `src/FlyView/FleetConfirmOverlay.qml` | added | [views](merge-guide/views.md) | `6a7b8d70c`, `cddd6f0ae`, `cdf1b5adb`, `ff2dc0014`, `579b2e170`, `7bd7b02e5`, `86a444f84`, `c37ab5bdc` |
+| `src/FlyView/FleetFlightEndedNotice.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `a5d18eaa2`, `610e15823` |
+| `src/FlyView/FleetGoNoGoWindow.qml` | added | [views](merge-guide/views.md) | `0feb070c1`, `0175853ff` |
+| `src/FlyView/FleetGroupsDialog.qml` | added | [views](merge-guide/views.md) | `338560c05` |
+| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` |
+| `src/FlyView/FleetMessagesWindow.qml` | added | [views](merge-guide/views.md) | `215fe860c` |
+| `src/FlyView/FleetOperatorLogWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` |
+| `src/FlyView/FleetProximityBanner.qml` | added | [views](merge-guide/views.md) | `0ce6fa090`, `bf73f4825` |
+| `src/FlyView/FleetSbcPopup.qml` | added | [views](merge-guide/views.md) | `54ddaa4bc` |
+| `src/FlyView/FleetTelemetryTable.qml` | added | [views](merge-guide/views.md) | `ff2dc0014`, `7bd7b02e5`, `72914f619`, `bdc441885`, `8dc471cd9`, `d47505760`, `292d33f26`, `34231b3dc` |
+| `src/FlyView/FlyViewFleetPanel.qml` | added | [views](merge-guide/views.md) | `7a11df075`, `f1af36671`, `ae05a5dea`, `83120084e`, `cddd6f0ae`, `91cb5e336`, `54ddaa4bc`, `0feb070c1`, `338560c05`, `8c9ef16a6`, `e15e056d8`, `71d94241a`, `9722aef81`, `ff2dc0014`, `579b2e170`, `7a6c1669b`, `bdc441885`, `59c59809c` |
+| `src/FlyView/FlyViewGeoMap.qml` | modified | [views](merge-guide/views.md) | `0ce6fa090` |
+| `src/FlyView/FlyViewMap.qml` | modified | [views](merge-guide/views.md) | `69d03e8fe` |
+| `src/FlyView/FlyViewOccluders.qml` | modified | [views](merge-guide/views.md) | `7a11df075` |
+| `src/FlyView/FlyViewWidgetLayer.qml` | modified | [views](merge-guide/views.md) | `7a11df075`, `ae05a5dea`, `83120084e`, `84141be4a`, `54ddaa4bc`, `9722aef81`, `bdc441885` |
+| `src/FlyView/PreFlightSoundCheck.qml` | modified | [views](merge-guide/views.md) | `45a054b06` |
+| `src/GPS/Qml/GPSReceiverSettings.qml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `45a054b06` |
+| `src/GPS/Receiver/GPSReceiverMessages.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
+| `src/MainWindow/MainWindow.qml` | modified | [views](merge-guide/views.md) | `215fe860c`, `8edd374b5`, `0feb070c1`, `c0f88575f`, `9722aef81`, `0ce6fa090`, `579b2e170`, `aece924c9`, `8dc471cd9`, `3f2a50341`, `bf73f4825` |
+| `src/MissionManager/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `921689031` |
+| `src/MissionManager/CorridorScanComplexItem.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `fb938f343` |
+| `src/MissionManager/FleetGeoController.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `4e6b4bc13`, `d48e69f67`, `cae1b8c07`, `b4a0d1b10` |
+| `src/MissionManager/FleetGeoController.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `4e6b4bc13`, `cae1b8c07`, `b4a0d1b10` |
+| `src/MissionManager/FleetMissionController.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `921689031`, `538b1fd80`, `dc19a45b0`, `4c4bc69d9`, `8de0f2cbc` |
+| `src/MissionManager/FleetMissionController.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `921689031`, `538b1fd80`, `4c4bc69d9`, `8de0f2cbc` |
+| `src/MissionManager/LandingComplexItem.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `fb938f343` |
+| `src/MissionManager/MissionController.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `fb938f343` |
+| `src/MissionManager/StructureScanComplexItem.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `fb938f343` |
+| `src/MissionManager/SurveyComplexItem.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `fb938f343` |
+| `src/PlanView/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `f86c0ac92`, `71f8b47b3` |
+| `src/PlanView/FleetGeoPanel.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `f86c0ac92`, `b4a0d1b10` |
+| `src/PlanView/FleetMissionPanel.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `71f8b47b3`, `4bc11b9b3`, `8de0f2cbc`, `292d33f26` |
+| `src/PlanView/FleetMissionProfileChart.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `71f8b47b3`, `0d8095234` |
+| `src/PlanView/PlanView.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `f86c0ac92`, `9722aef81`, `71f8b47b3` |
+| `src/QGCApplication.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
+| `src/QmlControls/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `bb03a13c7`, `d825993a9`, `22940799c` |
+| `src/QmlControls/FleetParameterCompare.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `22940799c`, `0175853ff` |
+| `src/QmlControls/FleetParameterCompareModel.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `0d0dbc4cd`, `d825993a9`, `c3e1f9460`, `0175853ff` |
+| `src/QmlControls/FleetParameterCompareModel.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `0d0dbc4cd`, `d825993a9`, `c3e1f9460`, `0175853ff` |
+| `src/QmlControls/FleetParameterController.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `eff0a268e`, `c3e1f9460`, `d48e69f67` |
+| `src/QmlControls/FleetParameterController.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `eff0a268e`, `c3e1f9460`, `d48e69f67` |
+| `src/QmlControls/FleetParameterProfiles.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `c3e1f9460`, `d48e69f67`, `0175853ff` |
+| `src/QmlControls/FleetParameterProfiles.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `d825993a9`, `c3e1f9460`, `0175853ff` |
+| `src/QmlControls/FleetProfileApplyDialog.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `22940799c`, `0175853ff` |
+| `src/QmlControls/FleetProfilesDialog.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `22940799c` |
+| `src/QmlControls/FleetSetOnAllDialog.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7` |
+| `src/QmlControls/ParameterEditor.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `6f665d56b`, `54c1b80ce`, `22940799c` |
+| `src/QmlControls/ParameterEditorController.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `fb938f343` |
+| `src/QmlControls/ParameterEditorDialog.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7` |
+| `src/QmlControls/QGroundControlQmlGlobal.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `506def6a2` |
+| `src/Settings/FlyView.SettingsGroup.json` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `98716ff22`, `b21825a10` |
+| `src/Settings/FlyViewSettings.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `98716ff22`, `b21825a10` |
+| `src/Settings/FlyViewSettings.h` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `98716ff22`, `b21825a10` |
+| `src/Settings/Mavlink.SettingsGroup.json` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `45a054b06` |
+| `src/Settings/RTK.SettingsGroup.json` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `45a054b06` |
+| `src/Settings/Video.SettingsGroup.json` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `45a054b06` |
+| `src/Toolbar/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `8edd374b5` |
+| `src/Toolbar/MainStatusIndicator.qml` | modified | [views](merge-guide/views.md) | `215fe860c` |
+| `src/Toolbar/RestartAllDialog.qml` | added | [views](merge-guide/views.md) | `8edd374b5` |
+| `src/Toolbar/SelectViewDropdown.qml` | modified | [views](merge-guide/views.md) | `8edd374b5`, `c0f88575f`, `9722aef81` |
+| `src/Utilities/Platform/Platform.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
+| `src/Utilities/QGCVersionCheck.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
+| `src/Vehicle/BeSwarmFleetSettings.cc` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `6caa218c1`, `d48e69f67`, `b351b5088`, `71d94241a`, `eab26d5b8`, `921689031`, `3f22ce359`, `069af61f2` |
+| `src/Vehicle/BeSwarmFleetSettings.h` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `6caa218c1`, `38f07ae4e`, `71d94241a`, `eab26d5b8`, `921689031`, `3f22ce359`, `069af61f2` |
+| `src/Vehicle/CMakeLists.txt` | modified | [vehicle](merge-guide/vehicle.md) | `98716ff22`, `c99b3e530`, `d825993a9`, `921689031` |
+| `src/Vehicle/FleetCommandController.cc` | added | [vehicle](merge-guide/vehicle.md) | `98716ff22`, `b164b01ee`, `b21825a10`, `f70d0589d`, `1957b178d`, `41f6be4bc`, `e4470ffd4`, `d8afb7ba78db041d`, `c99b3e530`, `82f2c2b60`, `d825993a9`, `12c286e54`, `d48e69f67`, `e15e056d8`, `921689031`, `3f22ce359`, `db273cc27`, `804c44f8f`, `86a444f84`, `c37ab5bdc` |
+| `src/Vehicle/FleetCommandController.h` | added | [vehicle](merge-guide/vehicle.md) | `98716ff22`, `b164b01ee`, `b21825a10`, `f70d0589d`, `1957b178d`, `d8afb7ba78db041d`, `c99b3e530`, `82f2c2b60`, `d825993a9`, `12c286e54`, `d48e69f67`, `e15e056d8`, `921689031`, `3f22ce359`, `db273cc27`, `86a444f84`, `c37ab5bdc` |
+| `src/Vehicle/FleetDuplicateIdDetector.cc` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `6caa218c1`, `b0344d915`, `cae1b8c07` |
+| `src/Vehicle/FleetDuplicateIdDetector.h` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `6caa218c1`, `b0344d915`, `cae1b8c07` |
+| `src/Vehicle/FleetFlightLog.cc` | added | [vehicle](merge-guide/vehicle.md) | `921689031`, `db273cc27`, `30e49ebc7`, `c70bf2254`, `069af61f2` |
+| `src/Vehicle/FleetFlightLog.h` | added | [vehicle](merge-guide/vehicle.md) | `921689031`, `db273cc27`, `30e49ebc7`, `c70bf2254`, `069af61f2` |
+| `src/Vehicle/FleetFlightRecorder.cc` | added | [vehicle](merge-guide/vehicle.md) | `921689031`, `db273cc27`, `30e49ebc7`, `98dc7a8f0`, `c70bf2254`, `a5d18eaa2` |
+| `src/Vehicle/FleetFlightRecorder.h` | added | [vehicle](merge-guide/vehicle.md) | `921689031`, `db273cc27`, `30e49ebc7`, `c70bf2254` |
+| `src/Vehicle/FleetGoNoGoModel.cc` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `71e8e58a4`, `d48e69f67`, `0175853ff` |
+| `src/Vehicle/FleetGoNoGoModel.h` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `71e8e58a4`, `0175853ff` |
+| `src/Vehicle/FleetMessageFilterModel.cc` | added | [vehicle](merge-guide/vehicle.md) | `c99b3e530`, `34b07e108` |
+| `src/Vehicle/FleetMessageFilterModel.h` | added | [vehicle](merge-guide/vehicle.md) | `c99b3e530` |
+| `src/Vehicle/FleetMessageModel.cc` | added | [vehicle](merge-guide/vehicle.md) | `c99b3e530`, `34b07e108` |
+| `src/Vehicle/FleetMessageModel.h` | added | [vehicle](merge-guide/vehicle.md) | `c99b3e530` |
+| `src/Vehicle/FleetOperatorLog.cc` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `d48e69f67` |
+| `src/Vehicle/FleetOperatorLog.h` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `d48e69f67` |
+| `src/Vehicle/FleetProximityMonitor.cc` | added | [vehicle](merge-guide/vehicle.md) | `921689031`, `4beed2962c09364b`, `6a526b513` |
+| `src/Vehicle/FleetProximityMonitor.h` | added | [vehicle](merge-guide/vehicle.md) | `921689031`, `4beed2962c09364b`, `6a526b513` |
+| `src/Vehicle/FleetRestartController.cc` | added | [vehicle](merge-guide/vehicle.md) | `c99b3e530`, `8b871a5f7`, `d48e69f67`, `cae1b8c07` |
+| `src/Vehicle/FleetRestartController.h` | added | [vehicle](merge-guide/vehicle.md) | `c99b3e530` |
+| `src/Vehicle/FleetRtlLayers.cc` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `12c286e54`, `d48e69f67`, `71d94241a` |
+| `src/Vehicle/FleetRtlLayers.h` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `12c286e54`, `d48e69f67`, `71d94241a` |
+| `src/Vehicle/MultiVehicleManager.cc` | modified | [vehicle](merge-guide/vehicle.md) | `fb938f343`, `c99b3e530`, `eff8cbe6e`, `d825993a9`, `12c286e54` |
+| `src/Vehicle/MultiVehicleManager.h` | modified | [vehicle](merge-guide/vehicle.md) | `c99b3e530`, `d825993a9`, `3fa5c0fd0` |
+| `src/Vehicle/Vehicle.cc` | modified | [vehicle](merge-guide/vehicle.md) | `c99b3e530`, `eff8cbe6e`, `34b07e108`, `82f2c2b60`, `d825993a9`, `835dcee0f`, `a5daa07237079165` |
+| `src/Vehicle/Vehicle.h` | modified | [vehicle](merge-guide/vehicle.md) | `c99b3e530`, `d825993a9`, `3fa5c0fd0` |
+| `src/Vehicle/VehicleLinkManager.cc` | modified | [vehicle](merge-guide/vehicle.md) | `eff8cbe6e`, `6caa218c1` |
+| `src/Vehicle/VehicleLinkManager.h` | modified | [vehicle](merge-guide/vehicle.md) | `6caa218c1` |
+| `src/Vehicle/VehicleReadiness.h` | modified | [vehicle](merge-guide/vehicle.md) | `1957b178d` |
+| `src/Vehicle/VehicleSbc.cc` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `835dcee0f`, `d48e69f67` |
+| `src/Vehicle/VehicleSbc.h` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `835dcee0f` |
+| `src/Vehicle/VehicleSetup/JoystickComponentButtons.qml` | modified | [vehicle](merge-guide/vehicle.md) | `45a054b06` |
+| `src/Vehicle/VehicleSetup/VehicleConfigView.qml` | modified | [vehicle](merge-guide/vehicle.md) | `bb03a13c7` |
+| `src/qgc_version.h.in` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
+| `test/MissionManager/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `538b1fd80` |
+| `test/MissionManager/FleetGeoControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `cae1b8c07`, `b4a0d1b10` |
+| `test/MissionManager/FleetGeoControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `b4a0d1b10` |
+| `test/MissionManager/FleetMissionControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `dc19a45b0`, `4c4bc69d9`, `8de0f2cbc` |
+| `test/MissionManager/FleetMissionControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `4c4bc69d9`, `8de0f2cbc` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e` |
+| `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |
+| `test/QmlUITests/FleetMissionUITest.cc` | added | [views](merge-guide/views.md) | `955d13b87`, `32e8bd2d4`, `292d33f26` |
+| `test/QmlUITests/FleetMissionUITest.h` | added | [views](merge-guide/views.md) | `955d13b87`, `292d33f26` |
+| `test/QmlUITests/FleetMultiVehicleUITest.cc` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96` |
+| `test/QmlUITests/FleetMultiVehicleUITest.h` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96` |
+| `test/QmlUITests/FleetSbcColorsUITest.cc` | added | [views](merge-guide/views.md) | `05d285be3`, `00f63bcd0`, `069af61f2`, `f45cbf396` |
+| `test/QmlUITests/FleetSbcColorsUITest.h` | added | [views](merge-guide/views.md) | `05d285be3`, `069af61f2`, `f45cbf396` |
+| `test/QmlUITests/FleetToolsUITest.cc` | added | [views](merge-guide/views.md) | `2a0417e05`, `eab26d5b8`, `b2a874a44`, `32e8bd2d4` |
+| `test/QmlUITests/FleetToolsUITest.h` | added | [views](merge-guide/views.md) | `2a0417e05`, `b2a874a44` |
+| `test/QmlUITests/FleetViewUITest.cc` | added | [views](merge-guide/views.md) | `b2a874a44`, `32e8bd2d4`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
+| `test/QmlUITests/FleetViewUITest.h` | added | [views](merge-guide/views.md) | `b2a874a44`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
+| `test/QmlUITests/FlyViewFleetPanelUITest.cc` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `e4470ffd4`, `4b52cd37e`, `c2bbb77a2`, `62a4f418c`, `292d33f26`, `59c59809c` |
+| `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c` |
+| `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
+| `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
+| `test/Vehicle/BeSwarmFleetSettingsTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b351b5088`, `eab26d5b8`, `3f22ce359`, `069af61f2` |
+| `test/Vehicle/BeSwarmFleetSettingsTest.h` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `3f22ce359`, `069af61f2` |
+| `test/Vehicle/CMakeLists.txt` | modified | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `eff8cbe6e`, `34b07e108`, `82f2c2b60`, `eff0a268e`, `8b871a5f7`, `0d0dbc4cd`, `835dcee0f`, `6caa218c1`, `71e8e58a4`, `c3e1f9460`, `12c286e54`, `d48e69f67`, `3f22ce359`, `4beed2962c09364b`, `db273cc27` |
+| `test/Vehicle/FleetCommandControllerTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `f70d0589d`, `1957b178d`, `41f6be4bc`, `e4470ffd4`, `d8afb7ba78db041d`, `82f2c2b60`, `12c286e54`, `e15e056d8`, `3f22ce359`, `db273cc27`, `804c44f8f`, `86a444f84`, `c37ab5bdc` |
+| `test/Vehicle/FleetCommandControllerTest.h` | added | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `f70d0589d`, `1957b178d`, `41f6be4bc`, `d8afb7ba78db041d`, `82f2c2b60`, `12c286e54`, `e15e056d8`, `3f22ce359`, `db273cc27`, `804c44f8f`, `86a444f84`, `c37ab5bdc` |
+| `test/Vehicle/FleetDuplicateIdDetectorTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b0344d915` |
+| `test/Vehicle/FleetDuplicateIdDetectorTest.h` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b0344d915` |
+| `test/Vehicle/FleetFlightLogTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `db273cc27`, `30e49ebc7`, `98dc7a8f0`, `c70bf2254`, `069af61f2` |
+| `test/Vehicle/FleetFlightLogTest.h` | added | [vehicle](merge-guide/vehicle.md) | `db273cc27`, `30e49ebc7`, `98dc7a8f0`, `c70bf2254`, `069af61f2` |
+| `test/Vehicle/FleetGoNoGoModelTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `71e8e58a4`, `0175853ff` |
+| `test/Vehicle/FleetGoNoGoModelTest.h` | added | [vehicle](merge-guide/vehicle.md) | `71e8e58a4`, `0175853ff` |
+| `test/Vehicle/FleetLogDownloaderTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `d48e69f67`, `b351b5088` |
+| `test/Vehicle/FleetLogDownloaderTest.h` | added | [vehicle](merge-guide/vehicle.md) | `d48e69f67`, `b351b5088` |
+| `test/Vehicle/FleetMessageModelTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `34b07e108` |
+| `test/Vehicle/FleetMessageModelTest.h` | added | [vehicle](merge-guide/vehicle.md) | `34b07e108` |
+| `test/Vehicle/FleetOperatorLogTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `d48e69f67`, `e15e056d8` |
+| `test/Vehicle/FleetOperatorLogTest.h` | added | [vehicle](merge-guide/vehicle.md) | `d48e69f67`, `e15e056d8` |
+| `test/Vehicle/FleetParameterCompareModelTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `0d0dbc4cd`, `0175853ff` |
+| `test/Vehicle/FleetParameterCompareModelTest.h` | added | [vehicle](merge-guide/vehicle.md) | `0d0dbc4cd`, `0175853ff` |
+| `test/Vehicle/FleetParameterControllerTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `eff0a268e` |
+| `test/Vehicle/FleetParameterControllerTest.h` | added | [vehicle](merge-guide/vehicle.md) | `eff0a268e` |
+| `test/Vehicle/FleetParameterProfilesTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `c3e1f9460`, `0175853ff` |
+| `test/Vehicle/FleetParameterProfilesTest.h` | added | [vehicle](merge-guide/vehicle.md) | `c3e1f9460`, `0175853ff` |
+| `test/Vehicle/FleetProximityMonitorTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `4beed2962c09364b` |
+| `test/Vehicle/FleetProximityMonitorTest.h` | added | [vehicle](merge-guide/vehicle.md) | `4beed2962c09364b` |
+| `test/Vehicle/FleetRestartControllerTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `8b871a5f7`, `cae1b8c07` |
+| `test/Vehicle/FleetRestartControllerTest.h` | added | [vehicle](merge-guide/vehicle.md) | `8b871a5f7`, `cae1b8c07` |
+| `test/Vehicle/FleetRtlLayersTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `12c286e54`, `71d94241a` |
+| `test/Vehicle/FleetRtlLayersTest.h` | added | [vehicle](merge-guide/vehicle.md) | `12c286e54`, `71d94241a` |
+| `test/Vehicle/FleetTestBase.cc` | added | [vehicle](merge-guide/vehicle.md) | `eff8cbe6e`, `835dcee0f`, `6caa218c1`, `b4a0d1b10`, `eab26d5b8` |
+| `test/Vehicle/FleetTestBase.h` | added | [vehicle](merge-guide/vehicle.md) | `eff8cbe6e`, `835dcee0f`, `6caa218c1`, `eab26d5b8` |
+| `test/Vehicle/VehicleAudioMuteTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `eff8cbe6e` |
+| `test/Vehicle/VehicleAudioMuteTest.h` | added | [vehicle](merge-guide/vehicle.md) | `eff8cbe6e` |
+| `test/Vehicle/VehiclePrearmReasonsTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `82f2c2b60` |
+| `test/Vehicle/VehiclePrearmReasonsTest.h` | added | [vehicle](merge-guide/vehicle.md) | `82f2c2b60` |
+| `test/Vehicle/VehicleSbcTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `835dcee0f` |
+| `test/Vehicle/VehicleSbcTest.h` | added | [vehicle](merge-guide/vehicle.md) | `835dcee0f` |
+| `tools/tests/test_beswarm_sbc_logs.py` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
+| `tools/tests/test_beswarm_sbc_status.py` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
+| `translations/qgc_json_pt_PT.ts` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `23727fef2` |
+| `translations/qgc_source_pt_PT.ts` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `23727fef2` |
