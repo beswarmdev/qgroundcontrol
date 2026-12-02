@@ -35,6 +35,7 @@ private slots:
     void _testConfirmOverlayClosesWhenFleetEmpty();
     void _testFleetPanelLayoutWithMultiVehiclePanel();
     void _testFleetPanelStaysBelowCameraControls();
+    void _testFleetPanelShowsTwoVehiclesWithoutMultiVehiclePanel();
     void _testActionButtonsStayPutWhileRetrying();
     void _testPanelIsScaledUp();
     void _testCommandRows();

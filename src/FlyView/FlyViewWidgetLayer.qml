@@ -96,8 +96,9 @@ Item {
         anchors.right:          parent.right
         anchors.bottom:         bottomRightRowLayout.top
         anchors.bottomMargin:   _margins * 2
-        // Stays below the camera controls when they are shown, and the list of vehicles gives up its height first
-        maximumHeight:          Math.min(parent.height * 0.45,
+        // Shares the right column with the multi-vehicle panel when that panel shows, else takes the column; stays below
+        // the camera controls when they are shown, and the list of vehicles gives up its height first
+        maximumHeight:          Math.min(topRightPanel.visible ? parent.height * 0.45 : parent.height,
                                          parent.height - bottomRightRowLayout.height - _margins * 2 -
                                          (topRightColumnLayout.visible ? topRightColumnLayout.y + topRightColumnLayout.childrenRect.height + _margins : 0))
         // Room above maximumHeight that keeps one vehicle whole: down to the camera controls, or to the multi-vehicle

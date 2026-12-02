@@ -222,7 +222,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FlyViewWidgetLayer.qml`
 
 - **Status:** modified upstream file
-- **Commits:** `bdc441885` fix(flyview): let the fleet panel grow to keep one vehicle whole; `9722aef81` feat(fleet):
+- **Commits:** the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle
+  panel is off`; `bdc441885` fix(flyview): let the fleet panel grow to keep one vehicle whole; `9722aef81` feat(fleet):
   add the Fleet view and move the fleet tools into it; `54ddaa4bc` feat(flyview): show the SBC, vehicle colors and
   duplicate ids; `84141be4a` fix(flyview): keep the fleet panel below the camera controls; `83120084e` feat(flyview):
   add takeoff, reboot and resend fields to the fleet panel and confirm Land and Reboot in the center; `ae05a5dea`
@@ -237,10 +238,11 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
   - The one changed upstream line: `topRightPanel.maximumHeight` also subtracts `fleetPanel.height + _margins * 2` while
     the panel is visible.
   - After `FlyViewBottomRightRowLayout { id: bottomRightRowLayout }`: `FlyViewFleetPanel { id: fleetPanel }`, anchored
-    right and to `bottomRightRowLayout.top` with `_margins * 2`. `maximumHeight` is the smaller of 45 % of the layer and
-    the room from the bottom of `topRightColumnLayout` (the camera controls, while visible) down to the bottom row;
-    `availableHeight` is the room down from `topRightPanel.y + topRightPanel.minimumHeight` when the multi-vehicle panel
-    shows, else from the bottom of `topRightColumnLayout`.
+    right and to `bottomRightRowLayout.top` with `_margins * 2`. `maximumHeight` is the smaller of 45 % of the layer
+    (only while the multi-vehicle panel `topRightPanel` shows; without it, the whole layer) and the room from the bottom
+    of `topRightColumnLayout` (the camera controls, while visible) down to the bottom row; `availableHeight` is the room
+    down from `topRightPanel.y + topRightPanel.minimumHeight` when the multi-vehicle panel shows, else from the bottom
+    of `topRightColumnLayout`.
   - After `VehicleWarnings`: `Rectangle { id: duplicateBanner; objectName: "fleetDuplicateBanner" }` at the top centre,
     `z: QGroundControl.zOrderTopMost`, `qgcPal.colorRed`, as wide as half the layer up to 70 characters, visible while
     `QGroundControl.multiVehicleManager.duplicateDetector.duplicateIds` is not empty, with the text "Two drones are
@@ -248,8 +250,10 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
     SYSID_THISMAV and reboot it."
 - **Why:** the panel sits at the bottom right, under the operator's hand, never over the camera controls (`84141be4a`),
   and may take room from the multi-vehicle panel down to that panel's minimum height to keep one vehicle whole
-  (`bdc441885`). The occluder keeps the map from following a vehicle under the panel. Two vehicles with one `MAV_SYSID`
-  must be noticed from anywhere in the Fly view.
+  (`bdc441885`). The 45 % share only makes room for the multi-vehicle panel: without that panel the fleet panel takes
+  the right column (the panel-column commit), so a 1600×900 window shows two vehicle cards. The occluder keeps the map
+  from following a vehicle under the panel. Two vehicles with one `MAV_SYSID` must be noticed from anywhere in the Fly
+  view.
 - **Re-apply on conflict:** take upstream's file; re-add the palette, the `fleetPanel` occluder binding, the two
   `objectName`s, the panel block after the bottom-right row and the banner after `VehicleWarnings`, and put the
   `fleetPanel` term back into `topRightPanel.maximumHeight`. Uses `FlyViewTopRightPanel.minimumHeight`,
@@ -258,8 +262,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
   whatever the top right shows, and recompute both heights from the new neighbours; the layout tests below measure the
   result.
 - **Tests:** `FlyViewFleetPanelUITest` (`_testFleetPanelLayoutWithMultiVehiclePanel`,
-  `_testFleetPanelStaysBelowCameraControls`, `_testActionButtonsStayPutWhileRetrying`),
-  `FleetSbcColorsUITest::_testDuplicateBanner`.
+  `_testFleetPanelStaysBelowCameraControls`, `_testFleetPanelShowsTwoVehiclesWithoutMultiVehiclePanel`,
+  `_testActionButtonsStayPutWhileRetrying`), `FleetSbcColorsUITest::_testDuplicateBanner`.
 
 ### `src/FlyView/FlyViewOccluders.qml`
 
@@ -978,13 +982,14 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/FlyViewFleetPanelUITest.h`
 
 - **Status:** added by the fork
-- **Commits:** `59c59809c` fix(fleet): scroll the panel rows and the mode list that do not fit; `292d33f26` fix(fleet):
-  show whole vehicle names and values in the fleet tables; `62a4f418c` test(flyview): cover the new fleet panel
-  commands and layout; `4b52cd37e` test(flyview): cover the reworked fleet panel; `9f2bd7879` test(flyview): cover the
-  fleet confirmation overlay, takeoff, reboot and resend fields; `ae05a5dea` fix(flyview): keep the fleet action buttons
-  in place while commands retry; `aac6eb3ac` test(flyview): cover the fleet panel list, collapse, direct RTL and
-  confirmed Land
-- **Purpose:** declares `FlyViewFleetPanelUITest : QmlUITestBase` with 25 test slots, from
+- **Commits:** the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel
+  is off`; `59c59809c` fix(fleet): scroll the panel rows and the mode list that do not fit; `292d33f26` fix(fleet): show
+  whole vehicle names and values in the fleet tables; `62a4f418c` test(flyview): cover the new fleet panel commands and
+  layout; `4b52cd37e` test(flyview): cover the reworked fleet panel; `9f2bd7879` test(flyview): cover the fleet
+  confirmation overlay, takeoff, reboot and resend fields; `ae05a5dea` fix(flyview): keep the fleet action buttons in
+  place while commands retry; `aac6eb3ac` test(flyview): cover the fleet panel list, collapse, direct RTL and confirmed
+  Land
+- **Purpose:** declares `FlyViewFleetPanelUITest : QmlUITestBase` with 26 test slots, from
   `_testPanelListsVehiclesAndCollapses` to `_testForceArmChoosesVehicles`, and the helpers `runWithMockLink()` (a
   1280×720 window), `_visibleItemText()`, `_visibleItemProperty()`, `_descendantTexts()`, `_vehicleObjectName()`,
   `_connectSecondArduCopter()`, `_disconnectSecondArduCopter()`, `_ignorePressureSensorNoise()`, `_writeMission()`
@@ -996,19 +1001,21 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/FlyViewFleetPanelUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** `59c59809c` fix(fleet): scroll the panel rows and the mode list that do not fit; `292d33f26` fix(fleet):
-  show whole vehicle names and values in the fleet tables; `62a4f418c` test(flyview): cover the new fleet panel
-  commands and layout; `c2bbb77a2` test(fleet): scroll to the vehicle row buttons in the fleet panel tests; `4b52cd37e`
-  test(flyview): cover the reworked fleet panel; `e4470ffd4` style: fix lint findings in fleet action files;
-  `9f2bd7879` test(flyview): cover the fleet confirmation overlay, takeoff, reboot and resend fields; `ae05a5dea`
-  fix(flyview): keep the fleet action buttons in place while commands retry; `aac6eb3ac` test(flyview): cover the fleet
-  panel list, collapse, direct RTL and confirmed Land
+- **Commits:** the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel
+  is off`; `59c59809c` fix(fleet): scroll the panel rows and the mode list that do not fit; `292d33f26` fix(fleet): show
+  whole vehicle names and values in the fleet tables; `62a4f418c` test(flyview): cover the new fleet panel commands and
+  layout; `c2bbb77a2` test(fleet): scroll to the vehicle row buttons in the fleet panel tests; `4b52cd37e`
+  test(flyview): cover the reworked fleet panel; `e4470ffd4` style: fix lint findings in fleet action files; `9f2bd7879`
+  test(flyview): cover the fleet confirmation overlay, takeoff, reboot and resend fields; `ae05a5dea` fix(flyview): keep
+  the fleet action buttons in place while commands retry; `aac6eb3ac` test(flyview): cover the fleet panel list,
+  collapse, direct RTL and confirmed Land
 - **Purpose:** with ArduCopter and PX4 MockLinks, one or two vehicles, one send per command one second apart (`init()`
   sets `fleetCommandAttempts` and `fleetCommandIntervalSec` to 1): the list, the collapse and its stored state
   (`FlyViewFleetPanelExpanded`, `FleetPanelTableLayout` in group `QGCQml`, left as found); RTL ALL and TAKEOFF ALL
   without confirmation; LAND ALL, REBOOT (two steps), HOLD, the mode, START MISSION and FORCE ARM (choosing vehicles)
   through the overlay, and the overlay closing when the fleet empties; the resend fields; the panel's size and place
-  next to the multi-vehicle panel and below the camera controls (in a 560-pixel-high window too); the buttons staying
+  next to the multi-vehicle panel and below the camera controls (in a 560-pixel-high window too), and both vehicle
+  cards whole in a 1600×900 window without the multi-vehicle panel; the buttons staying
   put while a command retries; the 1.5 scale; the order of the command rows; the Cards and Table layouts with whole
   texts; the mode list reaching every mode; the Fleet view shortcut; the readiness pill and the reason balloon; the mute
   buttons; the firmware labels and warnings. Registered with `UT_REGISTER_TEST(FlyViewFleetPanelUITest,

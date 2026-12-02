@@ -177,12 +177,12 @@ fewer per file. The full entry of each file is in the area file named in parenth
    `applyRawValue()` only when it passed validation.
 8. `test/Vehicle/CMakeLists.txt` (+53 −0, vehicle). The fleet test sources (with the `FleetTestBase` helper) and their
    `add_qgc_test` lines, in alphabetical order among upstream's.
-9. `src/Vehicle/Vehicle.h` (+51 −0, vehicle). The declarations for row 4: the `Q_PROPERTY`s `audioMuted`,
-   `firmwareLabel`, `fleetFirmwareSupported`, `prearmReasons`, `prearmReasonsTime` and `sbc`, their signals, and the
-   test hooks under `QGC_UNITTEST_BUILD`.
-10. `src/FlyView/FlyViewWidgetLayer.qml` (+51 −1, views). The `FlyViewFleetPanel` (`id: fleetPanel`) above the
-    bottom-right controls, its occluder rectangle, the reduced `maximumHeight` of `topRightPanel`, and the duplicate
-    `MAV_SYSID` banner (`fleetDuplicateBanner`).
+9. `src/FlyView/FlyViewWidgetLayer.qml` (+52 −1, views). The `FlyViewFleetPanel` (`id: fleetPanel`) above the
+   bottom-right controls, its occluder rectangle, the reduced `maximumHeight` of `topRightPanel`, and the duplicate
+   `MAV_SYSID` banner (`id: duplicateBanner`, objectName `fleetDuplicateBanner`).
+10. `src/Vehicle/Vehicle.h` (+51 −0, vehicle). The declarations for row 4: the `Q_PROPERTY`s `audioMuted`,
+    `firmwareLabel`, `fleetFirmwareSupported`, `prearmReasons`, `prearmReasonsTime` and `sbc`, their signals, and the
+    test hooks under `QGC_UNITTEST_BUILD`.
 11. `android/res/drawable/ic_launcher_foreground.xml` (+50 −21, platform-and-build). The Android launcher icon redrawn
     with the BeSwarm logo; no code. On conflict keep the fork's file.
 12. `src/Vehicle/MultiVehicleManager.cc` (+48 −2, vehicle). Owns `FleetMessageModel` (`fleetMessages`) and
@@ -723,7 +723,7 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `src/FlyView/FlyViewGeoMap.qml` | modified | [views](merge-guide/views.md) | `0ce6fa090` |
 | `src/FlyView/FlyViewMap.qml` | modified | [views](merge-guide/views.md) | `69d03e8fe` |
 | `src/FlyView/FlyViewOccluders.qml` | modified | [views](merge-guide/views.md) | `7a11df075` |
-| `src/FlyView/FlyViewWidgetLayer.qml` | modified | [views](merge-guide/views.md) | `7a11df075`, `ae05a5dea`, `83120084e`, `84141be4a`, `54ddaa4bc`, `9722aef81`, `bdc441885` |
+| `src/FlyView/FlyViewWidgetLayer.qml` | modified | [views](merge-guide/views.md) | `7a11df075`, `ae05a5dea`, `83120084e`, `84141be4a`, `54ddaa4bc`, `9722aef81`, `bdc441885` and the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off` |
 | `src/FlyView/PreFlightSoundCheck.qml` | modified | [views](merge-guide/views.md) | `45a054b06` |
 | `src/GPS/Qml/GPSReceiverSettings.qml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `45a054b06` |
 | `src/GPS/Receiver/GPSReceiverMessages.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
@@ -826,8 +826,8 @@ its own hash. Section 9's coverage check confirms that every fork file has a row
 | `test/QmlUITests/FleetToolsUITest.h` | added | [views](merge-guide/views.md) | `2a0417e05`, `b2a874a44` |
 | `test/QmlUITests/FleetViewUITest.cc` | added | [views](merge-guide/views.md) | `b2a874a44`, `32e8bd2d4`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
 | `test/QmlUITests/FleetViewUITest.h` | added | [views](merge-guide/views.md) | `b2a874a44`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
-| `test/QmlUITests/FlyViewFleetPanelUITest.cc` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `e4470ffd4`, `4b52cd37e`, `c2bbb77a2`, `62a4f418c`, `292d33f26`, `59c59809c` |
-| `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c` |
+| `test/QmlUITests/FlyViewFleetPanelUITest.cc` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `e4470ffd4`, `4b52cd37e`, `c2bbb77a2`, `62a4f418c`, `292d33f26`, `59c59809c` and the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off` |
+| `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c` and the panel-column commit `fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off` |
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b351b5088`, `eab26d5b8`, `3f22ce359`, `069af61f2` |

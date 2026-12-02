@@ -102,9 +102,10 @@ posto no Fly por `src/FlyView/FlyViewWidgetLayer.qml`.
 
 #### Tamanho do painel
 
-O painel ocupa no máximo 45 % da altura da janela. Acima disso ele só cresce o bastante para mostrar um drone inteiro;
-os outros drones aparecem rolando a lista dentro do painel. Numa janela de 1600×900 cabe um cartão de cada vez: na
-imagem acima o painel diz "Fleet (2)", e o Vehicle 129 está logo abaixo, na rolagem.
+Com o painel multi-veículo do QGC ligado, os dois painéis dividem a coluna da direita: o da frota ocupa no máximo
+45 % da altura da janela e, acima disso, só cresce o bastante para mostrar um drone inteiro; os outros drones aparecem
+rolando a lista dentro do painel. Com o painel multi-veículo desligado, o painel da frota pode usar a coluna inteira,
+até os controles de câmera quando eles aparecem: numa janela de 1600×900 cabem os cartões dos dois drones.
 
 Com dois ou mais drones o QGC também mostra o seu painel multi-veículo no canto superior direito, e o painel da frota
 só sobe até onde esse painel deixa. Numa janela pequena sobra pouco espaço para a frota. Para dar a altura toda ao

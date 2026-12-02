@@ -36,6 +36,8 @@ namespace {
 constexpr int kFleetPanelWindowWidth = 1280;
 constexpr int kFleetPanelWindowHeight = 720;
 constexpr int kFleetPanelCompactWindowHeight = 560;
+constexpr int kFleetPanelWideWindowWidth = 1600;
+constexpr int kFleetPanelWideWindowHeight = 900;
 constexpr int kFleetPanelCameraControlsMinHeight = 100;
 
 // Where QGroundControl.saveBoolGlobalSetting() keeps the panel's expanded state (QGroundControlQmlGlobal, private)
@@ -768,6 +770,68 @@ void FlyViewFleetPanelUITest::_testFleetPanelStaysBelowCameraControls()
             };
             QTRY_VERIFY2_WITH_TIMEOUT(!fleetPanelSceneRect(column).intersects(fleetPanelSceneRect(fleetPanel)),
                                       qPrintable(description()), TestTimeout::mediumMs());
+        });
+}
+
+void FlyViewFleetPanelUITest::_testFleetPanelShowsTwoVehiclesWithoutMultiVehiclePanel()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Fact* const multiVehiclePanel = SettingsManager::instance()->appSettings()->enableMultiVehiclePanel();
+    const QVariant savedMultiVehiclePanel = multiVehiclePanel->rawValue();
+    const QVariant savedExpanded = fleetPanelStoredExpanded();
+    const QVariant savedLayout = fleetPanelStoredGlobal(kFleetPanelTableLayoutKey);
+    const auto restoreSettings = qScopeGuard([multiVehiclePanel, savedMultiVehiclePanel, savedExpanded, savedLayout] {
+        multiVehiclePanel->setRawValue(savedMultiVehiclePanel);
+        fleetPanelStoreExpanded(savedExpanded);
+        fleetPanelStoreGlobal(kFleetPanelTableLayoutKey, savedLayout);
+    });
+    multiVehiclePanel->setRawValue(false);
+    fleetPanelStoreExpanded(true);
+    fleetPanelStoreGlobal(kFleetPanelTableLayoutKey, false);
+
+    runWithMockLink(
+        [] { return MockLink::startAPMArduCopterMockLink(); },
+        [this](QPointer<MockLink>, Vehicle* firstVehicle) {
+            _window->resize(kFleetPanelWideWindowWidth, kFleetPanelWideWindowHeight);
+            QTRY_COMPARE_WITH_TIMEOUT(_rootItem->height(), qreal(kFleetPanelWideWindowHeight), TestTimeout::shortMs());
+
+            QPointer<MockLink> secondLink;
+            Vehicle* secondVehicle = nullptr;
+            _connectSecondArduCopter(secondLink, secondVehicle);
+            if (QTest::currentTestFailed()) {
+                return;
+            }
+            const auto disconnectSecondLink =
+                qScopeGuard([this, secondLink] { _disconnectSecondArduCopter(secondLink); });
+
+            // Without the multi-vehicle panel the fleet panel has the right column to itself, so both cards show whole
+            const auto shownHeights = [this, firstVehicle, secondVehicle] {
+                QStringList heights;
+                for (const Vehicle* const vehicle : {firstVehicle, secondVehicle}) {
+                    QQuickItem* const card =
+                        findVisibleItem(_rootItem, _vehicleObjectName(QStringLiteral("fleetVehicleRow_"), vehicle), 0);
+                    heights.append(card ? QStringLiteral("%1 of %2 px")
+                                              .arg(fleetPanelShownSceneRect(card).height())
+                                              .arg(card->height())
+                                        : QStringLiteral("no card"));
+                }
+                return heights;
+            };
+            const auto bothCardsWhole = [this, firstVehicle, secondVehicle] {
+                for (const Vehicle* const vehicle : {firstVehicle, secondVehicle}) {
+                    QQuickItem* const card =
+                        findVisibleItem(_rootItem, _vehicleObjectName(QStringLiteral("fleetVehicleRow_"), vehicle), 0);
+                    if (!card || (fleetPanelShownSceneRect(card).height() < card->height() - 1)) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            QTRY_VERIFY2_WITH_TIMEOUT(bothCardsWhole(), qPrintable(shownHeights().join(QStringLiteral(", "))),
+                                      TestTimeout::mediumMs());
         });
 }
 
