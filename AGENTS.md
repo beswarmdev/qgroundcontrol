@@ -120,3 +120,9 @@ commented-out code, or ambiguous TODOs.
 ---
 
 **Key Principle**: Match the style of code you're editing. See [CODING_STYLE.md](CODING_STYLE.md) for conventions and [CODING_STYLE.md#examples](CODING_STYLE.md#examples) for canonical Vehicle/Fact/QML snippets.
+
+## BeSwarm Fork
+
+This repository is the BeSwarm Vehicle GS fork of QGroundControl. A change to anything the fork added or changed
+(listed in `docs/beswarm/MERGE-GUIDE.md`) also updates `docs/beswarm/`: its entry in the merge guide and, when users
+see it, the developer guide `docs/beswarm/guia-do-desenvolvedor.md` and its screenshots.
