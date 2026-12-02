@@ -168,6 +168,7 @@ Item {
                 }
 
                 QGCLabel {
+                    objectName: "parameterEditor_compareHeaderSource"
                     Layout.preferredWidth: root._valueWidth
                     font.bold: true
                     elide: Text.ElideRight
@@ -180,6 +181,7 @@ Item {
 
                     Item {
                         id: columnHeader
+                        objectName: "parameterEditor_compareHeader_" + columnHeader.modelData.vehicleId
 
                         required property var modelData
 
@@ -285,6 +287,7 @@ Item {
                     }
 
                     QGCLabel {
+                        objectName: "parameterEditor_compareSource_" + rowDelegate.name
                         Layout.preferredWidth: root._valueWidth
                         Layout.alignment: Qt.AlignTop
                         elide: Text.ElideRight
@@ -364,6 +367,12 @@ Item {
                         small: true
                         text: qsTr("Set on all…")
                         onClicked: root.editor.openSetOnAll(compareModel.fact(rowDelegate.index, root._sourceId))
+                    }
+
+                    // The title row is only as wide as its columns: the rest of the width goes here, so each value
+                    // stays under its title instead of the columns spreading out
+                    Item {
+                        Layout.fillWidth: true
                     }
                 }
             }

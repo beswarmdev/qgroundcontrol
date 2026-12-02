@@ -586,6 +586,20 @@ void FleetMultiVehicleUITest::_testCompareTabAndSetOnAll()
             QTRY_COMPARE_WITH_TIMEOUT(cellState(), int(FleetParameterCompareModel::CellState::Different),
                                       TestTimeout::longMs());
 
+            // Each column title sits over the values of its column
+            const QString sourceTitleName = QStringLiteral("parameterEditor_compareHeaderSource");
+            const QString sourceValueName = QStringLiteral("parameterEditor_compareSource_%1").arg(kFleetUiParameter);
+            const QString titleNameB = QStringLiteral("parameterEditor_compareHeader_%1").arg(vehicleB->id());
+            for (const QString& name : {sourceTitleName, sourceValueName, titleNameB}) {
+                QVERIFY2(findVisibleItem(_rootItem, name, TestTimeout::shortMs()), qPrintable(name));
+            }
+            const auto sceneX = [this](const QString& objectName) {
+                const QQuickItem* const item = findVisibleItem(_rootItem, objectName, 0);
+                return item ? item->mapToScene(QPointF()).x() : -1.0;
+            };
+            QTRY_COMPARE_WITH_TIMEOUT(sceneX(sourceTitleName), sceneX(sourceValueName), TestTimeout::shortMs());
+            QTRY_COMPARE_WITH_TIMEOUT(sceneX(titleNameB), sceneX(cellName), TestTimeout::shortMs());
+
             QVERIFY(clickButton(QStringLiteral("parameterEditor_setOnAll_%1").arg(kFleetUiParameter)));
             QVERIFY2(waitForDialog(QStringLiteral("Set WP_SPD on all vehicles")), "Set on all dialog not shown");
             QQuickItem* const targetA =

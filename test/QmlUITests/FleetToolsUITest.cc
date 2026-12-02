@@ -510,6 +510,16 @@ void FleetToolsUITest::_testFleetLogsWindow()
             QVERIFY2(
                 _windowItem(logsWindow, QStringLiteral("fleetLogsRow_%1").arg(vehicle->id()), TestTimeout::mediumMs()),
                 "Vehicle row not listed in the fleet logs window");
+
+            // The whole drone name fits its column instead of running into the autopilot log column
+            const QQuickItem* const droneName =
+                _windowItem(logsWindow, QStringLiteral("fleetLogsDrone_%1").arg(vehicle->id()), TestTimeout::shortMs());
+            QVERIFY2(droneName, "Drone name not shown");
+            QTRY_VERIFY2_WITH_TIMEOUT(droneName->implicitWidth() <= droneName->width(),
+                                      qPrintable(QStringLiteral("The name is %1 px wide, its column %2 px")
+                                                     .arg(droneName->implicitWidth())
+                                                     .arg(droneName->width())),
+                                      TestTimeout::shortMs());
             QTRY_VERIFY_WITH_TIMEOUT(downloadButton->isEnabled(), TestTimeout::longMs());
 
             QVERIFY(_openFleetSection(QStringLiteral("operatorLog")));

@@ -555,9 +555,10 @@ One row per fork file, as `git diff --name-status 6eb58f084 master` lists them: 
 file or modified an upstream one, the area file that holds its entry, and the fork's commits on it, oldest first
 (`git log --reverse --format=%h 6eb58f084..master -- <path>`). Hashes have 9 characters, or 16 where the spell checker
 (`typos`) reads letters of the 9-character form as a misspelled word. The commit that wrote this index,
-`docs(beswarm): index every fork file in the merge guide`, and the commit that fixed the final review of the guides,
-`docs(beswarm): fix what the final review found`, are named by their subjects in the rows of the files they changed:
-a commit cannot cite its own hash. Section 9's coverage check confirms that every fork file has a row here.
+`docs(beswarm): index every fork file in the merge guide`, the commit that fixed the final review of the guides,
+`docs(beswarm): fix what the final review found`, and the column-fix commit, `fix(fleet): keep compare titles and
+drone names in their columns`, are named by their subjects in the rows of the files they changed: a commit cannot cite
+its own hash. Section 9's coverage check confirms that every fork file has a row here.
 
 | Path | Status | Area | Commits |
 | --- | --- | --- | --- |
@@ -609,7 +610,7 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
 | `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
-| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, the file-index commit `docs(beswarm): index every fork file in the merge guide` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, the file-index commit `docs(beswarm): index every fork file in the merge guide`, the final-review commit `docs(beswarm): fix what the final review found` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
 | `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550` and the final-review commit `docs(beswarm): fix what the final review found` |
 | `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
@@ -622,7 +623,7 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `docs/beswarm/imagens/09-fleet-messages.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/10-painel-mavsysid-repetido.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/11-fleet-parameters.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
+| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
 | `docs/beswarm/imagens/13-parametros-definir-em-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/14-fleet-parameterProfiles.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/15-config-beswarm-fleet.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
@@ -646,11 +647,11 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `docs/beswarm/imagens/33-fleet-flightSummary-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c` and the final-review commit `docs(beswarm): fix what the final review found` |
-| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, the file-index commit `docs(beswarm): index every fork file in the merge guide` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
+| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, the final-review commit `docs(beswarm): fix what the final review found` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, the file-index commit `docs(beswarm): index every fork file in the merge guide`, the final-review commit `docs(beswarm): fix what the final review found` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
 | `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217` and the final-review commit `docs(beswarm): fix what the final review found` |
-| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, the file-index commit `docs(beswarm): index every fork file in the merge guide` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, the file-index commit `docs(beswarm): index every fork file in the merge guide`, the final-review commit `docs(beswarm): fix what the final review found` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
 | `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
 | `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
@@ -712,7 +713,7 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `src/FlyView/FleetFlightEndedNotice.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `a5d18eaa2`, `610e15823` |
 | `src/FlyView/FleetGoNoGoWindow.qml` | added | [views](merge-guide/views.md) | `0feb070c1`, `0175853ff` |
 | `src/FlyView/FleetGroupsDialog.qml` | added | [views](merge-guide/views.md) | `338560c05` |
-| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` |
+| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
 | `src/FlyView/FleetMessagesWindow.qml` | added | [views](merge-guide/views.md) | `215fe860c` |
 | `src/FlyView/FleetOperatorLogWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` |
 | `src/FlyView/FleetProximityBanner.qml` | added | [views](merge-guide/views.md) | `0ce6fa090`, `bf73f4825` |
@@ -744,7 +745,7 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `src/PlanView/PlanView.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `f86c0ac92`, `9722aef81`, `71f8b47b3` |
 | `src/QGCApplication.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `src/QmlControls/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `bb03a13c7`, `d825993a9`, `22940799c` |
-| `src/QmlControls/FleetParameterCompare.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `22940799c`, `0175853ff` |
+| `src/QmlControls/FleetParameterCompare.qml` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `22940799c`, `0175853ff` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
 | `src/QmlControls/FleetParameterCompareModel.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `0d0dbc4cd`, `d825993a9`, `c3e1f9460`, `0175853ff` |
 | `src/QmlControls/FleetParameterCompareModel.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `0d0dbc4cd`, `d825993a9`, `c3e1f9460`, `0175853ff` |
 | `src/QmlControls/FleetParameterController.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `c99b3e530`, `eff0a268e`, `c3e1f9460`, `d48e69f67` |
@@ -817,11 +818,11 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |
 | `test/QmlUITests/FleetMissionUITest.cc` | added | [views](merge-guide/views.md) | `955d13b87`, `32e8bd2d4`, `292d33f26` |
 | `test/QmlUITests/FleetMissionUITest.h` | added | [views](merge-guide/views.md) | `955d13b87`, `292d33f26` |
-| `test/QmlUITests/FleetMultiVehicleUITest.cc` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96` |
+| `test/QmlUITests/FleetMultiVehicleUITest.cc` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
 | `test/QmlUITests/FleetMultiVehicleUITest.h` | added | [views](merge-guide/views.md) | `3f0b8eaf0`, `db01ebd96` |
 | `test/QmlUITests/FleetSbcColorsUITest.cc` | added | [views](merge-guide/views.md) | `05d285be3`, `00f63bcd0`, `069af61f2`, `f45cbf396` |
 | `test/QmlUITests/FleetSbcColorsUITest.h` | added | [views](merge-guide/views.md) | `05d285be3`, `069af61f2`, `f45cbf396` |
-| `test/QmlUITests/FleetToolsUITest.cc` | added | [views](merge-guide/views.md) | `2a0417e05`, `eab26d5b8`, `b2a874a44`, `32e8bd2d4` |
+| `test/QmlUITests/FleetToolsUITest.cc` | added | [views](merge-guide/views.md) | `2a0417e05`, `eab26d5b8`, `b2a874a44`, `32e8bd2d4` and the column-fix commit `fix(fleet): keep compare titles and drone names in their columns` |
 | `test/QmlUITests/FleetToolsUITest.h` | added | [views](merge-guide/views.md) | `2a0417e05`, `b2a874a44` |
 | `test/QmlUITests/FleetViewUITest.cc` | added | [views](merge-guide/views.md) | `b2a874a44`, `32e8bd2d4`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
 | `test/QmlUITests/FleetViewUITest.h` | added | [views](merge-guide/views.md) | `b2a874a44`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |

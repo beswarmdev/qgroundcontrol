@@ -653,16 +653,19 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetLogsWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** `c0f88575f` feat(flyview): add the fleet logs and operator log windows
+- **Commits:** the column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `c0f88575f`
+  feat(flyview): add the fleet logs and operator log windows
 - **Purpose:** a `Window` (objectName `fleetLogsWindow`, title "Fleet logs - <appName>") that downloads the latest
   flight of every vehicle through `FleetLogDownloader { id: downloader }`. Buttons `fleetLogsDownloadButton`
   (`downloadLatestFlight()`, off while `busy`), `fleetLogsCancelButton` (`cancel()`) and `fleetLogsOpenFolderButton`
   (`Qt.openUrlExternally("file:///" + folder)`). The list `fleetLogsList` on `downloader.vehicles` has one row per
-  vehicle (`fleetLogsRow_<id>`) with the autopilot log and the SBC logs, each with its text, its state (Listing,
-  Downloading, ✓, ✕, — from `FleetLogVehicle.State`) and a progress bar; the row `fleetLogsTlogRow` shows the copy of
-  the telemetry log (`tlogText`, `tlogDone`); "Saved to <folder>". `showLogs()` restores the geometry
-  (`FleetLogsWindowGeometry`) and shows the window.
-- **Why:** after a flight, the logs of the whole fleet in one folder with one click.
+  vehicle (`fleetLogsRow_<id>`) with the drone name (`fleetLogsDrone_<id>`) in a column as wide as the bold "Vehicle
+  255" (`TextMetrics` `droneNameMetrics`, at least 10 characters), the autopilot log and the SBC logs, each with its
+  text, its state (Listing, Downloading, ✓, ✕, — from `FleetLogVehicle.State`) and a progress bar; the row
+  `fleetLogsTlogRow` shows the copy of the telemetry log (`tlogText`, `tlogDone`); "Saved to <folder>". `showLogs()`
+  restores the geometry (`FleetLogsWindowGeometry`) and shows the window.
+- **Why:** after a flight, the logs of the whole fleet in one folder with one click. The drone column was 10
+  characters wide until the column-fix commit, and "Vehicle 128" ran into the autopilot log column.
 - **Registered in / depends on:** `src/FlyView/CMakeLists.txt`; one instance in `MainWindow.qml`
   (`mainWindow.showFleetLogs()`). Fork: `FleetLogDownloader` and `FleetLogVehicle` (planning-and-tools area),
   `BeSwarmFleetSettings.vehicleColor()`. Upstream: `QGCListView`, Qt Quick Controls `ProgressBar`,
@@ -1108,14 +1111,16 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/FleetToolsUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** `32e8bd2d4` test(fleet): scroll fleet items into unnamed Flickables until they settle; `b2a874a44`
-  test(fleet): cover the Fleet view, its pages and the proximity banner; `eab26d5b8` feat(fleet): build the SBC log
-  address from 100 + MAV_SYSID; `2a0417e05` test(fleet): cover go/no-go, profiles, fence and rally, and fleet logs
+- **Commits:** the column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `32e8bd2d4`
+  test(fleet): scroll fleet items into unnamed Flickables until they settle; `b2a874a44` test(fleet): cover the Fleet
+  view, its pages and the proximity banner; `eab26d5b8` feat(fleet): build the SBC log address from 100 + MAV_SYSID;
+  `2a0417e05` test(fleet): cover go/no-go, profiles, fence and rally, and fleet logs
 - **Purpose:** with ArduCopter MockLinks in a 1280×720 window: the Go/No-Go window opened from the panel (cells,
   detail popup); creating, comparing and applying a parameter profile in the compare tab; the fleet fence & rally panel
   of the Plan view; the Fleet logs and Operator log windows opened from the Fleet view, with the SBC log address
-  template cleared so the download never reaches the fleet network; Restart All from the Fleet view. Registered with
-  `UT_REGISTER_TEST(FleetToolsUITest, TestLabel::Integration)`.
+  template cleared so the download never reaches the fleet network, and the drone name (`fleetLogsDrone_<id>`) whole
+  in its column; Restart All from the Fleet view. Registered with `UT_REGISTER_TEST(FleetToolsUITest,
+  TestLabel::Integration)`.
 - **Why:** covers the fleet tools from their buttons to their windows.
 - **Registered in / depends on:** `test/QmlUITests/CMakeLists.txt` (`TIMEOUT 300`). Fork: `BeSwarmFleetSettings`
   (`setSbcLogUrlTemplate()`, `setCurrentProfile()`), `FleetParameterProfiles`, the windows' and panels' objectNames,
@@ -1142,14 +1147,15 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/FleetMultiVehicleUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** `db01ebd96` test(fleet): drop the Restart All test of the main menu; `3f0b8eaf0` test(fleet): cover fleet
-  messages, restart all and parameters
+- **Commits:** the column-fix commit `fix(fleet): keep compare titles and drone names in their columns`; `db01ebd96`
+  test(fleet): drop the Restart All test of the main menu; `3f0b8eaf0` test(fleet): cover fleet messages, restart all
+  and parameters
 - **Purpose:** with ArduCopter MockLinks (and one PX4): the fleet messages window's two tabs, filters, severity and
   text filters, "Only" and "Show all", "Clear"; that a saved geometry off every screen is ignored
   (`FleetMessagesWindowGeometry`, `FleetMessagesWindowTab` in group `QGCQml`, put back afterwards); "All vehicles…" in
   the toolbar's Vehicle Messages tab; the parameter editor's vehicle selector, the "Also apply to other vehicles"
-  section, the compare tab and "Set on all…". Registered with `UT_REGISTER_TEST(FleetMultiVehicleUITest,
-  TestLabel::Integration)`.
+  section, the compare tab (each column title at the same x as its values) and "Set on all…". Registered with
+  `UT_REGISTER_TEST(FleetMultiVehicleUITest, TestLabel::Integration)`.
 - **Why:** covers the windows and parameter tools that work across vehicles.
 - **Registered in / depends on:** `test/QmlUITests/CMakeLists.txt` (`TIMEOUT 300`). Fork: `FleetMessageModel`,
   `FleetParameterCompareModel`, the objectNames of `FleetMessagesWindow.qml`, `MainStatusIndicator.qml` and the

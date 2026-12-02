@@ -18,7 +18,7 @@ Window {
 
     readonly property string _geometryKey: "FleetLogsWindowGeometry"
     readonly property real _margin: ScreenTools.defaultFontPixelWidth
-    readonly property real _droneColumnWidth: ScreenTools.defaultFontPixelWidth * 10
+    readonly property real _droneColumnWidth: Math.max(ScreenTools.defaultFontPixelWidth * 10, Math.ceil(droneNameMetrics.advanceWidth) + 1 + _margin)
 
     function showLogs() {
         if (!visible) {
@@ -98,6 +98,14 @@ Window {
     }
 
     QGCPalette { id: qgcPal }
+
+    TextMetrics {
+        id: droneNameMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.defaultFontPointSize
+        font.bold: true
+        text: qsTr("Vehicle %1").arg(255)
+    }
 
     FleetLogDownloader { id: downloader }
 
@@ -206,6 +214,7 @@ Window {
                         spacing: root._margin
 
                         QGCLabel {
+                            objectName: "fleetLogsDrone_" + logRow.object.vehicleId
                             Layout.preferredWidth: root._droneColumnWidth - root._margin
                             Layout.alignment: Qt.AlignTop
                             font.bold: true
