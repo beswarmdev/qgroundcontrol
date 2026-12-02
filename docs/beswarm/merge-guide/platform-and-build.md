@@ -10,7 +10,8 @@ the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as
 `git log --format='%h %s' 6eb58f084..master -- <path>` prints them. The commit that wrote the file index of the main
-guide, `docs(beswarm): index every fork file in the merge guide`, is named by its subject in the entries of the files it
+guide, `docs(beswarm): index every fork file in the merge guide`, and the commit that fixed the final review of the
+guides, `docs(beswarm): fix what the final review found`, are named by their subjects in the entries of the files they
 changed: a commit cannot cite its own hash. One hash is written with 16 characters, `1f1dbe32ad100df2`: the lint's
 spell checker (`typos`) reads letters inside its 9-character form as a misspelled word and ignores hex runs of 16
 characters or more.
@@ -880,8 +881,9 @@ them current.
 ### `docs/beswarm/MERGE-GUIDE.md`
 
 - **Status:** added by the fork
-- **Commits:** `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule; and the file-index
-  commit `docs(beswarm): index every fork file in the merge guide`
+- **Commits:** the final-review commit `docs(beswarm): fix what the final review found`; the file-index commit
+  `docs(beswarm): index every fork file in the merge guide`; `fd1755972` docs(beswarm): add the merge guide entry point
+  and the AGENTS.md rule
 - **Purpose:** the entry point of the merge guide: the fork and its baseline (`6eb58f084`), the remotes, the four area
   files and their path patterns, the entry format, the merge procedure, the conflict hotspots, the registration points,
   the branding checklist, the verification after a merge, the upkeep with the coverage check, and the file index.
@@ -898,12 +900,16 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 
 - **Status:** added by the fork
 - **Commits:**
-  - `vehicle.md`: `c5abdf217` docs(beswarm): document the vehicle files for upstream merges
-  - `views.md`: `a7c4f82ed` docs(beswarm): document the view files for upstream merges; and the file-index commit
-    `docs(beswarm): index every fork file in the merge guide`
-  - `planning-and-tools.md`: `262a9b99c` docs(beswarm): document the planning and tool files for upstream merges
-  - `platform-and-build.md`: `85d0585b3` docs(beswarm): document the platform and build files for upstream merges;
-    and the file-index commit `docs(beswarm): index every fork file in the merge guide`
+  - `vehicle.md`: the final-review commit `docs(beswarm): fix what the final review found`; `c5abdf217`
+    docs(beswarm): document the vehicle files for upstream merges
+  - `views.md`: the final-review commit `docs(beswarm): fix what the final review found`; the file-index commit
+    `docs(beswarm): index every fork file in the merge guide`; `a7c4f82ed` docs(beswarm): document the view files for
+    upstream merges
+  - `planning-and-tools.md`: the final-review commit `docs(beswarm): fix what the final review found`; `262a9b99c`
+    docs(beswarm): document the planning and tool files for upstream merges
+  - `platform-and-build.md`: the final-review commit `docs(beswarm): fix what the final review found`; the file-index
+    commit `docs(beswarm): index every fork file in the merge guide`; `85d0585b3` docs(beswarm): document the platform
+    and build files for upstream merges
 - **Purpose:** one entry per fork file, in the format of section 1 of the main guide; a file belongs to the first area
   whose pattern matches its path (`^(src|test)/Vehicle/`, then
   `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`, then
@@ -917,7 +923,8 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 ### `docs/beswarm/guia-do-desenvolvedor.md`
 
 - **Status:** added by the fork
-- **Commits:** `e649b1550` docs(beswarm): add the developer guide with screenshots
+- **Commits:** the final-review commit `docs(beswarm): fix what the final review found`; `e649b1550` docs(beswarm): add
+  the developer guide with screenshots
 - **Purpose:** the developer guide, in Portuguese, for the team that flies and tests the fleet and also changes the code
   and builds the packages: what the fork is, each screen and feature it adds with its screenshots and where it lives in
   the code, and how to build, test with MockLink vehicles, package and take the screenshots again.
@@ -953,7 +960,8 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
 - **Status:** added by the fork
 - **Commits:** `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
 - **Purpose:** the 36 images of the developer guide, named `NN-<slug>.png`, where `NN` is the slug's position in the
-  tour's list `kDocsTourScreens` (the order of the guide, not the order the tour takes them in). They are RGB PNGs of
+  tour's list `kDocsTourScreens`, a fixed order that is neither the order of the guide nor the order the tour takes
+  them in; new screens are appended at the end so existing file names keep their numbers. They are RGB PNGs of
   the app with two ArduCopter MockLink vehicles, one image pixel per window point: the window is 1600×900 (1280×720 for
   `28-painel-720p.png`), small subjects are cropped (popups and menus with the fleet panel, dialogs to their box, the
   map icons to 560×360), the Go / No-Go board is resized to `kDocsTourBoardSize` (1300×320) before the grab, and the
@@ -962,9 +970,11 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
   10 MB budget: `du -ch docs/beswarm/imagens/*.png | tail -1` prints `7.7M`.
 - **Why:** the developer guide shows each fork screen as the committed code draws it.
 - **Registered in / depends on:** made by `BeSwarmDocsTourUITest` ([views.md](views.md)), whose list of slugs is
-  `kDocsTourScreens`. Run it on screen with `BESWARM_DOCS_SHOTS_DIR` set to this folder (section 9 of the main guide);
-  it first deletes the old `NN-*.png` there and then writes only the images: its notes, `tour-notes.txt` and
-  `tour-log.txt`, go to `%TEMP%\BeSwarmDocsTour-notes`, so there is nothing to move out of this folder before a commit.
+  `kDocsTourScreens`. Run it on screen, on Windows (it skips itself on other systems), with `BESWARM_DOCS_SHOTS_DIR`
+  set to this folder (section 9 of the main guide). It checks its save folder `C:\BeSwarmDocsTour` first and fails,
+  deleting nothing, when an earlier run left it; then it deletes the old `NN-*.png` in this folder and writes only the
+  images: its notes, `tour-notes.txt` and `tour-log.txt`, go to `%TEMP%\BeSwarmDocsTour-notes`, so there is nothing to
+  move out of this folder before a commit.
   The guide `docs/beswarm/guia-do-desenvolvedor.md` cites every image.
 - **Tests:** `BeSwarmDocsTourUITest` fails when a screen cannot be reached or is not captured.
 

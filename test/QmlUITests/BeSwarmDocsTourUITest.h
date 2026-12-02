@@ -19,8 +19,9 @@ class QQuickWindow;
 class Vehicle;
 
 /// Screenshots of docs/beswarm/guia-do-desenvolvedor.md: walks every fleet screen with two ArduCopter MockLinks and
-/// saves NN-<slug>.png into the folder named by BESWARM_DOCS_SHOTS_DIR (skipped without it). Fails, naming the
-/// screen, when a screen of the guide cannot be reached. Registered standalone: it never runs in ctest or CI.
+/// saves NN-<slug>.png into the folder named by BESWARM_DOCS_SHOTS_DIR (skipped without it, and on systems other than
+/// Windows). Fails, naming the screen, when a screen of the guide cannot be reached. Registered standalone: it never
+/// runs in ctest or CI.
 class BeSwarmDocsTourUITest : public QmlUITestBase
 {
     Q_OBJECT

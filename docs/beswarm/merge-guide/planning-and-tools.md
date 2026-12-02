@@ -3,7 +3,7 @@
 Part of the [BeSwarm merge guide](../MERGE-GUIDE.md). This file has one entry per fork file under `src/MissionManager/`,
 `src/PlanView/`, `src/QmlControls/`, `src/AnalyzeView/`, `src/AppSettings/`, `src/Settings/` and
 `test/MissionManager/`, compared with the fork base `6eb58f084`. Commits are listed newest first, as
-`git log --format='%h %s' 6eb58f084..HEAD -- <path>` prints them.
+`git log --format='%h %s' 6eb58f084..master -- <path>` prints them.
 
 ## Area summary
 

@@ -63,7 +63,8 @@ namespace {
 
 constexpr const char* kDocsTourShotsDirVariable = "BESWARM_DOCS_SHOTS_DIR";
 
-/// The screens of the guide, in the order of the guide: the number in each file name is the position in this list.
+/// The screens of the guide, in a fixed order: the number in each file name is the position in this list, so a new
+/// screen goes at the end and the existing file names keep their numbers.
 const QStringList kDocsTourScreens = {
     QStringLiteral("menu-principal"),
     QStringLiteral("painel-solo"),
@@ -314,6 +315,9 @@ void BeSwarmDocsTourUITest::cleanup()
 
 void BeSwarmDocsTourUITest::_tour()
 {
+#ifndef Q_OS_WIN
+    QSKIP("Windows only: the save folder of the tour sits at the root of the drive");
+#endif
     _outDir = qEnvironmentVariable(kDocsTourShotsDirVariable);
     if (_outDir.isEmpty()) {
         QSKIP("BESWARM_DOCS_SHOTS_DIR names no folder for the screenshots");
@@ -324,10 +328,11 @@ void BeSwarmDocsTourUITest::_tour()
     QVERIFY2(QDir().mkpath(_outDir), qPrintable(_outDir));
     _notesDir = QDir::temp().filePath(QString::fromLatin1(kDocsTourNotesFolderName));
     QVERIFY2(QDir().mkpath(_notesDir), qPrintable(_notesDir));
-    _clearShotsFolder();
+    // A save folder left by an earlier run fails the tour before any image of the guide is deleted
     if (!_useSaveFolder()) {
         return;
     }
+    _clearShotsFolder();
 
     // The window is moved and resized past what the screen allows, which Windows reports
     ignoreLogMessage("default", QtWarningMsg,
@@ -338,7 +343,7 @@ void BeSwarmDocsTourUITest::_tour()
     ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
 
-    // The upstream multi-vehicle panel takes the room the fleet panel needs to show both drones
+    // The upstream multi-vehicle panel takes the room the fleet panel needs to keep one vehicle whole in a short window
     SettingsManager::instance()->appSettings()->enableMultiVehiclePanel()->setRawValue(false);
 
     _useRealMapTiles();
@@ -1921,7 +1926,8 @@ void BeSwarmDocsTourUITest::_sectionFlightEnd()
     (void) _check(QTest::qWaitFor([this] { return _controller && !_controller->busy(); }, TestTimeout::longMs()),
                   QStringLiteral("LAND ALL finished"));
 
-    // MockLink does not descend: a takeoff to 0 m puts it back on the ground, where ArduPilot disarms by itself
+    // MockLink does not descend: a takeoff to 0 m puts it back on the ground, and the test disarms the vehicles as
+    // ArduPilot would after landing
     QSignalSpy endedSpy(FleetFlightRecorder::instance(), &FleetFlightRecorder::flightEnded);
     for (Vehicle* const vehicle : {_first, _second}) {
         vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */);

@@ -54,8 +54,6 @@ Fleet), entre Plan e Analyze.
 
 ![Menu principal com Fly, Plan, Fleet, Analyze, Configure, Settings e Close, e a versão do BeSwarm Vehicle GS](imagens/01-menu-principal.png)
 
-Mapas: Bing Maps, Microsoft.
-
 **No código:** o nome exibido é `QGC_APP_DISPLAY_NAME` em `cmake/CustomOptions.cmake`, usado por
 `src/QGCApplication.cc` (`setApplicationDisplayName`); o QML lê `QGroundControl.appName`. Os logos substituem os
 arquivos do QGC no mesmo lugar (`resources/QGCLogo*.svg`, `resources/icons/`, `deploy/`, `android/res/`). O item Fleet
@@ -68,6 +66,8 @@ O painel **Fleet** fica no canto inferior direito do Fly, acima da bússola, sem
 conectado (some com o vídeo em tela cheia). É dele que partem as ordens para a frota inteira.
 
 ![Fly com o painel da frota em Cards, dois drones no chão e o cartão do Vehicle 128](imagens/02-painel-solo.png)
+
+Mapas: Bing Maps, Microsoft.
 
 **Cabeçalho.**
 
@@ -451,7 +451,8 @@ dados do app, com uma pasta por drone; **Open folder** abre essa pasta. O result
 
 Na imagem os dois drones simulados mostram os estados vazios: o MockLink não lista log da controladora ("no logs on the
 vehicle"), e o teste apagou o endereço do SBC para não acessar a rede da frota ("no SBC log address"). Durante os
-testes o app não grava o log de telemetria, por isso a última linha diz "no telemetry log is being recorded".
+testes o app não grava o log de telemetria, por isso a linha "Ground station telemetry (all drones)" diz
+"no telemetry log is being recorded".
 
 ![Janela Fleet logs depois do download, com os estados vazios dos drones simulados](imagens/36-fleet-fleetLogs.png)
 
@@ -798,18 +799,18 @@ testes em Python dos serviços do SBC (`tools/tests/test_beswarm_sbc_logs.py` e
 
 As imagens deste guia vêm do teste de tela `BeSwarmDocsTourUITest` (`test/QmlUITests/BeSwarmDocsTourUITest.cc`). Ele
 é registrado com `UT_REGISTER_TEST_STANDALONE`, sem `add_qgc_test`: nunca roda no ctest nem no CI, só quando chamado
-pelo nome.
+pelo nome. Ele só roda no Windows; nos outros sistemas é pulado (`QSKIP`).
 
 1. Compile o build Debug (veja [Compilar](#compilar)).
-2. Apague a pasta `C:\BeSwarmDocsTour`, se sobrou de uma execução interrompida. O teste apaga as imagens antigas antes
-   de conferir essa pasta: com ela presente, ele falha e a pasta das imagens fica vazia. Se uma execução falhar,
-   `git checkout -- docs/beswarm/imagens` traz as imagens de volta.
+2. Apague a pasta `C:\BeSwarmDocsTour`, se sobrou de uma execução interrompida: com ela presente, o teste falha logo no
+   começo, antes de apagar qualquer imagem. Se uma execução falhar no meio, `git checkout -- docs/beswarm/imagens` traz
+   as imagens de volta.
 3. Num PowerShell na raiz do repositório, com as pastas `bin` do Qt e do GStreamer no `PATH`, aponte
    `BESWARM_DOCS_SHOTS_DIR` para o caminho absoluto de `docs/beswarm/imagens` e rode o teste na tela:
 
    ```powershell
    $env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'
-   $env:BESWARM_DOCS_SHOTS_DIR = 'C:\gits\qgroundcontrol\docs\beswarm\imagens'
+   $env:BESWARM_DOCS_SHOTS_DIR = (Resolve-Path docs\beswarm\imagens).Path
    $tourArgs = '--unittest:BeSwarmDocsTourUITest', '--onscreen', '--allow-multiple'
    $p = Start-Process -Wait -PassThru -NoNewWindow -FilePath build\Windows-debug\Debug\QGroundControl.exe `
        -ArgumentList $tourArgs
@@ -820,12 +821,12 @@ pelo nome.
 
 O que o teste faz:
 
-- Sem `BESWARM_DOCS_SHOTS_DIR` ele é pulado (`QSKIP`) e não cria nada.
-- No começo apaga da pasta de saída as imagens `NN-*.png` antigas e grava as novas como `NN-<nome>.png`, numeradas
-  pela ordem da lista `kDocsTourScreens`. Uma tela que não pôde ser capturada faz o teste falhar no fim, com a lista
-  "Screens of the guide failed".
+- Fora do Windows, ou sem `BESWARM_DOCS_SHOTS_DIR`, ele é pulado (`QSKIP`) e não cria nada.
 - Usa `C:\BeSwarmDocsTour` como pasta de dados do app, para que nenhuma janela mostre a pasta do usuário. A pasta não
   pode existir antes (passo 2) e é removida no fim.
+- Depois de criar essa pasta, apaga da pasta de saída as imagens `NN-*.png` antigas e grava as novas como
+  `NN-<nome>.png`, numeradas pela ordem da lista `kDocsTourScreens`. Uma tela que não pôde ser capturada faz o teste
+  falhar no fim, com a lista "Screens of the guide failed".
 - Grava as notas da execução em `%TEMP%\BeSwarmDocsTour-notes` (`tour-notes.txt` e `tour-log.txt`), nunca na pasta das
   imagens.
 - Baixa mapas reais do Bing (tipo Road) se houver internet; sem internet usa o fundo do simulador.
@@ -840,9 +841,10 @@ citada) e atualize o texto onde a tela mudou.
 
 O `AGENTS.md` termina com a regra do fork: toda mudança no que o fork acrescentou ou alterou atualiza `docs/beswarm/`:
 
-- a entrada do arquivo no guia de merge e a linha dele no índice (seção 9 do [`MERGE-GUIDE.md`](MERGE-GUIDE.md), com a
-  verificação de cobertura);
-- quando o usuário vê a mudança, este guia e as suas capturas. Uma tela nova ganha um nome em `kDocsTourScreens`, uma
-  etapa no `BeSwarmDocsTourUITest` e uma seção aqui.
+- a entrada do arquivo no guia de merge e a linha dele no índice (seções 9 e 10 do [`MERGE-GUIDE.md`](MERGE-GUIDE.md):
+  a regra e a verificação de cobertura na 9, o índice na 10);
+- quando o usuário vê a mudança, este guia e as suas capturas. Uma tela nova ganha um nome no fim de
+  `kDocsTourScreens`, para que as imagens que já existem mantenham o número, uma etapa no `BeSwarmDocsTourUITest` e uma
+  seção aqui.
 
 Os desenhos e planos de cada função do fork estão em `docs/superpowers/specs/` e `docs/superpowers/plans/`.

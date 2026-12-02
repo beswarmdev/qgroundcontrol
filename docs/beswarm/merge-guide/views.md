@@ -11,7 +11,8 @@ verification steps are in the main guide. Each **Commits** line lists the fork's
 ## Area summary
 
 The fleet's user interface is QML. The fork adds a fleet panel to the Fly view, a Fleet view, four windows of their own,
-three overlays over every view, and fleet colors and proximity circles on the maps. It changes upstream QML only where
+a proximity strip and a command confirmation over every view, a flight ended notice over the Fly view, and fleet colors
+and proximity circles on the maps. It changes upstream QML only where
 these enter the existing screens: `MainWindow.qml`, `FlyViewWidgetLayer.qml`, `FlyViewOccluders.qml`, the two Fly maps,
 `VehicleMapItem.qml` and two toolbar files. The C++ behind them (`BeSwarmFleetSettings`, `FleetCommandController`,
 `FleetProximityMonitor`, `FleetFlightRecorder` and the rest) is in [vehicle.md](vehicle.md); the Plan view panels, the
@@ -1189,7 +1190,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/BeSwarmDocsTourUITest.h`
 
 - **Status:** added by the fork
-- **Commits:** `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
+- **Commits:** the final-review commit `docs(beswarm): fix what the final review found`; `346a41b8e` test(docs): add the
+  BeSwarm docs screenshot tour
 - **Purpose:** declares `BeSwarmDocsTourUITest : QmlUITestBase` with the one test slot `_tour()`, the 18 section
   functions (`_sectionMainMenu()` to `_sectionAfterFlightWindows()`), the folder helpers (`_clearShotsFolder()`,
   `_useSaveFolder()`), the notes (`_note()`, `_check()`, `_dumpCapturedLog()`, written to `_notesDir`), the capture
@@ -1206,27 +1208,33 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/BeSwarmDocsTourUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
+- **Commits:** the final-review commit `docs(beswarm): fix what the final review found`; `346a41b8e` test(docs): add the
+  BeSwarm docs screenshot tour
 - **Purpose:** takes the screenshots of `docs/beswarm/guia-do-desenvolvedor.md`. Registered with
   `UT_REGISTER_TEST_STANDALONE(BeSwarmDocsTourUITest, TestLabel::Integration)`, so ctest and CI never run it.
-  - It writes into the folder named by the environment variable `BESWARM_DOCS_SHOTS_DIR` and skips itself (`QSKIP`)
-    without it. It first removes the old `NN-*.png` there, then saves one `NN-<slug>.png` per screen of
-    `kDocsTourScreens` (36 slugs, from `menu-principal` to `fleet-fleetLogs`), where `NN` is the slug's position in
-    that list (the order of the guide). A screen it cannot reach, or one not captured, fails the test with its name.
+  - It runs on Windows only: on other systems it skips itself (`QSKIP` under `#ifndef Q_OS_WIN`), since its save
+    folder at the root of the drive (below) cannot be created there. It writes into the folder named by the
+    environment variable `BESWARM_DOCS_SHOTS_DIR` and skips itself without it. Once the save folder is set up, it
+    removes the old `NN-*.png` from the shots folder, then saves one `NN-<slug>.png` per screen of `kDocsTourScreens`
+    (36 slugs, from `menu-principal` to `fleet-fleetLogs`), where `NN` is the slug's position in that list. The list
+    has a fixed order: append new screens at the end so existing file names keep their numbers. A screen it cannot
+    reach, or one not captured, fails the test with its name.
   - Its notes never go to the shots folder: `tour-notes.txt` (each step, OK or FAIL) and `tour-log.txt` (the captured
     log) are written to `_notesDir`, the folder `kDocsTourNotesFolderName` = "BeSwarmDocsTour-notes" in the system's
     temporary folder (`%TEMP%\BeSwarmDocsTour-notes` on Windows).
   - Two ArduCopter MockLinks with the companion parameters; a 1600×900 window (1280×720 for `painel-720p`); one image
     pixel per window point, cropped where the subject is small, RGB PNG at the strongest compression; an image is taken
     once its thumbnail stops changing for 1 s. The Go / No-Go board is resized to `kDocsTourBoardSize` (1300×320)
-    before its grab, and the upstream multi-vehicle panel is turned off so that the fleet panel shows both vehicles.
+    before its grab, and the upstream multi-vehicle panel is turned off so that the fleet panel can grow to keep one
+    vehicle whole in a short window.
   - The map uses the Road tiles of the map provider in the settings when a probe download works
     (`UnitTestTileGenerator::setForcedMissCount()` sends the cache misses to the network), else the simulator's
     placeholder tiles.
   - `_useSaveFolder()` points the application's save path at the fixed folder `kDocsTourSaveFolderName` =
     "BeSwarmDocsTour" at the root of the drive (`C:\BeSwarmDocsTour` on Windows), because the windows show that path:
-    the fleet flights, the operator log and the parameter profile go there. The tour fails at once when that folder
-    already exists (an earlier run left it) or would be inside the user's home folder; `cleanup()` removes it. The
+    the fleet flights, the operator log and the parameter profile go there. The tour fails at once, before it deletes
+    any image, when that folder already exists (an earlier run left it) or would be inside the user's home folder;
+    `cleanup()` removes it. The
     proximity alert's speech is silenced with `FleetProximityMonitor::setSpeakerForTest()`.
   - The tour drives the real UI: the main menu, the panel on the ground and in flight (after TAKEOFF ALL), the option
     and group dialogs with RTL layers, the SBC and arm-reason balloons (a pre-arm failure sent by the MockLink), a

@@ -202,8 +202,9 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
   places where the vehicle message list stores a message, so the fleet list shows the same messages, events included.
 - **Re-apply on conflict:** take upstream's file and re-add each hunk at its anchor: the mute connection with the other
   constructor connections; `_sbc = new VehicleSbc(this)` after `_commonInit(link)` in the link constructor only (the
-  offline editing vehicle has no SBC, and every use checks `_sbc`); the pre-arm timer and the `firmwareLabelChanged`
-  connections after the `_prearmErrorTimer` setup; the timer teardown in the destructor; the component 191 dispatch
+  offline editing vehicle has no SBC, and every use checks `_sbc`); the pre-arm timer, the `firmwareLabelChanged`
+  connections and the `armedChanged` connection that calls `_clearPrearmReasons()` when the vehicle arms, after the
+  `_prearmErrorTimer` setup; the timer teardown in the destructor; the component 191 dispatch
   after the link manager sees the message; the new function bodies; the early return in `_say()`; the two
   `statusTextLogged` emits next to the calls into `m_statusTextHandler`; the `setLastMessage()` call at the top of
   `_textMessageReceived()`; `_addPrearmReason(text)` inside the pre-arm branch, after the "Dropping preflight message
@@ -389,8 +390,10 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
 - **Why:** one object sends a command to every target vehicle and tracks each vehicle's result, so the panel can show
   per-vehicle progress and a vehicle that did not follow.
 - **Registered in / depends on:** `src/Vehicle/CMakeLists.txt`; instantiated once in `src/MainWindow/MainWindow.qml`
-  (`id: fleetCommandController`, exposed as `mainWindow.fleetController`), which binds `targetVehicleIds`,
-  `restrictToTargets` and `staggerIntervalMs` from `BeSwarmFleetSettings`.
+  (`id: fleetCommandController`, exposed as `mainWindow.fleetController`), which binds `targetVehicleIds` and
+  `restrictToTargets` to `mainWindow.fleetTargetIds` and `mainWindow.fleetRestrictToTargets` (computed from
+  `BeSwarmFleetSettings.target`, the groups and the multi-vehicle manager's `selectedVehicles`), and
+  `staggerIntervalMs` to `BeSwarmFleetSettings.takeoffLandMode` and `staggerIntervalSec`.
 - **Tests:** `FleetCommandControllerTest`; UI: `FlyViewFleetPanelUITest`, `FleetToolsUITest`,
   `FleetSbcColorsUITest::_testTargetGroupAndLayers`.
 

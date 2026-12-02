@@ -122,12 +122,13 @@ The git commands run in Git Bash; the build and test commands of section 8 run i
 
 5. Check what merged without conflicts too. The fork's added files call upstream APIs (each entry's
    **Registered in / depends on** line, and the hooks in section 6); an upstream rename breaks the build, or, in QML,
-   only the running app. Run the branding checks of section 7, build on Windows and run the tests of section 8
-   before committing.
+   only the running app. Before committing, build on Windows (section 8), then run the branding checks of section 7
+   (the last one runs the built app), then the tests of section 8.
 
-6. Commit the merge with `git commit` (the default `Merge remote-tracking branch 'upstream/master' ...` message passes
-   the commit-msg hook). Then update this guide (section 9) in a separate `docs(beswarm): ...` commit on the same
-   branch.
+6. Commit the merge with `git commit --no-edit --cleanup=strip`. The default
+   `Merge remote-tracking branch 'upstream/master' ...` message passes the commit-msg hook; `--cleanup=strip` drops the
+   commented `# Conflicts:` lines that git otherwise keeps in it when no editor opens. Then update this guide
+   (section 9) in a separate `docs(beswarm): ...` commit on the same branch.
 
 7. Do not merge the branch into `master` and do not push to `origin` without the maintainer's approval.
 
@@ -271,9 +272,9 @@ around them, re-add them: C++ fails to build without them, QML fails only at run
   `APMFirmwarePlugin`.
 - `OnboardLogController`: `setVehicle()`. `MAVLinkProtocol`: `flushCurrentLog()`.
 - `MockLink` and `MockConfiguration`: the simulated onboard computer and `boardUid` (test API).
-- QML: `mainWindow.fleetController`, `fleetConfirmOverlay`, `fleetTargetIds`, `fleetTargetWord`,
-  `fleetLinkLostAtMs` and the `show*` functions of row 1 in section 3; the `fleetPanel` rectangle of
-  `FlyViewOccluders.qml`.
+- QML: `mainWindow.fleetController`, `fleetConfirmOverlay`, `fleetTargetIds`, `fleetRestrictToTargets`,
+  `fleetTargetEmpty`, `fleetTargetWord`, `fleetLinkLostAtMs` and the `show*` functions of row 1 in section 3; the
+  `fleetPanel` rectangle of `FlyViewOccluders.qml`.
 
 ### Settings and stored data
 
@@ -292,7 +293,7 @@ around them, re-add them: C++ fails to build without them, QML fails only at run
   test is in `target_sources` and has an `add_qgc_test` line; its `.cc` registers it with `UT_REGISTER_TEST(...)`.
 - `BeSwarmDocsTourUITest` (the screenshots of the developer guide) is registered with `UT_REGISTER_TEST_STANDALONE`
   and has no `add_qgc_test`, like upstream's `GeoMapPerfUITest`, so ctest and CI never run it. It writes to the folder
-  in `BESWARM_DOCS_SHOTS_DIR` and skips itself without it.
+  in `BESWARM_DOCS_SHOTS_DIR`; it skips itself without that variable and on systems other than Windows.
 - `tools/tests/test_beswarm_sbc_logs.py` and `tools/tests/test_beswarm_sbc_status.py` are found by pytest; nothing
   registers them.
 
@@ -310,7 +311,7 @@ around them, re-add them: C++ fails to build without them, QML fails only at run
 
 The user sees "BeSwarm Vehicle GS"; the internal name stays "QGroundControl". The branding commits are `506def6a2`,
 `fb938f343`, `45a054b06`, `11ceb243f`, `3189e38ab` and `23727fef2`, listed by
-`git log --oneline 6eb58f084..master | grep branding`; the plan behind them is
+`git log --oneline 6eb58f084..master | grep '(branding)'`; the plan behind them is
 `docs/superpowers/plans/2026-11-09-beswarm-branding.md`.
 
 ### Where the brand lives
@@ -374,15 +375,17 @@ git diff --name-status master -- 'resources/QGCLogo*.svg' resources/icons deploy
     deploy/macos deploy/ios android/res
 ```
 
-Then run the app: the window title says "BeSwarm Vehicle GS" and the toolbar shows the BeSwarm logo.
+Then run the app built in section 8: the window title says "BeSwarm Vehicle GS" and the toolbar shows the BeSwarm
+logo.
 
 ## 8. Verification after a merge
 
-Run the branding checks of section 7 ("Checks after a merge"), build on Windows and run the tests before committing the
-merge (section 2, step 5). The Linux build is made from a commit, so it runs on the merge commit; run everything again
-on the final commit. Build and packaging details: `docs/superpowers/guides/windows-build-e-migracao.md` (Visual Studio 2022 Build Tools, Qt 6.12.0
-`msvc2022_64`, GStreamer, CMake and Ninja), `deploy/beswarm/README.md`, the `just` recipes in `tools/README.md` and the
-CMake presets in `cmake/README.md`.
+Build on Windows, then run the branding checks of section 7 ("Checks after a merge"), whose last step runs the built
+app, then the tests, before committing the merge (section 2, step 5). The Linux build is made from a commit, so it runs
+on the merge commit; run everything again on the final commit. Build and packaging details:
+`docs/superpowers/guides/windows-build-e-migracao.md` (Visual Studio 2022 Build Tools, Qt 6.12.0 `msvc2022_64`,
+GStreamer, CMake and Ninja), `deploy/beswarm/README.md`, the `just` recipes in `tools/README.md` and the CMake presets
+in `cmake/README.md`.
 
 ### Build on Windows
 
@@ -513,6 +516,9 @@ non-zero on any failure. The Linux AppImage gets the same boot test from `dist-l
   (section 10), in the same commit. A newly modified upstream file gets a new entry with a **Re-apply on conflict**
   line. When users see the change, the developer guide `docs/beswarm/guia-do-desenvolvedor.md` and its screenshots are
   updated too. The `## BeSwarm Fork` section at the end of `AGENTS.md` states this rule for every agent.
+- **Commit references.** A change names its own commit by its subject in the **Commits** line and the index row, since a
+  commit cannot cite its own hash; a later docs update may swap in the hash. Fork commits that the guides cite are
+  integrated by fast-forward, never squashed or rebased once published, so the hashes stay valid.
 - **The fork's files.** `git diff --name-status 6eb58f084 master` lists them (`A` added, `M` modified).
 - **Coverage check.** It prints nothing when every fork file has an entry in its area file and a row in the index
   (section 10 only, since the other sections of this file also name some paths):
@@ -549,7 +555,8 @@ One row per fork file, as `git diff --name-status 6eb58f084 master` lists them: 
 file or modified an upstream one, the area file that holds its entry, and the fork's commits on it, oldest first
 (`git log --reverse --format=%h 6eb58f084..master -- <path>`). Hashes have 9 characters, or 16 where the spell checker
 (`typos`) reads letters of the 9-character form as a misspelled word. The commit that wrote this index,
-`docs(beswarm): index every fork file in the merge guide`, is named by its subject in the rows of the files it changed:
+`docs(beswarm): index every fork file in the merge guide`, and the commit that fixed the final review of the guides,
+`docs(beswarm): fix what the final review found`, are named by their subjects in the rows of the files they changed:
 a commit cannot cite its own hash. Section 9's coverage check confirms that every fork file has a row here.
 
 | Path | Status | Area | Commits |
@@ -602,8 +609,8 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
 | `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
-| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972` and the file-index commit `docs(beswarm): index every fork file in the merge guide` |
-| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, the file-index commit `docs(beswarm): index every fork file in the merge guide` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550` and the final-review commit `docs(beswarm): fix what the final review found` |
 | `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
@@ -640,10 +647,10 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
 | `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` |
-| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c` |
-| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3` and the file-index commit `docs(beswarm): index every fork file in the merge guide` |
-| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217` |
-| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed` and the file-index commit `docs(beswarm): index every fork file in the merge guide` |
+| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, the file-index commit `docs(beswarm): index every fork file in the merge guide` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, the file-index commit `docs(beswarm): index every fork file in the merge guide` and the final-review commit `docs(beswarm): fix what the final review found` |
 | `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
 | `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
@@ -805,8 +812,8 @@ a commit cannot cite its own hash. Section 9's coverage check confirms that ever
 | `test/MissionManager/FleetGeoControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `b4a0d1b10` |
 | `test/MissionManager/FleetMissionControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `dc19a45b0`, `4c4bc69d9`, `8de0f2cbc` |
 | `test/MissionManager/FleetMissionControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `4c4bc69d9`, `8de0f2cbc` |
-| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e` |
-| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e` and the final-review commit `docs(beswarm): fix what the final review found` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e` and the final-review commit `docs(beswarm): fix what the final review found` |
 | `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |
 | `test/QmlUITests/FleetMissionUITest.cc` | added | [views](merge-guide/views.md) | `955d13b87`, `32e8bd2d4`, `292d33f26` |
 | `test/QmlUITests/FleetMissionUITest.h` | added | [views](merge-guide/views.md) | `955d13b87`, `292d33f26` |
