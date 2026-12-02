@@ -162,8 +162,9 @@ Item {
         case "timeLeft":
             return _batteryLow(vehicle) ? qgcPal.colorOrange : qgcPal.textPrimary
         case "nearest": {
+            // Red as the proximity alert is: vehicles parked side by side are no danger
             const nearest = _nearest(vehicle)
-            return nearest && nearest.distance < BeSwarmFleetSettings.proximityRadiusM ? qgcPal.colorRed : qgcPal.textPrimary
+            return nearest && nearest.inAlert === true ? qgcPal.colorRed : qgcPal.textPrimary
         }
         }
         return qgcPal.textPrimary
