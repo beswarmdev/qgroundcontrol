@@ -89,6 +89,8 @@ class FleetMissionController : public QObject
     Q_PROPERTY(QVariantList movedPaths READ movedPaths NOTIFY rowsChanged)
     Q_PROPERTY(QmlObjectListModel* results READ results CONSTANT)  ///< FleetMissionResult
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    /// Off while nobody looks at the checks: vehicle and plan changes then wait, and are recalculated once it is on
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
 
 public:
     explicit FleetMissionController(QObject* parent = nullptr);
@@ -119,6 +121,10 @@ public:
 
     bool busy() const { return _busy; }
 
+    bool active() const { return _active; }
+
+    void setActive(bool active);
+
     /// Offsets of the target vehicles, sorted by id, from BeSwarmFleetSettings (step or per vehicle)
     static QMap<int, QVector3D> offsetsFor(const QList<int>& sortedIds);
     /// Copies the items, moving the position items by east/north metres and adding up to their altitude; a landing
@@ -131,6 +137,7 @@ signals:
     void planChanged();
     void rowsChanged();
     void busyChanged();
+    void activeChanged();
     void finished(int done, int total);
 
 private:
@@ -156,6 +163,7 @@ private:
     bool _restrictToTargets = false;
     QmlObjectListModel* _results = nullptr;
     bool _busy = false;
+    bool _active = true;
     QTimer* _notifyTimer = nullptr;
     QList<QMetaObject::Connection> _planConnections;
     QList<QMetaObject::Connection> _fenceConnections;

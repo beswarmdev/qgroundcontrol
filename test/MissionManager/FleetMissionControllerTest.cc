@@ -353,6 +353,48 @@ void FleetMissionControllerTest::_testBlockLandingPointsTooClose()
     QVERIFY(controller.canSend());
 }
 
+void FleetMissionControllerTest::_testInactiveWaitsToRecalculate()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware not supported");
+    }
+
+    Vehicle* const a = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(a);
+    Vehicle* const b = _connectVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY(b);
+
+    const QGeoCoordinate home = _link(a)->homeCoordinate();
+    auto plan = _makePlan(home, {home.atDistanceAndAzimuth(50, 0), home.atDistanceAndAzimuth(100, 0)});
+    QVERIFY(plan);
+    BeSwarmFleetSettings::instance()->setMissionOffsetMode(QStringLiteral("perVehicle"));
+    _setOffset(static_cast<int>(a->id()), 0, 0, 0);
+    _setOffset(static_cast<int>(b->id()), 0, 0, 10);
+
+    FleetMissionController controller;
+    QVERIFY(controller.active());
+    controller.setPlan(plan.get());
+    QVERIFY(_checkTexts(controller, QStringLiteral("block")).isEmpty());
+
+    // Hidden panel: the vehicles move and the offsets change, and nothing is recalculated for it
+    QSignalSpy rowsSpy(&controller, &FleetMissionController::rowsChanged);
+    QVERIFY(rowsSpy.isValid());
+    QSignalSpy activeSpy(&controller, &FleetMissionController::activeChanged);
+    QVERIFY(activeSpy.isValid());
+    controller.setActive(false);
+    QCOMPARE(activeSpy.count(), 1);
+    emit a->coordinateChanged(a->coordinate());
+    emit b->coordinateChanged(b->coordinate());
+    _setOffset(static_cast<int>(b->id()), 0, 0, 1.5);
+    QVERIFY(!rowsSpy.wait(TestTimeout::shortMs()));
+
+    // Shown again: one recalculation with everything that changed meanwhile
+    controller.setActive(true);
+    QCOMPARE(activeSpy.count(), 2);
+    QCOMPARE(rowsSpy.count(), 1);
+    QCOMPARE(_checkTexts(controller, QStringLiteral("block")).size(), 1);
+}
+
 void FleetMissionControllerTest::_testWarnPathsCross()
 {
     if (!apmFirmwareSupported()) {

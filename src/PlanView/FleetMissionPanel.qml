@@ -131,6 +131,8 @@ Rectangle {
 
     FleetMissionController {
         id: missionController
+        // A hidden panel, or the Plan view not shown, recalculates nothing while the vehicles move
+        active: root.visible
         plan: root.planMasterController
         targetVehicleIds: mainWindow.fleetTargetIds
         restrictToTargets: mainWindow.fleetRestrictToTargets

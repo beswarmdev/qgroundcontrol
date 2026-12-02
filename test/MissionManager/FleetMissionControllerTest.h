@@ -30,6 +30,7 @@ private slots:
     void _testMinPathDistance();
     void _testBlockInsideRadius();
     void _testBlockLandingPointsTooClose();
+    void _testInactiveWaitsToRecalculate();
     void _testWarnPathsCross();
     void _testWarnOutsideFence();
     void _testSendToFleet();

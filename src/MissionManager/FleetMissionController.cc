@@ -358,7 +358,9 @@ void FleetMissionController::setTargetVehicleIds(const QVariantList& vehicleIds)
     if (_targetVehicleIds != vehicleIds) {
         _targetVehicleIds = vehicleIds;
         _dirty = true;
-        emit rowsChanged();
+        if (_active) {
+            emit rowsChanged();
+        }
     }
 }
 
@@ -367,14 +369,33 @@ void FleetMissionController::setRestrictToTargets(bool restrict)
     if (_restrictToTargets != restrict) {
         _restrictToTargets = restrict;
         _dirty = true;
-        emit rowsChanged();
+        if (_active) {
+            emit rowsChanged();
+        }
     }
+}
+
+void FleetMissionController::setActive(bool active)
+{
+    if (_active == active) {
+        return;
+    }
+
+    _active = active;
+    if (_active) {
+        // What changed while nobody looked is recalculated once, now
+        _dirty = true;
+        emit rowsChanged();
+    } else {
+        _notifyTimer->stop();
+    }
+    emit activeChanged();
 }
 
 void FleetMissionController::_invalidate()
 {
     _dirty = true;
-    if (!_notifyTimer->isActive()) {
+    if (_active && !_notifyTimer->isActive()) {
         _notifyTimer->start();
     }
 }
