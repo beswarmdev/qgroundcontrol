@@ -79,7 +79,7 @@ Rectangle {
             anchors.fill:       parent
             sourceSize.height:  parent.height
             visible:            showCOG()
-            rotation:           _courseOverGround
+            rotation:           isNaN(_courseOverGround) ? 0 : _courseOverGround
         }
 
         Image {
@@ -90,7 +90,7 @@ Rectangle {
             anchors.fill:       parent
             sourceSize.height:  parent.height
             visible:            showHeadingToNextWP()
-            rotation:           _headingToNextWP
+            rotation:           isNaN(_headingToNextWP) ? 0 : _headingToNextWP
         }
 
         // Launch location indicator
