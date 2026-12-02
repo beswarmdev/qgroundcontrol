@@ -184,24 +184,40 @@ Item {
         return ""
     }
 
-    function _cellColor(vehicle, key) {
+    /// Orange for a low battery and red for a vehicle in proximity alert, which a cell shows; null for no warning
+    function _warningColor(vehicle, key) {
+        if (!vehicle || vehicle.vehicleLinkManager.communicationLost) {
+            return null
+        }
+        switch (key) {
+        case "battery":
+        case "timeLeft":
+            return _batteryLow(vehicle) ? qgcPal.colorOrange : null
+        case "nearest": {
+            // Red as the proximity alert is: vehicles parked side by side are no danger
+            const nearest = _nearest(vehicle)
+            return nearest && nearest.inAlert === true ? qgcPal.colorRed : null
+        }
+        }
+        return null
+    }
+
+    /// The text color of a cell; a filled cell has its warning color behind the text, which then reads on it
+    function _cellColor(vehicle, key, filled) {
         if (!vehicle) {
             return qgcPal.textPrimary
         }
         if (vehicle.vehicleLinkManager.communicationLost) {
             return qgcPal.colorGrey
         }
-        switch (key) {
-        case "battery":
-        case "timeLeft":
-            return _batteryLow(vehicle) ? qgcPal.colorOrange : qgcPal.textPrimary
-        case "nearest": {
-            // Red as the proximity alert is: vehicles parked side by side are no danger
-            const nearest = _nearest(vehicle)
-            return nearest && nearest.inAlert === true ? qgcPal.colorRed : qgcPal.textPrimary
+        const warning = _warningColor(vehicle, key)
+        if (!warning) {
+            return qgcPal.textPrimary
         }
+        if (filled) {
+            return key === "nearest" ? qgcPal.mapWidgetBorderLight : qgcPal.mapWidgetBorderDark
         }
-        return qgcPal.textPrimary
+        return warning
     }
 
     implicitWidth: tableColumn.width
@@ -307,6 +323,9 @@ Item {
 
                                 required property var modelData
 
+                                // On the red of a row in alert a warning fills its cell, so its text stays readable
+                                readonly property var _fill: tableRow._inAlert ? root._warningColor(tableRow._vehicle, cell.modelData.key) : null
+
                                 objectName: root.cellNamePrefix !== "" && cell.modelData.key !== "vehicle" && tableRow._vehicle
                                             ? root.cellNamePrefix + tableRow._vehicle.id + "_" + cell.modelData.key
                                             : ""
@@ -317,11 +336,23 @@ Item {
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideRight
                                 font.pointSize: root.fontPointSize
-                                font.bold: cell.modelData.key === "vehicle"
-                                color: root._cellColor(tableRow._vehicle, cell.modelData.key)
+                                font.bold: cell.modelData.key === "vehicle" || cell._fill !== null
+                                color: root._cellColor(tableRow._vehicle, cell.modelData.key, cell._fill !== null)
                                 text: cell.modelData.key === "vehicle"
                                       ? (tableRow._vehicle ? qsTr("Vehicle %1").arg(tableRow._vehicle.id) : "")
                                       : root._cellText(tableRow._vehicle, cell.modelData.key, tableRow._lostSeconds)
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: root._cellPadding / 4
+                                    anchors.rightMargin: root._cellPadding / 4
+                                    anchors.topMargin: root._rowHeight * 0.1
+                                    anchors.bottomMargin: root._rowHeight * 0.1
+                                    z: -1
+                                    radius: ScreenTools.defaultBorderRadius
+                                    visible: cell._fill !== null
+                                    color: cell._fill !== null ? cell._fill : "transparent"
+                                }
                             }
                         }
                     }
