@@ -71,6 +71,9 @@ BeSwarmFleetSettings::BeSwarmFleetSettings(QObject* parent)
     _proximityRadiusM =
         qBound(kMinProximityRadiusM, settings.value(QStringLiteral("proximityRadiusM"), _proximityRadiusM).toDouble(),
                kMaxProximityRadiusM);
+    _commLostGraceSec =
+        qBound(kMinCommLostGraceSec, settings.value(QStringLiteral("commLostGraceSec"), _commLostGraceSec).toInt(),
+               kMaxCommLostGraceSec);
     const QString offsetMode = settings.value(QStringLiteral("missionOffsetMode"), _missionOffsetMode).toString();
     if (beSwarmOffsetModeKnown(offsetMode)) {
         _missionOffsetMode = offsetMode;
@@ -414,6 +417,16 @@ void BeSwarmFleetSettings::setProximityRadiusM(double value)
         _proximityRadiusM = radius;
         _save(QStringLiteral("proximityRadiusM"), _proximityRadiusM);
         emit proximityChanged();
+    }
+}
+
+void BeSwarmFleetSettings::setCommLostGraceSec(int value)
+{
+    const int seconds = qBound(kMinCommLostGraceSec, value, kMaxCommLostGraceSec);
+    if (_commLostGraceSec != seconds) {
+        _commLostGraceSec = seconds;
+        _save(QStringLiteral("commLostGraceSec"), _commLostGraceSec);
+        emit commLostGraceChanged();
     }
 }
 

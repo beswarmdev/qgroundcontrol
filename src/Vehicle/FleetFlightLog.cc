@@ -348,7 +348,10 @@ qint64 FleetFlightLog::graceEndMs() const
             lastLossMs = qMax(lastLossMs, record.lostAtMs);
         }
     }
-    return (lastLossMs < 0) ? -1 : (lastLossMs + kCommLostGraceMs);
+    if (lastLossMs < 0) {
+        return -1;
+    }
+    return lastLossMs + (BeSwarmFleetSettings::instance()->commLostGraceSec() * qint64(1000));
 }
 
 QJsonObject FleetFlightLog::toJson(bool incomplete) const

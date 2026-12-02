@@ -197,6 +197,35 @@ void BeSwarmFleetSettingsTest::_testProximityRadiusClamped()
     QCOMPARE(reloaded.proximityRadiusM(), BeSwarmFleetSettings::kMinProximityRadiusM);
 }
 
+void BeSwarmFleetSettingsTest::_testCommLostGrace()
+{
+    BeSwarmFleetSettings settings;
+    QCOMPARE(settings.commLostGraceSec(), 60);
+
+    QSignalSpy spy(&settings, &BeSwarmFleetSettings::commLostGraceChanged);
+    QVERIFY(spy.isValid());
+    settings.setCommLostGraceSec(30);
+    settings.setCommLostGraceSec(30);
+    QCOMPARE(spy.count(), 1);
+
+    BeSwarmFleetSettings reloaded;
+    QCOMPARE(reloaded.commLostGraceSec(), 30);
+
+    // The Fleet settings page states this range
+    settings.setCommLostGraceSec(1);
+    QCOMPARE(settings.commLostGraceSec(), 10);
+    settings.setCommLostGraceSec(100000);
+    QCOMPARE(settings.commLostGraceSec(), 600);
+
+    // A value stored out of range by hand is limited when it is read back
+    QSettings stored;
+    stored.beginGroup(kGroup);
+    stored.setValue(QStringLiteral("commLostGraceSec"), 0);
+    stored.endGroup();
+    BeSwarmFleetSettings fromStored;
+    QCOMPARE(fromStored.commLostGraceSec(), 10);
+}
+
 void BeSwarmFleetSettingsTest::_testMissionOffsets()
 {
     BeSwarmFleetSettings settings;

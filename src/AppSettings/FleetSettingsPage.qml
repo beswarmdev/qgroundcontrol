@@ -409,6 +409,52 @@ Rectangle {
                 color: qgcPal.warningText
                 text: qsTr("Common GPS is off by 1 to 3 m, so with a small radius the alert can sound when the vehicles are apart and stay quiet when they are close. For a small radius, use RTK.")
             }
+
+            QGCLabel {
+                Layout.topMargin: root._margins
+                text: qsTr("Fleet flight summary")
+                font.bold: true
+            }
+
+            QGCLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("When the links of armed vehicles drop, the fleet flight stays open this long in case a link comes back. If none comes back, the flight ends at the last loss.")
+            }
+
+            RowLayout {
+                spacing: ScreenTools.defaultFontPixelWidth
+
+                QGCLabel {
+                    text: qsTr("Wait for a lost link")
+                }
+
+                QGCTextField {
+                    objectName: "fleetSettings_commLostGrace"
+                    Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
+                    numericValuesOnly: true
+                    showUnits: true
+                    unitsLabel: qsTr("s")
+                    text: String(BeSwarmFleetSettings.commLostGraceSec)
+                    onEditingFinished: {
+                        const normalized = text.trim()
+                        const seconds = /^\d+$/.test(normalized) ? Number(normalized) : NaN
+                        // BeSwarmFleetSettings::kMinCommLostGraceSec and kMaxCommLostGraceSec, which QML cannot read
+                        if (seconds >= 10 && seconds <= 600) {
+                            BeSwarmFleetSettings.commLostGraceSec = seconds
+                        }
+                        // Shows the stored value again, which also turns down what was not a wait
+                        text = Qt.binding(() => String(BeSwarmFleetSettings.commLostGraceSec))
+                    }
+                }
+            }
+
+            QGCLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: qgcPal.textSecondary
+                text: qsTr("Whole seconds, from 10 to 600 s.")
+            }
         }
     }
 }

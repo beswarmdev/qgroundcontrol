@@ -68,11 +68,14 @@ void FleetFlightLogTest::init()
 
     _savedRadius = BeSwarmFleetSettings::instance()->proximityRadiusM();
     BeSwarmFleetSettings::instance()->setProximityRadiusM(2.0);
+    _savedCommLostGraceSec = BeSwarmFleetSettings::instance()->commLostGraceSec();
+    BeSwarmFleetSettings::instance()->setCommLostGraceSec(BeSwarmFleetSettings::kDefaultCommLostGraceSec);
 }
 
 void FleetFlightLogTest::cleanup()
 {
     BeSwarmFleetSettings::instance()->setProximityRadiusM(_savedRadius);
+    BeSwarmFleetSettings::instance()->setCommLostGraceSec(_savedCommLostGraceSec);
     FleetTestBase::cleanup();
 }
 
@@ -195,7 +198,7 @@ void FleetFlightLogTest::_testCommLostGraceEndsAtLoss()
     QVERIFY(!log.active());
     QVERIFY(!log.over(flightAt(105)));
     QVERIFY(!log.over(flightAt(164)));
-    QCOMPARE(log.graceEndMs(), flightAt(105) + FleetFlightLog::kCommLostGraceMs);
+    QCOMPARE(log.graceEndMs(), flightAt(165));
     QVERIFY(log.over(flightAt(165)));
 
     // None came back within the grace: the flight ends at the last loss
@@ -205,6 +208,19 @@ void FleetFlightLogTest::_testCommLostGraceEndsAtLoss()
     QCOMPARE(flightTotals(flight).value(QStringLiteral("lost")).toInt(), 2);
     QCOMPARE(flightVehicle(flight, 2).value(QStringLiteral("ended")).toString(),
              QStringLiteral("Comm lost at 14:31:45"));
+}
+
+void FleetFlightLogTest::_testCommLostGraceFollowsSetting()
+{
+    BeSwarmFleetSettings::instance()->setCommLostGraceSec(30);
+
+    FleetFlightLog log;
+    log.vehicleArmed(1, flightAt(0));
+    log.vehicleCommLost(1, flightAt(100));
+
+    QCOMPARE(log.graceEndMs(), flightAt(130));
+    QVERIFY(!log.over(flightAt(129)));
+    QVERIFY(log.over(flightAt(130)));
 }
 
 void FleetFlightLogTest::_testCommRegainedWithinGrace()

@@ -156,6 +156,7 @@ void FleetSbcColorsUITest::init()
     _savedTakeoffLandMode = fleet->takeoffLandMode();
     _savedLayerBaseM = fleet->layerBaseM();
     _savedLayerStepM = fleet->layerStepM();
+    _savedCommLostGraceSec = fleet->commLostGraceSec();
 
     // One send per vehicle, one second apart, so a command reaches its final status within a second
     FlyViewSettings* const settings = SettingsManager::instance()->flyViewSettings();
@@ -185,6 +186,7 @@ void FleetSbcColorsUITest::cleanup()
     fleet->setTakeoffLandMode(_savedTakeoffLandMode);
     fleet->setLayerBaseM(_savedLayerBaseM);
     fleet->setLayerStepM(_savedLayerStepM);
+    fleet->setCommLostGraceSec(_savedCommLostGraceSec);
     restoreFleetSettingsKeys(_savedSettingsKeys);
 
     FlyViewSettings* const settings = SettingsManager::instance()->flyViewSettings();
@@ -392,6 +394,7 @@ void FleetSbcColorsUITest::_testFleetSettingsPage()
     // A stored color gives MAV_SYSID 255, the longest id, its rows on the page
     constexpr int kLongestSysId = 255;
     BeSwarmFleetSettings::instance()->setVehicleColor(kLongestSysId, BeSwarmFleetSettings::autoPalette().at(1));
+    BeSwarmFleetSettings::instance()->setCommLostGraceSec(BeSwarmFleetSettings::kDefaultCommLostGraceSec);
 
     startUI();
     if (QTest::currentTestFailed()) {
@@ -456,5 +459,21 @@ void FleetSbcColorsUITest::_testFleetSettingsPage()
                            .arg(neighbour->objectName())
                            .arg(neighbourLeft())),
             TestTimeout::shortMs());
+    }
+
+    // The wait for a lost link takes whole seconds from 10 to 600 and turns down anything else
+    QQuickItem* const graceField =
+        findVisibleItem(_rootItem, QStringLiteral("fleetSettings_commLostGrace"), TestTimeout::shortMs());
+    QVERIFY2(graceField, "Lost link wait field not shown");
+    QCOMPARE(graceField->property("text").toString(), QStringLiteral("60"));
+    const auto enterGrace = [graceField](const QString& text) {
+        return graceField->setProperty("text", text) && QMetaObject::invokeMethod(graceField, "editingFinished");
+    };
+    QVERIFY(enterGrace(QStringLiteral("30")));
+    QCOMPARE(BeSwarmFleetSettings::instance()->commLostGraceSec(), 30);
+    for (const QString& rejected : {QStringLiteral("5"), QStringLiteral("601"), QStringLiteral("45.5")}) {
+        QVERIFY(enterGrace(rejected));
+        QCOMPARE(BeSwarmFleetSettings::instance()->commLostGraceSec(), 30);
+        QCOMPARE(graceField->property("text").toString(), QStringLiteral("30"));
     }
 }

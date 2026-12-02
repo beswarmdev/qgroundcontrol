@@ -17,6 +17,7 @@ private slots:
     void _testLostVehicleStops();
     void _testCommLostGraceEndsAtLoss();
     void _testCommRegainedWithinGrace();
+    void _testCommLostGraceFollowsSetting();
     void _testModeSegments();
     void _testEventsAndTotals();
     void _testIncompleteOnShutdown();
@@ -32,4 +33,5 @@ private slots:
 
 private:
     double _savedRadius = 0;
+    int _savedCommLostGraceSec = 0;
 };

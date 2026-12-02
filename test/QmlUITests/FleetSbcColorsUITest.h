@@ -61,6 +61,7 @@ private:
     QString _savedTakeoffLandMode;
     double _savedLayerBaseM = 0;
     double _savedLayerStepM = 0;
+    int _savedCommLostGraceSec = 0;
     QVariant _savedAttempts;
     QVariant _savedInterval;
 };

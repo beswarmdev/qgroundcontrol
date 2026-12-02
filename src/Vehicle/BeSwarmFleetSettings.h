@@ -50,6 +50,8 @@ class BeSwarmFleetSettings : public QObject
     Q_PROPERTY(
         bool proximityAlertEnabled READ proximityAlertEnabled WRITE setProximityAlertEnabled NOTIFY proximityChanged)
     Q_PROPERTY(double proximityRadiusM READ proximityRadiusM WRITE setProximityRadiusM NOTIFY proximityChanged)
+    /// How long an armed vehicle that lost its link keeps the fleet flight open, in case its link comes back
+    Q_PROPERTY(int commLostGraceSec READ commLostGraceSec WRITE setCommLostGraceSec NOTIFY commLostGraceChanged)
     /// "step" or "perVehicle"
     Q_PROPERTY(QString missionOffsetMode READ missionOffsetMode WRITE setMissionOffsetMode NOTIFY missionOffsetsChanged)
     Q_PROPERTY(double missionStepX READ missionStepX WRITE setMissionStepX NOTIFY missionOffsetsChanged)
@@ -160,6 +162,10 @@ public:
 
     void setProximityRadiusM(double value);
 
+    int commLostGraceSec() const { return _commLostGraceSec; }
+
+    void setCommLostGraceSec(int value);
+
     QString missionOffsetMode() const { return _missionOffsetMode; }
 
     void setMissionOffsetMode(const QString& value);
@@ -209,6 +215,9 @@ public:
     static constexpr double kDefaultProximityRadiusM = 2.0;
     static constexpr double kMinProximityRadiusM = 0.5;
     static constexpr double kMaxProximityRadiusM = 100.0;
+    static constexpr int kDefaultCommLostGraceSec = 60;
+    static constexpr int kMinCommLostGraceSec = 10;
+    static constexpr int kMaxCommLostGraceSec = 600;
     static constexpr double kDefaultMissionStepZ = 5.0;
     static constexpr double kMaxMissionOffsetM = 1000.0;  ///< each axis is clamped to ±this
 
@@ -221,6 +230,7 @@ signals:
     void profilesChanged();
     void groupsChanged();
     void proximityChanged();
+    void commLostGraceChanged();
     void missionOffsetsChanged();
 
 private:
@@ -257,6 +267,7 @@ private:
     QStringList _profileExclusions = defaultExclusions();
     bool _proximityAlertEnabled = true;
     double _proximityRadiusM = kDefaultProximityRadiusM;
+    int _commLostGraceSec = kDefaultCommLostGraceSec;
     QString _missionOffsetMode = QStringLiteral("step");
     double _missionStepX = 0;
     double _missionStepY = 0;

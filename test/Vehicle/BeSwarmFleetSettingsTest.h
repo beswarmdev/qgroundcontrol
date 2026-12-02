@@ -20,6 +20,7 @@ private slots:
     void _testSettingsPersist();
     void _testProximityDefaults();
     void _testProximityRadiusClamped();
+    void _testCommLostGrace();
     void _testMissionOffsets();
 
 private:
