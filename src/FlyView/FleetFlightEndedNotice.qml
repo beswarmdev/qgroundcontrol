@@ -23,15 +23,24 @@ Rectangle {
     function showFlight(fileName, totals) {
         const flight = FleetFlightRecorder.loadFlight(fileName)
         const seconds = typeof flight.durationSec === "number" ? flight.durationSec : totals.durationSec
-        const minutes = typeof seconds === "number" ? String(Math.round(seconds / 60)) : "—"
+        const alerts = totals.proximityAlerts !== undefined ? totals.proximityAlerts : 0
         _saved = fileName !== ""
-        _totalsText = qsTr("%1 min · %2 landed · %3 lost · %4 proximity alerts")
-                          .arg(minutes)
+        _totalsText = qsTr("%1 · %2 landed · %3 lost · %4")
+                          .arg(_durationText(seconds))
                           .arg(totals.landed !== undefined ? totals.landed : 0)
                           .arg(totals.lost !== undefined ? totals.lost : 0)
-                          .arg(totals.proximityAlerts !== undefined ? totals.proximityAlerts : 0)
+                          .arg(alerts === 1 ? qsTr("1 proximity alert") : qsTr("%1 proximity alerts").arg(alerts))
         _active = true
         hideTimer.restart()
+    }
+
+    /// As the Flight summary page shows a duration
+    function _durationText(seconds) {
+        if (typeof seconds !== "number") {
+            return "—"
+        }
+        const whole = Math.round(seconds)
+        return qsTr("%1 min %2 s").arg(Math.floor(whole / 60)).arg(whole % 60)
     }
 
     function dismiss() {

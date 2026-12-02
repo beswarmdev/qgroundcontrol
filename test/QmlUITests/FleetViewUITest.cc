@@ -1,5 +1,7 @@
 #include "FleetViewUITest.h"
 
+#include <tuple>
+
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -642,6 +644,36 @@ void FleetViewUITest::_testProximityBanner()
         QStringLiteral("Flight status"));
     QVERIFY(titleWithoutBanner);
     QCOMPARE(fleetViewSceneRect(titleWithoutBanner), titleWithBanner);
+
+    stopUI();
+}
+
+void FleetViewUITest::_testFlightEndedNotice()
+{
+    _startFleetUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    // The totals of the flight the recorder hands over when the save failed, so no file is read
+    QQuickItem* const notice = findItem(_rootItem, QStringLiteral("fleetFlightEndedNotice"));
+    QVERIFY(notice);
+    const auto showFlight = [notice](int seconds, int proximityAlerts) {
+        const QVariantMap totals = {{QStringLiteral("durationSec"), seconds},
+                                    {QStringLiteral("landed"), 2},
+                                    {QStringLiteral("lost"), 0},
+                                    {QStringLiteral("proximityAlerts"), proximityAlerts}};
+        return QMetaObject::invokeMethod(notice, "showFlight", Q_ARG(QVariant, QString()), Q_ARG(QVariant, totals));
+    };
+    const QString totalsName = QStringLiteral("fleetFlightEndedNotice_totals");
+    const QList<std::tuple<int, int, QString>> flights = {
+        {22, 1, QStringLiteral("0 min 22 s · 2 landed · 0 lost · 1 proximity alert")},
+        {1268, 2, QStringLiteral("21 min 8 s · 2 landed · 0 lost · 2 proximity alerts")},
+        {60, 0, QStringLiteral("1 min 0 s · 2 landed · 0 lost · 0 proximity alerts")}};
+    for (const auto& [seconds, proximityAlerts, expected] : flights) {
+        QVERIFY(showFlight(seconds, proximityAlerts));
+        QTRY_COMPARE_WITH_TIMEOUT(_itemTexts(totalsName), expected, TestTimeout::shortMs());
+    }
 
     stopUI();
 }

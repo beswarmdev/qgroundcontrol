@@ -19,7 +19,7 @@ class Vehicle;
 
 /// UI test for the Fleet view: its entry in the main menu, the twelve items of its side menu, the Flight status and
 /// Flight summary pages with and without vehicles and whole texts in their tables, the Mode for ALL list that scrolls,
-/// and the proximity banner shown above every view without covering controls.
+/// the proximity banner shown above every view without covering controls, and the notice of a fleet flight that ended.
 class FleetViewUITest : public QmlUITestBase
 {
     Q_OBJECT
@@ -33,6 +33,7 @@ private slots:
     void _testFlightStatusTable();
     void _testModeMenuReachesEveryMode();
     void _testProximityBanner();
+    void _testFlightEndedNotice();
     void _testFlightSummary();
     void _testSummaryShowsWholeTexts();
     void _testEmptyFleet();
