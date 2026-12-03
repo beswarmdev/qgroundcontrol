@@ -4,8 +4,8 @@ This file is part of the [BeSwarm upstream merge guide](../MERGE-GUIDE.md). It h
 path matches none of the patterns of the other three areas ([vehicle.md](vehicle.md), [views.md](views.md) and
 [planning-and-tools.md](planning-and-tools.md)): the build files, the application's display name, the fleet hooks in
 upstream classes outside those folders, the branding images, the Portuguese catalogues, the packaging and onboard
-computer (SBC) scripts, the repository's root files and the documentation. That is 137 files: 70 upstream files the
-fork modified and 67 files it added. Similar files share one entry that names each path (the icons, the screenshots,
+computer (SBC) scripts, the repository's root files, the documentation and the Windows fixes of upstream code and tests.
+That is 139 files: 72 upstream files the fork modified and 67 files it added. Similar files share one entry that names each path (the icons, the screenshots,
 the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
@@ -53,6 +53,12 @@ file.
 The tests of these hooks live in `test/Vehicle` and `test/QmlUITests`. The upstream tests that expect the rebranded
 messages (`ParameterManagerTest`, `InitialConnectTest`, `HashCheckTest`, `MAVLinkV1TrafficTest`,
 `GPSReceiverConnectionPolicyTest`) match parts of the text without the name, so they pass with either name.
+
+### Windows fixes
+
+Fixes of upstream code and tests that only Windows needs, found by running the full suite there, have a section of
+their own near the end of this file. They are not fork features: each could go upstream, and the merge drops a fix once
+upstream has its own.
 
 ### Outside the build
 
@@ -844,6 +850,40 @@ share with `VehicleSbc`.
   busy port raises an error, and `parse_args` reads the environment and refuses a missing folder.
 - **Why:** the log service exposes files on the fleet network.
 - **Registered in / depends on:** as `test_beswarm_sbc_status.py`.
+- **Tests:** itself.
+
+## Windows fixes of upstream code and tests
+
+Upstream's Linux CI runs the whole `Unit|Integration` suite; its Windows CI runs only the `Portable` tests and the
+GStreamer ones. Run on Windows (section 8 of the main guide), the full suite found upstream bugs that only Windows shows
+and upstream tests that assumed Linux, an English locale or a fast build. The fork fixes them in place. Each fix could
+go upstream as a pull request; once upstream has its own fix, the merge keeps upstream's version and drops the fork's.
+
+### `src/Utilities/FileSystem/QGCFileHelper.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs`
+- **What changed:** a new function in an anonymous namespace before `toLocalPath()`, `startsWithDriveLetter()`, is true
+  for a string whose first character is an ASCII letter and whose second is `:`. `toLocalPath(const QString&)` returns
+  such a string unchanged before it parses it as a `QUrl`, and `isLocalPath()` returns true for it, next to the Qt
+  resource check.
+- **Why:** `QUrl` reads the drive letter of `C:/dir/file` as the scheme `c`. On Windows `toLocalPath()` returned the path
+  with a lowercase drive letter (`GeoTagController` stored `c:/...` as its log file) and `isLocalPath()` called it
+  remote, so `QGCArchiveModel::setArchiveUrl()` refused every local archive, since `QUrl::toLocalFile()` returns a drive
+  path.
+- **Re-apply on conflict:** keep upstream's file and add the helper and the two checks. Drop them if upstream handles
+  drive letters itself (its version then passes the fork's checks in `QGCFileHelperTest`).
+- **Tests:** `QGCFileHelperTest` (`_testToLocalPathPlainPaths`, `_testIsLocalPath`, on every system); on Windows also
+  `GeoTagControllerTest` (`_propertyAccessorsTest`) and `QGCArchiveModelTest` (`_testArchiveUrl`).
+
+### `test/Utilities/FileSystem/QGCFileHelperTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs`
+- **What changed:** `_testToLocalPathPlainPaths()` checks that `C:/Users/test/file.txt` and `C:\Users\test\file.txt` come
+  back unchanged, and `_testIsLocalPath()` that both are local.
+- **Why:** they fail without the fix in `QGCFileHelper.cc` on every system, not only on Windows.
+- **Re-apply on conflict:** add the four checks to upstream's two functions.
 - **Tests:** itself.
 
 ## Repository files

@@ -308,6 +308,9 @@ void QGCFileHelperTest::_testToLocalPathPlainPaths()
     QCOMPARE(QGCFileHelper::toLocalPath(""), QString(""));
     // Qt resource paths should pass through
     QCOMPARE(QGCFileHelper::toLocalPath(":/resource/path"), QString(":/resource/path"));
+    // A Windows drive letter is not a URL scheme
+    QCOMPARE(QGCFileHelper::toLocalPath("C:/Users/test/file.txt"), QString("C:/Users/test/file.txt"));
+    QCOMPARE(QGCFileHelper::toLocalPath("C:\\Users\\test\\file.txt"), QString("C:\\Users\\test\\file.txt"));
 }
 
 void QGCFileHelperTest::_testToLocalPathFileUrls()
@@ -366,6 +369,8 @@ void QGCFileHelperTest::_testIsLocalPath()
     QVERIFY(QGCFileHelper::isLocalPath(":/resource/path"));
     QVERIFY(QGCFileHelper::isLocalPath("file:///path/to/file"));
     QVERIFY(QGCFileHelper::isLocalPath("qrc:/resource"));
+    QVERIFY(QGCFileHelper::isLocalPath("C:/Users/test/file.txt"));
+    QVERIFY(QGCFileHelper::isLocalPath("C:\\Users\\test\\file.txt"));
     // Empty path
     QVERIFY(!QGCFileHelper::isLocalPath(""));
     // Network URLs (not local)

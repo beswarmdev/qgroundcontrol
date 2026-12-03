@@ -271,6 +271,20 @@ bool hasSufficientDiskSpace(const QString &path, qint64 requiredBytes, double ma
 // URL/Path Utilities
 // ============================================================================
 
+namespace {
+
+/// QUrl reads the drive letter of "C:/dir" or "C:\dir" as a URL scheme
+bool startsWithDriveLetter(const QString& path)
+{
+    if (path.size() < 2 || path.at(1) != QLatin1Char(':')) {
+        return false;
+    }
+    const char16_t letter = path.at(0).unicode();
+    return (letter >= u'A' && letter <= u'Z') || (letter >= u'a' && letter <= u'z');
+}
+
+}  // namespace
+
 QString toLocalPath(const QString &urlOrPath)
 {
     if (urlOrPath.isEmpty()) {
@@ -279,6 +293,10 @@ QString toLocalPath(const QString &urlOrPath)
 
     // Already a Qt resource path in :/ format (qrc:// URLs need conversion below)
     if (urlOrPath.startsWith(QLatin1String(":/"))) {
+        return urlOrPath;
+    }
+
+    if (startsWithDriveLetter(urlOrPath)) {
         return urlOrPath;
     }
 
@@ -335,8 +353,8 @@ bool isLocalPath(const QString &urlOrPath)
         return false;
     }
 
-    // Qt resource paths are "local" (accessible via QFile)
-    if (isQtResource(urlOrPath)) {
+    // Qt resource paths and Windows drive paths are "local" (accessible via QFile)
+    if (isQtResource(urlOrPath) || startsWithDriveLetter(urlOrPath)) {
         return true;
     }
 
