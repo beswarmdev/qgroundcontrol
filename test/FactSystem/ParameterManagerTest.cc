@@ -159,7 +159,10 @@ void ParameterManagerTest::_requestListNoResponse()
     expectLogMessage("FactSystem.ParameterManager", QtWarningMsg,
                      QRegularExpression("did not respond to request for parameters"));
     // ParameterManager exhausts initial request retries in bounded test intervals and gives up
-    // without any progress bar updates or a parameter ready signal.
+    // without any progress bar updates or a parameter ready signal. The bound starts at the first
+    // request: the initial connect steps before it take longer in a Debug build.
+    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST) > 0,
+                             TestTimeout::mediumMs());
     QVERIFY_SIGNAL_WAIT(spyRequestFailed, ParameterManager::kTestMaxInitialRequestTimeMs);
     QCOMPARE(spyProgress.count(), 0);
     QCOMPARE(spyParamsReady.count(), 0);

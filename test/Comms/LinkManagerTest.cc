@@ -39,7 +39,9 @@ void LinkManagerTest::_reconnect()
 
 void LinkManagerTest::_expectUdpBindFailureLogs()
 {
-    expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("AddressInUseError")));
+    // Windows refuses a port that another socket holds for exclusive use with SocketAccessError
+    expectLogMessage("Comms.UDPLink", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("AddressInUseError|SocketAccessError")));
     expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to bind UDP socket")));
     expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Communication error")));
 }

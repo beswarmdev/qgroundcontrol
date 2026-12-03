@@ -1,7 +1,7 @@
 # BeSwarm merge guide: vehicle area
 
 This file is part of the [BeSwarm upstream merge guide](../MERGE-GUIDE.md). It has one entry for each fork file whose
-path matches `^(src|test)/Vehicle/`: 73 files, of which 11 are upstream files the fork modified and 62 are files the
+path matches `^(src|test)/Vehicle/`: 74 files, of which 12 are upstream files the fork modified and 62 are files the
 fork added. The entry format, the merge procedure and the verification steps are in the main guide. Each **Commits**
 line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master -- <path>` prints
 them. Three hashes are written with 16 characters, `a5daa07237079165`, `d8afb7ba78db041d` and `4beed2962c09364b`: the
@@ -1310,6 +1310,21 @@ is the exception: it has a public constructor and no `instance()`, so the QML en
 - **Registered in / depends on:** `test/Vehicle/CMakeLists.txt`; `FleetTestBase`; `MockLink` SBC test API
   (platform-and-build area); `BeSwarmFleetSettings`.
 - **Tests:** is the test of `VehicleSbc`.
+
+## Windows fix of an upstream test
+
+Like the other fixes of upstream tests that only Windows needs ([platform-and-build.md](platform-and-build.md)), this
+one could go upstream; once upstream has its own, the merge keeps upstream's version.
+
+### `test/Vehicle/ComponentInformation/ComponentInformationCacheTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **What changed:** `_basic_test()` reads the cached file inside a block, so the `QFile` closes before `_cleanup()`.
+- **Why:** Windows cannot delete an open file, so the cleanup left the cached data file of tag 0 behind, and
+  `_lru_test()` and `_multi_test()` then found that entry half there (data without meta) and failed.
+- **Re-apply on conflict:** close the file before upstream's `_cleanup()` call in `_basic_test()`.
+- **Tests:** itself.
 
 ## Tests of fleet classes from other areas
 

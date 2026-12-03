@@ -40,6 +40,8 @@ void BluetoothWorkerTest::init()
                                                        "Invalid address to remote address passed")));
     ignoreLogMessage("qt.bluetooth.darwin", QtWarningMsg,
                      QRegularExpression(QStringLiteral("no valid device found|Default Bluetooth controller is OFF")));
+    ignoreLogMessage("qt.bluetooth.windows", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Invalid/null remote device address")));
     ignoreLogMessage("Comms.Bluetooth.BluetoothBleWorker", QtWarningMsg,
                      QRegularExpression(QStringLiteral("BLE Controller error")));
     ignoreLogMessage("Comms.Bluetooth.BluetoothClassicWorker", QtWarningMsg,

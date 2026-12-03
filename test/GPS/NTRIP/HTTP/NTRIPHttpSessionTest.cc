@@ -132,6 +132,8 @@ void NTRIPHttpSessionTest::_retireFromDeliveryDetachesOwner()
     QVERIFY(session->open(caster.connectionConfig()).isEmpty());
     auto* connection = caster.waitForConnection();
     QVERIFY(connection && connection->peer);
+    // Closing a socket with an unread request resets the connection, which on Windows discards the response
+    QVERIFY(!connection->waitForRequest().isEmpty());
     const QByteArray response = "HTTP/1.1 200 OK\r\n\r\n" + QByteArray(2 * NTRIPHttpSession::READ_CHUNK_BYTES, 'x');
     QCOMPARE(connection->write(response), response.size());
     connection->disconnectFromHost();

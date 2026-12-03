@@ -1304,6 +1304,9 @@ void QGCCompressionTest::_testWindowsPathSeparators()
 
 void QGCCompressionTest::_testExtractArchiveToSymlinkedOutputPath()
 {
+#ifdef Q_OS_WIN
+    QSKIP("QFile::link makes a .lnk shortcut on Windows, not a directory symlink");
+#endif
     QTemporaryDir tempDir;
     const QString zipResource = QStringLiteral(":/unittest/manifest.json.zip");
     const QString realOutputDir = tempDir.path() + "/symlink_real_output";

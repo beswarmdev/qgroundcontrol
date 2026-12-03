@@ -5,8 +5,8 @@ path matches none of the patterns of the other three areas ([vehicle.md](vehicle
 [planning-and-tools.md](planning-and-tools.md)): the build files, the application's display name, the fleet hooks in
 upstream classes outside those folders, the branding images, the Portuguese catalogues, the packaging and onboard
 computer (SBC) scripts, the repository's root files, the documentation and the Windows fixes of upstream code and tests.
-That is 143 files: 76 upstream files the fork modified and 67 files it added. Similar files share one entry that names each path (the icons, the screenshots,
-the plans and designs).
+That is 150 files: 83 upstream files the fork modified and 67 files it added. Similar files share one entry that names
+each path (the icons, the screenshots, the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
 -- <path>` prints them. A commit that changes the guides cannot cite its own hash, so it names itself by its subject in
@@ -907,12 +907,16 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/Utilities/Compression/QGCCompressionTest.h` and `test/Utilities/Compression/QGCCompressionTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the wide-paths commit `fix(Compression): give libarchive wide paths on Windows`
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`; the wide-paths
+  commit `fix(Compression): give libarchive wide paths on Windows`
 - **What changed:** a new slot, `_testUnicodeArchivePath()`, declared after `_testUnicodePaths()`: it copies
   `:/unittest/manifest.json.zip` into a folder named `日本語_café` and extracts it from there.
+  `_testExtractArchiveToSymlinkedOutputPath()` skips itself on Windows (`#ifdef Q_OS_WIN`, `QSKIP`).
 - **Why:** upstream's tests extract only from Qt resources, which the code reads into memory, so none opened an archive
-  by a file name that the ANSI code page cannot hold.
-- **Re-apply on conflict:** add the slot and its function after `_testUnicodePaths()`.
+  by a file name that the ANSI code page cannot hold. On Windows `QFile::link()` makes a `.lnk` shortcut, which is no
+  directory symlink, so the symlink test failed its `isSymLink()` check instead of reaching its own skip.
+- **Re-apply on conflict:** add the slot and its function after `_testUnicodePaths()`, and the skip at the start of the
+  symlink test.
 - **Tests:** itself.
 
 ### `cmake/Helpers.cmake`
@@ -930,6 +934,90 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
   `string(APPEND _wrapper ...)` lines of the Windows branches with `\n`; upstream may have added lines of its own with
   `\r\n`.
 - **Tests:** `CMake.MoccacheLauncherStable` (configures a fixture twice and compares the scripts' mtimes).
+
+### `test/Comms/LinkManagerTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **What changed:** `_expectUdpBindFailureLogs()` expects `AddressInUseError|SocketAccessError` instead of
+  `AddressInUseError`.
+- **Why:** the test holds the port with `QAbstractSocket::DontShareAddress`, exclusive use on Windows, so the link's
+  bind fails there with `SocketAccessError` ("The address is protected").
+- **Re-apply on conflict:** widen the same pattern in upstream's `_expectUdpBindFailureLogs()`; upstream added many
+  tests to this file but kept that function.
+- **Tests:** itself (`_testUdpBindFailureDisconnects`, `_testUdpAutoConnectBindFailureReusesConfig`).
+
+### `test/Comms/Bluetooth/BluetoothWorkerTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **What changed:** `init()` also ignores the `qt.bluetooth.windows` warning "Invalid/null remote device address",
+  after the `qt.bluetooth.darwin` line.
+- **Why:** the Windows Bluetooth backend logs it when a worker connects without a device, like the BlueZ and Darwin
+  warnings that `init()` already ignores.
+- **Re-apply on conflict:** add the `ignoreLogMessage` call after upstream's `qt.bluetooth.darwin` one; upstream
+  extended the BlueZ pattern just above it.
+- **Tests:** itself (`_testConnectWhileConnectedWarns`).
+
+### `test/GPS/NTRIP/HTTP/NTRIPHttpSessionTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **What changed:** `_retireFromDeliveryDetachesOwner()` waits for the request (`connection->waitForRequest()`) before
+  the caster writes its response and closes, as `_responseEndsWithFinished()` does.
+- **Why:** a socket closed with an unread request resets the connection, and on Windows the client then loses the
+  response it had not read yet, so the test never saw the body.
+- **Re-apply on conflict:** add the `QVERIFY(!connection->waitForRequest().isEmpty())` line after the connection
+  check.
+- **Tests:** itself.
+
+### `test/GPS/Core/Protocols/GPSProtocolRuntimeTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **What changed:** in `_steadyStateDecodeDoesNotAllocate()`, the check `QCOMPARE(allocations.calls, size_t{0})` is
+  compiled only when `_ITERATOR_DEBUG_LEVEL` is undefined or 0.
+- **Why:** MSVC's checked iterators (on in Debug) give each standard container a 16-byte proxy on the heap: the decode
+  loop made 2000 allocations of 16 bytes, two per epoch, that a Release or GCC build does not make.
+- **Re-apply on conflict:** wrap upstream's allocation check in the same `#if`.
+- **Tests:** itself.
+
+### `test/Utilities/Platform/PlatformTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **What changed:** `_testInitializeSetsUnitTestEnvironment()` also saves and clears `QT_WIN_DEBUG_CONSOLE`, checks
+  `QT_ASSUME_STDERR_HAS_CONSOLE` and `QT_FORCE_STDERR_LOGGING` only on Unix outside Android, and checks
+  `QT_WIN_DEBUG_CONSOLE` = `attach` on Windows.
+- **Why:** `Platform::initialize()` sets the two stderr variables only under `Q_OS_UNIX` and sets
+  `QT_WIN_DEBUG_CONSOLE` on Windows; the test expected the Unix variables everywhere.
+- **Re-apply on conflict:** put the same `#if`/`#elif` around upstream's checks if `Platform.cc` still splits them so.
+- **Tests:** itself.
+
+### `test/VideoManager/VideoManagerTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **What changed:** `_testStreamStatsReachQml()` expects `1:05, ` followed by `QGC::bigSizeToString(2 * 1024 * 1024)`
+  instead of `1:05, 2.0MB`, and the file includes `QGCFormat.h`.
+- **Why:** `bigSizeToString()` uses the locale's decimal separator, so a Portuguese system shows `2,0MB`;
+  `GPSCorrectionsPanelTest` already builds its expected text the same way.
+- **Re-apply on conflict:** upstream moved this check to `test/VideoManager/Qml/VideoQmlTest.cc` (still `2.0MB` at
+  `upstream/master` of 2026-12-02): take upstream's files and make the same change in the moved check.
+- **Tests:** itself.
+
+### `test/FactSystem/ParameterManagerTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **What changed:** `_requestListNoResponse()` waits until the MockLink has received a `PARAM_REQUEST_LIST`
+  (`receivedMavlinkMessageCount()`, up to `TestTimeout::mediumMs()`) before it gives the retries their bound
+  (`ParameterManager::kTestMaxInitialRequestTimeMs`).
+- **Why:** the bound started when the vehicle appeared, but the initial connect requests the component information
+  first, which took 2.4 s in the Windows Debug build, and the retries alone need most of the 3.5 s.
+- **Re-apply on conflict:** upstream rewrote this test after the baseline: it steps a manual scheduler and waits for each
+  `PARAM_REQUEST_LIST` itself. Take upstream's version and drop the fork's change.
+- **Tests:** itself (shard `ParameterManagerTest.2`).
 
 ## Repository files
 

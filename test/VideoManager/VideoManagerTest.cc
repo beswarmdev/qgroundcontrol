@@ -12,6 +12,7 @@
 #include <QtTest/QSignalSpy>
 
 #include "MavlinkCameraControlInterface.h"
+#include "QGCFormat.h"
 #include "SettingsManager.h"
 #include "UVCCameraController.h"
 #include "VideoBackend.h"
@@ -736,7 +737,8 @@ void VideoManagerTest::_testStreamStatsReachQml()
     QVERIFY(showsText(group.get(), QStringLiteral("1.0 s")));
     QVERIFY(showsText(group.get(), QStringLiteral("Decoder restarts")));
     QVERIFY(showsText(group.get(), QStringLiteral("1:02:05")));
-    QVERIFY(showsText(group.get(), QStringLiteral("1:05, 2.0MB")));
+    // The size follows the locale's decimal separator
+    QVERIFY(showsText(group.get(), QStringLiteral("1:05, %1").arg(QGC::bigSizeToString(2 * 1024 * 1024))));
 
     // The same measurement again is no change, and the thermal stream's are its own.
     _primary->setStats(stats);

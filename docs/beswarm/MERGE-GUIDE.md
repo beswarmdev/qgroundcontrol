@@ -814,6 +814,11 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/Vehicle/VehicleSetup/JoystickComponentButtons.qml` | modified | [vehicle](merge-guide/vehicle.md) | `45a054b06` |
 | `src/Vehicle/VehicleSetup/VehicleConfigView.qml` | modified | [vehicle](merge-guide/vehicle.md) | `bb03a13c7` |
 | `src/qgc_version.h.in` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
+| `test/Comms/Bluetooth/BluetoothWorkerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
+| `test/Comms/LinkManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
+| `test/FactSystem/ParameterManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
+| `test/GPS/Core/Protocols/GPSProtocolRuntimeTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
+| `test/GPS/NTRIP/HTTP/NTRIPHttpSessionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/MissionManager/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `538b1fd80` |
 | `test/MissionManager/FleetGeoControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `cae1b8c07`, `b4a0d1b10` |
 | `test/MissionManager/FleetGeoControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `b4a0d1b10` |
@@ -836,12 +841,14 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
-| `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
+| `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` and the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
 | `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs` |
+| `test/Utilities/Platform/PlatformTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b351b5088`, `eab26d5b8`, `3f22ce359`, `069af61f2` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.h` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `3f22ce359`, `069af61f2` |
 | `test/Vehicle/CMakeLists.txt` | modified | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `eff8cbe6e`, `34b07e108`, `82f2c2b60`, `eff0a268e`, `8b871a5f7`, `0d0dbc4cd`, `835dcee0f`, `6caa218c1`, `71e8e58a4`, `c3e1f9460`, `12c286e54`, `d48e69f67`, `3f22ce359`, `4beed2962c09364b`, `db273cc27` |
+| `test/Vehicle/ComponentInformation/ComponentInformationCacheTest.cc` | modified | [vehicle](merge-guide/vehicle.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/Vehicle/FleetCommandControllerTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `f70d0589d`, `1957b178d`, `41f6be4bc`, `e4470ffd4`, `d8afb7ba78db041d`, `82f2c2b60`, `12c286e54`, `e15e056d8`, `3f22ce359`, `db273cc27`, `804c44f8f`, `86a444f84`, `c37ab5bdc` |
 | `test/Vehicle/FleetCommandControllerTest.h` | added | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `f70d0589d`, `1957b178d`, `41f6be4bc`, `d8afb7ba78db041d`, `82f2c2b60`, `12c286e54`, `e15e056d8`, `3f22ce359`, `db273cc27`, `804c44f8f`, `86a444f84`, `c37ab5bdc` |
 | `test/Vehicle/FleetDuplicateIdDetectorTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b0344d915` |
@@ -876,6 +883,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/Vehicle/VehiclePrearmReasonsTest.h` | added | [vehicle](merge-guide/vehicle.md) | `82f2c2b60` |
 | `test/Vehicle/VehicleSbcTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `835dcee0f` |
 | `test/Vehicle/VehicleSbcTest.h` | added | [vehicle](merge-guide/vehicle.md) | `835dcee0f` |
+| `test/VideoManager/VideoManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `tools/tests/test_beswarm_sbc_logs.py` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
 | `tools/tests/test_beswarm_sbc_status.py` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
 | `translations/qgc_json_pt_PT.ts` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `23727fef2` |
