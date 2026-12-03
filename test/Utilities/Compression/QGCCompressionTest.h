@@ -77,6 +77,7 @@ private slots:
     void _testExtractArchiveToSymlinkedOutputPath();
     void _testSpecialCharactersInPath();
     void _testUnicodePaths();
+    void _testUnicodeArchivePath();
 
     // Benchmarks (run with --benchmark flag)
     void _benchmarkExtractZip();

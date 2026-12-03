@@ -5,7 +5,7 @@ path matches none of the patterns of the other three areas ([vehicle.md](vehicle
 [planning-and-tools.md](planning-and-tools.md)): the build files, the application's display name, the fleet hooks in
 upstream classes outside those folders, the branding images, the Portuguese catalogues, the packaging and onboard
 computer (SBC) scripts, the repository's root files, the documentation and the Windows fixes of upstream code and tests.
-That is 139 files: 72 upstream files the fork modified and 67 files it added. Similar files share one entry that names each path (the icons, the screenshots,
+That is 142 files: 75 upstream files the fork modified and 67 files it added. Similar files share one entry that names each path (the icons, the screenshots,
 the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
@@ -884,6 +884,35 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
   back unchanged, and `_testIsLocalPath()` that both are local.
 - **Why:** they fail without the fix in `QGCFileHelper.cc` on every system, not only on Windows.
 - **Re-apply on conflict:** add the four checks to upstream's two functions.
+- **Tests:** itself.
+
+### `src/Utilities/Compression/QGClibarchive.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the wide-paths commit `fix(Compression): give libarchive wide paths on Windows`
+- **What changed:** on Windows (`#ifdef Q_OS_WIN`), the extraction loop sets each entry's output path with
+  `archive_entry_copy_pathname_w(entry, outputPath.toStdWString().c_str())` instead of
+  `archive_entry_set_pathname(entry, outputPath.toUtf8().constData())`, and `openArchiveForReading()` opens a file with
+  `archive_read_open_filename_w()` instead of `archive_read_open_filename()` with `toLocal8Bit()`. Other systems keep the
+  narrow calls; the result of the open is now held in `opened` for both branches.
+- **Why:** on Windows libarchive reads a narrow path in the ANSI code page. The UTF-8 output path put the files of any
+  folder with a non-ASCII name in a different folder, with a garbled name, and an archive whose path the ANSI code page
+  cannot hold did not open.
+- **Re-apply on conflict:** keep upstream's file and put the two `#ifdef Q_OS_WIN` branches back around the calls that
+  set the entry path and open the file. Drop them if upstream passes wide or UTF-8 paths itself (its version then passes
+  `_testUnicodePaths` and `_testUnicodeArchivePath` on Windows).
+- **Tests:** `QGCCompressionTest` (`_testUnicodePaths`, which upstream already had, and the fork's
+  `_testUnicodeArchivePath`), both failing on Windows without the fix.
+
+### `test/Utilities/Compression/QGCCompressionTest.h` and `test/Utilities/Compression/QGCCompressionTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the wide-paths commit `fix(Compression): give libarchive wide paths on Windows`
+- **What changed:** a new slot, `_testUnicodeArchivePath()`, declared after `_testUnicodePaths()`: it copies
+  `:/unittest/manifest.json.zip` into a folder named `日本語_café` and extracts it from there.
+- **Why:** upstream's tests extract only from Qt resources, which the code reads into memory, so none opened an archive
+  by a file name that the ANSI code page cannot hold.
+- **Re-apply on conflict:** add the slot and its function after `_testUnicodePaths()`.
 - **Tests:** itself.
 
 ## Repository files

@@ -467,7 +467,12 @@ bool extractArchiveEntries(struct archive* a, const QString& outputDirectoryPath
         }
         // Note: symlinks don't have meaningful permissions on most systems
 
+#ifdef Q_OS_WIN
+        // libarchive reads a narrow path in the ANSI code page on Windows
+        archive_entry_copy_pathname_w(entry, outputPath.toStdWString().c_str());
+#else
         archive_entry_set_pathname(entry, outputPath.toUtf8().constData());
+#endif
 
         // Create parent directories and track newly created ones
         trackAndCreateParentDirs(outputPath, canonicalOutputDir, existingDirs, createdDirs);
@@ -730,8 +735,15 @@ bool openArchiveForReading(struct archive* a, const QString& filePath, QByteArra
         }
     } else {
         // Stream directly from file (memory efficient)
-        if (archive_read_open_filename(a, filePath.toLocal8Bit().constData(),
-                                       QGCFileHelper::optimalBufferSize(filePath)) != ARCHIVE_OK) {
+#ifdef Q_OS_WIN
+        // The ANSI code page of a narrow path cannot hold every file name
+        const int opened = archive_read_open_filename_w(a, filePath.toStdWString().c_str(),
+                                                        QGCFileHelper::optimalBufferSize(filePath));
+#else
+        const int opened = archive_read_open_filename(a, filePath.toLocal8Bit().constData(),
+                                                      QGCFileHelper::optimalBufferSize(filePath));
+#endif
+        if (opened != ARCHIVE_OK) {
             qCWarning(QGClibarchiveLog) << "Failed to open file:" << filePath << archive_error_string(a);
             return false;
         }

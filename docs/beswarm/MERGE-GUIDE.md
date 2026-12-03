@@ -772,6 +772,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/Toolbar/MainStatusIndicator.qml` | modified | [views](merge-guide/views.md) | `215fe860c` |
 | `src/Toolbar/RestartAllDialog.qml` | added | [views](merge-guide/views.md) | `8edd374b5` |
 | `src/Toolbar/SelectViewDropdown.qml` | modified | [views](merge-guide/views.md) | `8edd374b5`, `c0f88575f`, `9722aef81` |
+| `src/Utilities/Compression/QGClibarchive.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
 | `src/Utilities/FileSystem/QGCFileHelper.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs` |
 | `src/Utilities/Platform/Platform.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `src/Utilities/QGCVersionCheck.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
@@ -834,6 +835,8 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
+| `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
+| `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
 | `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b351b5088`, `eab26d5b8`, `3f22ce359`, `069af61f2` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.h` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `3f22ce359`, `069af61f2` |

@@ -1374,6 +1374,19 @@ void QGCCompressionTest::_testUnicodePaths()
     QVERIFY(QFile::exists(cyrillicDir + "/manifest.json"));
 }
 
+void QGCCompressionTest::_testUnicodeArchivePath()
+{
+    QTemporaryDir tempDir;
+    const QString archiveDir = tempDir.path() + QString::fromUtf8("/日本語_café");
+    QVERIFY(QDir().mkpath(archiveDir));
+    const QString archivePath = archiveDir + QStringLiteral("/manifest.json.zip");
+    QVERIFY(QFile::copy(QStringLiteral(":/unittest/manifest.json.zip"), archivePath));
+
+    const QString outputDir = tempDir.path() + QStringLiteral("/output");
+    QVERIFY(QGCCompression::extractArchive(archivePath, outputDir));
+    QVERIFY(QFile::exists(outputDir + QStringLiteral("/manifest.json")));
+}
+
 // ============================================================================
 // Benchmarks
 // ============================================================================
