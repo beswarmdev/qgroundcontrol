@@ -985,7 +985,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/QmlUITestBase.cc`
 
 - **Status:** modified upstream file
-- **Commits:** `32e8bd2d4` test(fleet): scroll fleet items into unnamed Flickables until they settle
+- **Commits:** the UI-test-warnings commit `test(QmlUITests): ignore the benign warnings of offscreen UI tests`;
+  `32e8bd2d4` test(fleet): scroll fleet items into unnamed Flickables until they settle
 - **What changed:** `scrollIntoView(item, flickableObjectName)` now finds the Flickable by name and returns
   `_scrollIntoFlickable(item, flickable, flickableObjectName)`; the rest of its old body (scroll until the item's
   centre stays inside the clickable region, else `QTest::qFail("scrollIntoView: item never settled inside flickable
@@ -993,13 +994,26 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
   `scrollIntoAncestorFlickable(item)` walks `parentItem()` up to the first `QQuickFlickable`, returns true when none
   holds the item, and names an unnamed Flickable "holding <item objectName>". The two deleted lines join the `qFail`
   message into one line.
+  `startUI()` also ignores three warnings: "This plugin does not support raise()" next to upstream's
+  `propagateSizeHints` one; the `Utilities.QGCStateMachine` warning `Timeout ".*WaitForParamResponseState"`; and,
+  after the window is exposed, only when its renderer interface is not RHI based, "QPainterPath::moveTo: Adding point
+  with invalid coordinates".
 - **Why:** most fleet items sit in Flickables without an `objectName` (the Fleet view pages, the panel's lower rows,
-  the Plan view fleet panels), which `scrollIntoView()` cannot find.
+  the Plan view fleet panels), which `scrollIntoView()` cannot find. The three warnings failed the strict mode of UI
+  tests run under ctest on Windows, where they use the offscreen platform and the software renderer: the offscreen
+  platform cannot raise the fleet windows; unit tests wait 50 ms for a parameter response, which a debug build drawing
+  the UI in software misses, so the parameter manager asks again (`ParameterManagerTest` ignores the same warning);
+  and the software renderer paints the QtGraphs line series with `QPainterPath`, which warns about the NaN points that
+  `TerrainProfile` puts between two segments to break the line, where the RHI renderers skip them silently.
 - **Re-apply on conflict:** if upstream rewrites `scrollIntoView()`, keep a helper that scrolls an item into a given
   Flickable until it settles, and rebuild `scrollIntoAncestorFlickable()` on it; `FlyViewFleetPanelUITest`,
   `FleetMissionUITest`, `FleetToolsUITest`, `FleetViewUITest` and `BeSwarmDocsTourUITest` call it. If upstream adds an
-  equivalent, switch those callers to it and drop the fork's function.
-- **Tests:** those five tests, and every upstream UI test that calls `scrollIntoView()`.
+  equivalent, switch those callers to it and drop the fork's function. Keep the three ignored warnings next to
+  upstream's own ignores in `startUI()`.
+- **Tests:** those five tests, and every upstream UI test that calls `scrollIntoView()`. Under ctest on Windows these
+  failed on the three warnings before: `PX4VehicleConfigUITest`, `APMVehicleConfigUITest`,
+  `PX4SensorsCalibrationUITest`, `AppCloseWarningUITest`, `PlanViewUITest`, `PlanPanelUITest`, `PlanViewLayerUITest`,
+  `FlyViewGeoUITest`, `FleetToolsUITest`, `FleetMultiVehicleUITest`, `FleetViewUITest` and `FlyViewFleetPanelUITest`.
 
 ## `test/QmlUITests`: an upstream UI test
 
