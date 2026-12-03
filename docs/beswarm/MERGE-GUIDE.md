@@ -726,11 +726,11 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/FlyView/FleetArmReasonPopup.qml` | added | [views](merge-guide/views.md) | `cddd6f0ae` |
 | `src/FlyView/FleetConfirmOverlay.qml` | added | [views](merge-guide/views.md) | `6a7b8d70c`, `cddd6f0ae`, `cdf1b5adb`, `ff2dc0014`, `579b2e170`, `7bd7b02e5`, `86a444f84`, `c37ab5bdc` |
 | `src/FlyView/FleetFlightEndedNotice.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `a5d18eaa2`, `610e15823` |
-| `src/FlyView/FleetGoNoGoWindow.qml` | added | [views](merge-guide/views.md) | `0feb070c1`, `0175853ff` |
+| `src/FlyView/FleetGoNoGoWindow.qml` | added | [views](merge-guide/views.md) | `0feb070c1`, `0175853ff` and the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window` |
 | `src/FlyView/FleetGroupsDialog.qml` | added | [views](merge-guide/views.md) | `338560c05` |
-| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f`, `122505dc4`, `60a2ec94c` |
-| `src/FlyView/FleetMessagesWindow.qml` | added | [views](merge-guide/views.md) | `215fe860c` |
-| `src/FlyView/FleetOperatorLogWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` |
+| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f`, `122505dc4`, `60a2ec94c` and the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window` |
+| `src/FlyView/FleetMessagesWindow.qml` | added | [views](merge-guide/views.md) | `215fe860c` and the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window` |
+| `src/FlyView/FleetOperatorLogWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` and the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window` |
 | `src/FlyView/FleetProximityBanner.qml` | added | [views](merge-guide/views.md) | `0ce6fa090`, `bf73f4825` |
 | `src/FlyView/FleetSbcPopup.qml` | added | [views](merge-guide/views.md) | `54ddaa4bc` |
 | `src/FlyView/FleetTelemetryTable.qml` | added | [views](merge-guide/views.md) | `ff2dc0014`, `7bd7b02e5`, `72914f619`, `bdc441885`, `8dc471cd9`, `d47505760`, `292d33f26`, `34231b3dc` |

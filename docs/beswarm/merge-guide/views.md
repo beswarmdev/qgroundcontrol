@@ -77,8 +77,9 @@ The main menu opens it from its "Fleet" entry (`toolbar_viewFleet`), the fleet p
 `QGroundControl.saveGlobalSetting()` and `saveBoolGlobalSetting()` keep these keys in the `QSettings` group `QGCQml`:
 `FlyViewFleetPanelExpanded`, `FleetPanelTableLayout`, `FleetMessagesWindowGeometry`, `FleetMessagesWindowTab`,
 `FleetGoNoGoWindowGeometry`, `FleetLogsWindowGeometry` and `FleetOperatorLogWindowGeometry`. A window restores its saved
-geometry only when the saved top-left corner is on a screen, and otherwise centres itself on `hostWindow`. The fleet
-preferences live in `BeSwarmFleetSettings` (vehicle area).
+geometry only when the saved top-left corner is on a screen, and otherwise centres itself on `hostWindow`, but a window
+wider or taller than `hostWindow` starts at its left or top edge instead of past it. The fleet preferences live in
+`BeSwarmFleetSettings` (vehicle area).
 
 ### Registration
 
@@ -613,7 +614,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetMessagesWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** `215fe860c` feat(flyview): show the messages of every vehicle in a window of their own
+- **Commits:** the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window`;
+  `215fe860c` feat(flyview): show the messages of every vehicle in a window of their own
 - **Purpose:** a `Window` of its own (objectName `fleetMessagesWindow`, title "Vehicle Messages - <appName>") with the
   messages of every vehicle. `showForVehicle(vehicleId)`: an id of 0 or more selects the first tab and shows only that
   vehicle, -1 leaves the filters. Severity buttons `fleetMessagesSeverityAll` (7), `fleetMessagesSeverityWarnings` (5)
@@ -645,8 +647,9 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetGoNoGoWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** `0175853ff` fix(params): keep profiles in memory and stop rebuilding the compare table; `0feb070c1`
-  feat(flyview): add the fleet go/no-go board
+- **Commits:** the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window`;
+  `0175853ff` fix(params): keep profiles in memory and stop rebuilding the compare table; `0feb070c1` feat(flyview): add
+  the fleet go/no-go board
 - **Purpose:** a `Window` (objectName `fleetGoNoGoWindow`, title "Go / No-Go - <appName>") with the pre-flight checks
   of every vehicle. `showBoard()` restores the geometry, calls `board.refresh()`, records the opening with
   `FleetOperatorLog.recordFromQml("Go/No-Go", noGoIds, result)` (untranslated GO, NO-GO, IN FLIGHT or CHECK, read from
@@ -675,9 +678,10 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetLogsWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4`
-  fix(fleet): keep compare titles and drone names in their columns; `c0f88575f` feat(flyview): add the fleet logs and
-  operator log windows
+- **Commits:** the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window`;
+  `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep
+  compare titles and drone names in their columns; `c0f88575f` feat(flyview): add the fleet logs and operator log
+  windows
 - **Purpose:** a `Window` (objectName `fleetLogsWindow`, title "Fleet logs - <appName>") that downloads the latest
   flight of every vehicle through `FleetLogDownloader { id: downloader }`. Buttons `fleetLogsDownloadButton`
   (`downloadLatestFlight()`, off while `busy`), `fleetLogsCancelButton` (`cancel()`) and `fleetLogsOpenFolderButton`
@@ -700,7 +704,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetOperatorLogWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** `c0f88575f` feat(flyview): add the fleet logs and operator log windows
+- **Commits:** the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window`;
+  `c0f88575f` feat(flyview): add the fleet logs and operator log windows
 - **Purpose:** a `Window` (objectName `fleetOperatorLogWindow`, title "Operator log - <appName>") with what the
   operator did to the fleet, newest at the bottom: the list `fleetOperatorLogList` with `model: FleetOperatorLog` (roles
   `time`, `action`, `vehicles`, `result`), scrolled to the end by `showLog()` and on `FleetOperatorLog.countChanged`;

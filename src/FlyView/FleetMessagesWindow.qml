@@ -51,8 +51,8 @@ Window {
             width = Math.max(parts[2], minimumWidth)
             height = Math.max(parts[3], minimumHeight)
         } else if (hostWindow) {
-            x = hostWindow.x + (hostWindow.width - width) / 2
-            y = hostWindow.y + (hostWindow.height - height) / 2
+            x = hostWindow.x + Math.max(0, (hostWindow.width - width) / 2)
+            y = hostWindow.y + Math.max(0, (hostWindow.height - height) / 2)
         }
     }
 
