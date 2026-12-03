@@ -1211,7 +1211,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/BeSwarmDocsTourUITest.h`
 
 - **Status:** added by the fork
-- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; `f187e9e36`
+- **Commits:** `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps; `f187e9e36`
   docs(beswarm): fix what the final review found; `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
 - **Purpose:** declares `BeSwarmDocsTourUITest : QmlUITestBase` with the one test slot `_tour()`, the 18 section
   functions (`_sectionMainMenu()` to `_sectionAfterFlightWindows()`), the folder helpers (`_clearShotsFolder()`,
@@ -1229,7 +1229,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/BeSwarmDocsTourUITest.cc`
 
 - **Status:** added by the fork
-- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; `f187e9e36`
+- **Commits:** `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps; `f187e9e36`
   docs(beswarm): fix what the final review found; `346a41b8e` test(docs): add the BeSwarm docs screenshot tour
 - **Purpose:** takes the screenshots of `docs/beswarm/guia-do-desenvolvedor.md`. Registered with
   `UT_REGISTER_TEST_STANDALONE(BeSwarmDocsTourUITest, TestLabel::Integration)`, so ctest and CI never run it.

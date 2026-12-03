@@ -862,13 +862,13 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `src/Utilities/FileSystem/QGCFileHelper.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs`
+- **Commits:** `3c8b50099` fix(Utilities): read Windows drive paths as paths, not URLs
 - **What changed:** a new function in an anonymous namespace before `toLocalPath()`, `startsWithDriveLetter()`, is true
   for a string whose first character is an ASCII letter and whose second is `:`. `toLocalPath(const QString&)` returns
   such a string unchanged before it parses it as a `QUrl`, and `isLocalPath()` returns true for it, next to the Qt
   resource check.
-- **Why:** `QUrl` reads the drive letter of `C:/dir/file` as the scheme `c`. On Windows `toLocalPath()` returned the path
-  with a lowercase drive letter (`GeoTagController` stored `c:/...` as its log file) and `isLocalPath()` called it
+- **Why:** `QUrl` reads the drive letter of `C:/dir/file` as the scheme `c`. On Windows `toLocalPath()` returned the
+  path with a lowercase drive letter (`GeoTagController` stored `c:/...` as its log file) and `isLocalPath()` called it
   remote, so `QGCArchiveModel::setArchiveUrl()` refused every local archive, since `QUrl::toLocalFile()` returns a drive
   path.
 - **Re-apply on conflict:** keep upstream's file and add the helper and the two checks. Drop them if upstream handles
@@ -879,9 +879,9 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/Utilities/FileSystem/QGCFileHelperTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs`
-- **What changed:** `_testToLocalPathPlainPaths()` checks that `C:/Users/test/file.txt` and `C:\Users\test\file.txt` come
-  back unchanged, and `_testIsLocalPath()` that both are local.
+- **Commits:** `3c8b50099` fix(Utilities): read Windows drive paths as paths, not URLs
+- **What changed:** `_testToLocalPathPlainPaths()` checks that `C:/Users/test/file.txt` and `C:\Users\test\file.txt`
+  come back unchanged, and `_testIsLocalPath()` that both are local.
 - **Why:** they fail without the fix in `QGCFileHelper.cc` on every system, not only on Windows.
 - **Re-apply on conflict:** add the four checks to upstream's two functions.
 - **Tests:** itself.
@@ -889,12 +889,12 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `src/Utilities/Compression/QGClibarchive.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the wide-paths commit `fix(Compression): give libarchive wide paths on Windows`
+- **Commits:** `2723fb5e0` fix(Compression): give libarchive wide paths on Windows
 - **What changed:** on Windows (`#ifdef Q_OS_WIN`), the extraction loop sets each entry's output path with
   `archive_entry_copy_pathname_w(entry, outputPath.toStdWString().c_str())` instead of
   `archive_entry_set_pathname(entry, outputPath.toUtf8().constData())`, and `openArchiveForReading()` opens a file with
-  `archive_read_open_filename_w()` instead of `archive_read_open_filename()` with `toLocal8Bit()`. Other systems keep the
-  narrow calls; the result of the open is now held in `opened` for both branches.
+  `archive_read_open_filename_w()` instead of `archive_read_open_filename()` with `toLocal8Bit()`. Other systems keep
+  the narrow calls; the result of the open is now held in `opened` for both branches.
 - **Why:** on Windows libarchive reads a narrow path in the ANSI code page. The UTF-8 output path put the files of any
   folder with a non-ASCII name in a different folder, with a garbled name, and an archive whose path the ANSI code page
   cannot hold did not open.
@@ -907,8 +907,8 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/Utilities/Compression/QGCCompressionTest.h` and `test/Utilities/Compression/QGCCompressionTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`; the wide-paths
-  commit `fix(Compression): give libarchive wide paths on Windows`
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales; `2723fb5e0` fix(Compression):
+  give libarchive wide paths on Windows
 - **What changed:** a new slot, `_testUnicodeArchivePath()`, declared after `_testUnicodePaths()`: it copies
   `:/unittest/manifest.json.zip` into a folder named `日本語_café` and extracts it from there.
   `_testExtractArchiveToSymlinkedOutputPath()` skips itself on Windows (`#ifdef Q_OS_WIN`, `QSKIP`).
@@ -922,7 +922,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `cmake/Helpers.cmake`
 
 - **Status:** modified upstream file
-- **Commits:** the launcher-scripts commit `fix(cmake): stop rewriting the Windows launcher scripts on every configure`
+- **Commits:** `500155cb4` fix(cmake): stop rewriting the Windows launcher scripts on every configure
 - **What changed:** the Windows bodies of `moccache-stats.cmd` (`_qgc_write_moccache_stats_script()`),
   `moccache-launcher.cmd` (`qgc_config_moccache()`) and `rcc-launcher.cmd` (`qgc_config_rcc_launcher()`) end their lines
   with `\n` instead of `\r\n`, and the comment above `_qgc_write_if_changed()` says why.
@@ -938,12 +938,13 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `cmake/tests/CMakeLists.txt`
 
 - **Status:** modified upstream file
-- **Commits:** the contract-tests commit `test(cmake): make the module contract tests pass on Windows`
+- **Commits:** `06feb8bfc` test(cmake): make the module contract tests pass on Windows
 - **What changed:** `CMake.CoverageProjectTargets`, `CMake.CoverageCleanWithoutGcovr` and
   `CMake.SanitizerProjectTargets` are registered only when `CMAKE_CXX_COMPILER_ID` matches `GNU|Clang`.
   `CMake.CoverageReleaseRequest` and `CMake.SanitizerReleaseRequest` left the `_qgc_expected_failure_cases` list: two
   `qgc_add_expected_failure_test()` calls after its loop register them only when the build's generator is single-config
-  (`GENERATOR_IS_MULTI_CONFIG`), and pass `-DCONFIGURE_ARGUMENT=-G${CMAKE_GENERATOR}` so the fixture uses that generator.
+  (`GENERATOR_IS_MULTI_CONFIG`), and pass `-DCONFIGURE_ARGUMENT=-G${CMAKE_GENERATOR}` so the fixture uses that
+  generator.
 - **Why:** `Coverage.cmake` and `Sanitizers.cmake` instrument only GCC and Clang (on MSVC the first returns before it
   defines `qgc_apply_coverage_to_target()` and `coverage-clean`, the second stops with an error), and they check the
   build type only under single-config generators, while the fixture was configured with the platform's default
@@ -956,7 +957,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `cmake/tests/fixtures/ModuleContracts/CMakeLists.txt`
 
 - **Status:** modified upstream file
-- **Commits:** the contract-tests commit `test(cmake): make the module contract tests pass on Windows`
+- **Commits:** `06feb8bfc` test(cmake): make the module contract tests pass on Windows
 - **What changed:** the `python-venv-stale-cache` case unsets `ENV{QGC_PYTHON_ENV}` before it includes
   `PythonVenv.cmake`.
 - **Why:** with that variable naming an existing venv (as the Windows guide and upstream's Vagrant setup do), the
@@ -968,7 +969,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/CMakeLists.txt` and `test/README.md`
 
 - **Status:** modified upstream file
-- **Commits:** the timeouts commit `test: give MSVC Debug builds the longer test timeouts`
+- **Commits:** `1f528e8ec` test: give MSVC Debug builds the longer test timeouts
 - **What changed:** the block that raises the CTest timeouts for sanitizer builds (to at least 180/360/540/270 s, and
   `QGC_TEST_TIMEOUT_EXTENDED` to 360 s) also applies when `MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug"`, and its comment
   names the MSVC debug runtime. `test/README.md` says so in "CTest Labels & Timeouts".
@@ -981,7 +982,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/Utilities/Logging/LoggingQmlBindingTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the logging-test commit `test(Logging): put the test entry straight into the log model`
+- **Commits:** `7584bab67` test(Logging): put the test entry straight into the log model
 - **What changed:** the file is upstream's version at `19e4246b2` (2026-11-12, after the baseline):
   `_modelReceivesEntries()` enqueues an entry made with `LogTestHelpers::makeEntry()` into the model instead of logging
   a warning, and waits `TestTimeout::shortMs()` instead of 500 ms; the file includes `LogTestHelpers.h` instead of
@@ -995,7 +996,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/Comms/LinkManagerTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales
 - **What changed:** `_expectUdpBindFailureLogs()` expects `AddressInUseError|SocketAccessError` instead of
   `AddressInUseError`.
 - **Why:** the test holds the port with `QAbstractSocket::DontShareAddress`, exclusive use on Windows, so the link's
@@ -1007,7 +1008,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/Comms/Bluetooth/BluetoothWorkerTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales
 - **What changed:** `init()` also ignores the `qt.bluetooth.windows` warning "Invalid/null remote device address",
   after the `qt.bluetooth.darwin` line.
 - **Why:** the Windows Bluetooth backend logs it when a worker connects without a device, like the BlueZ and Darwin
@@ -1019,7 +1020,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/GPS/NTRIP/HTTP/NTRIPHttpSessionTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales
 - **What changed:** `_retireFromDeliveryDetachesOwner()` waits for the request (`connection->waitForRequest()`) before
   the caster writes its response and closes, as `_responseEndsWithFinished()` does.
 - **Why:** a socket closed with an unread request resets the connection, and on Windows the client then loses the
@@ -1031,7 +1032,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/GPS/Core/Protocols/GPSProtocolRuntimeTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales
 - **What changed:** in `_steadyStateDecodeDoesNotAllocate()`, the check `QCOMPARE(allocations.calls, size_t{0})` is
   compiled only when `_ITERATOR_DEBUG_LEVEL` is undefined or 0.
 - **Why:** MSVC's checked iterators (on in Debug) give each standard container a 16-byte proxy on the heap: the decode
@@ -1042,7 +1043,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/Utilities/Platform/PlatformTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales
 - **What changed:** `_testInitializeSetsUnitTestEnvironment()` also saves and clears `QT_WIN_DEBUG_CONSOLE`, checks
   `QT_ASSUME_STDERR_HAS_CONSOLE` and `QT_FORCE_STDERR_LOGGING` only on Unix outside Android, and checks
   `QT_WIN_DEBUG_CONSOLE` = `attach` on Windows.
@@ -1054,9 +1055,10 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/VideoManager/VideoManagerTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
-- **What changed:** `_testStreamStatsReachQml()` expects `1:05, ` followed by `QGC::bigSizeToString(2 * 1024 * 1024)`
-  instead of `1:05, 2.0MB`, and the file includes `QGCFormat.h`.
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales
+- **What changed:** `_testStreamStatsReachQml()` expects
+  `QStringLiteral("1:05, %1").arg(QGC::bigSizeToString(2 * 1024 * 1024))` instead of `1:05, 2.0MB`, and the file
+  includes `QGCFormat.h`.
 - **Why:** `bigSizeToString()` uses the locale's decimal separator, so a Portuguese system shows `2,0MB`;
   `GPSCorrectionsPanelTest` already builds its expected text the same way.
 - **Re-apply on conflict:** upstream moved this check to `test/VideoManager/Qml/VideoQmlTest.cc` (still `2.0MB` at
@@ -1066,14 +1068,14 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `test/FactSystem/ParameterManagerTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales
 - **What changed:** `_requestListNoResponse()` waits until the MockLink has received a `PARAM_REQUEST_LIST`
   (`receivedMavlinkMessageCount()`, up to `TestTimeout::mediumMs()`) before it gives the retries their bound
   (`ParameterManager::kTestMaxInitialRequestTimeMs`).
 - **Why:** the bound started when the vehicle appeared, but the initial connect requests the component information
   first, which took 2.4 s in the Windows Debug build, and the retries alone need most of the 3.5 s.
-- **Re-apply on conflict:** upstream rewrote this test after the baseline: it steps a manual scheduler and waits for each
-  `PARAM_REQUEST_LIST` itself. Take upstream's version and drop the fork's change.
+- **Re-apply on conflict:** upstream rewrote this test after the baseline: it steps a manual scheduler and waits for
+  each `PARAM_REQUEST_LIST` itself. Take upstream's version and drop the fork's change.
 - **Tests:** itself (shard `ParameterManagerTest.2`).
 
 ## Repository files
@@ -1094,7 +1096,7 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 ### `.typos.toml`
 
 - **Status:** modified upstream file
-- **Commits:** the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
+- **Commits:** `2ac1a66f6` docs(beswarm): settle the open notes of the documentation review;
   `08a30491b` docs: fix the lint environment and the lint findings of the fleet plan
 - **What changed:** adds `"docs/superpowers/",` and `"docs/beswarm/guia-do-desenvolvedor.md",` with the comment
   `# Portuguese plans and guides` at the end of `extend-exclude` in `[files]`, after `"docs/uk/",`.
@@ -1114,12 +1116,12 @@ them current.
 ### `docs/beswarm/MERGE-GUIDE.md`
 
 - **Status:** added by the fork
-- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; the review-notes commit
-  `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd` fix(flyview): give the fleet panel the
-  right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet): show the whole compare title and line up the
-  Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36`
-  docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide;
-  `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
+- **Commits:** `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps; `2ac1a66f6` docs(beswarm): settle
+  the open notes of the documentation review; `bd9fb93bd` fix(flyview): give the fleet panel the right column when the
+  multi-vehicle panel is off; `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles;
+  `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what the
+  final review found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `fd1755972` docs(beswarm):
+  add the merge guide entry point and the AGENTS.md rule
 - **Purpose:** the entry point of the merge guide: the fork and its baseline (`6eb58f084`), the remotes, the four area
   files and their path patterns, the entry format, the merge procedure, the conflict hotspots, the registration points,
   the branding checklist, the verification after a merge, the upkeep with the coverage check, and the file index.
@@ -1136,24 +1138,24 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 
 - **Status:** added by the fork
 - **Commits:**
-  - `vehicle.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
+  - `vehicle.md`: `2ac1a66f6` docs(beswarm): settle the open notes of the documentation review;
     `f187e9e36` docs(beswarm): fix what the final review found; `c5abdf217` docs(beswarm): document the vehicle files
     for upstream merges
-  - `views.md`: the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; the review-notes
-    commit `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd` fix(flyview): give the fleet
-    panel the right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet): show the whole compare title and
-    line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names in their columns;
-    `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the
-    merge guide; `a7c4f82ed` docs(beswarm): document the view files for upstream merges
-  - `planning-and-tools.md`: the review-notes commit `docs(beswarm): settle the open notes of the documentation review`;
+  - `views.md`: `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps; `2ac1a66f6` docs(beswarm): settle
+    the open notes of the documentation review; `bd9fb93bd` fix(flyview): give the fleet panel the right column when the
+    multi-vehicle panel is off; `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles;
+    `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what
+    the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `a7c4f82ed`
+    docs(beswarm): document the view files for upstream merges
+  - `planning-and-tools.md`: `2ac1a66f6` docs(beswarm): settle the open notes of the documentation review;
     `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep
     compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review found;
     `262a9b99c` docs(beswarm): document the planning and tool files for upstream merges
-  - `platform-and-build.md`: the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; the
-    review-notes commit `docs(beswarm): settle the open notes of the documentation review`; `122505dc4` fix(fleet): keep
-    compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review found;
-    `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `85d0585b3` docs(beswarm): document the
-    platform and build files for upstream merges
+  - `platform-and-build.md`: `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps; `2ac1a66f6`
+    docs(beswarm): settle the open notes of the documentation review; `122505dc4` fix(fleet): keep compare titles and
+    drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm):
+    index every fork file in the merge guide; `85d0585b3` docs(beswarm): document the platform and build files for
+    upstream merges
 - **Purpose:** one entry per fork file, in the format of section 1 of the main guide; a file belongs to the first area
   whose pattern matches its path (`^(src|test)/Vehicle/`, then
   `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`, then
@@ -1167,10 +1169,10 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 ### `docs/beswarm/guia-do-desenvolvedor.md`
 
 - **Status:** added by the fork
-- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps`; the review-notes commit
-  `docs(beswarm): settle the open notes of the documentation review`; `bd9fb93bd` fix(flyview): give the fleet panel the
-  right column when the multi-vehicle panel is off; `f187e9e36` docs(beswarm): fix what the final review found;
-  `e649b1550` docs(beswarm): add the developer guide with screenshots
+- **Commits:** `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps; `2ac1a66f6` docs(beswarm): settle
+  the open notes of the documentation review; `bd9fb93bd` fix(flyview): give the fleet panel the right column when the
+  multi-vehicle panel is off; `f187e9e36` docs(beswarm): fix what the final review found; `e649b1550` docs(beswarm): add
+  the developer guide with screenshots
 - **Purpose:** the developer guide, in Portuguese, for the team that flies and tests the fleet and also changes the code
   and builds the packages: what the fork is, each screen and feature it adds with its screenshots and where it lives in
   the code, and how to build, test with MockLink vehicles, package and take the screenshots again.
@@ -1204,7 +1206,7 @@ Files: `docs/beswarm/imagens/01-menu-principal.png`, `docs/beswarm/imagens/02-pa
 `docs/beswarm/imagens/36-fleet-fleetLogs.png`.
 
 - **Status:** added by the fork
-- **Commits:** the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` (all 36 images, over the
+- **Commits:** `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps (all 36 images, over the
   swisstopo map); `122505dc4` fix(fleet): keep compare titles and drone names in their columns (took
   `docs/beswarm/imagens/12-parametros-comparar.png` and `docs/beswarm/imagens/36-fleet-fleetLogs.png` again);
   `346a41b8e` test(docs): add the BeSwarm docs screenshot tour

@@ -1319,7 +1319,7 @@ one could go upstream; once upstream has its own, the merge keeps upstream's ver
 ### `test/Vehicle/ComponentInformation/ComponentInformationCacheTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the Windows-tests commit `test: make upstream tests pass on Windows and in other locales`
+- **Commits:** `e26b67b1b` test: make upstream tests pass on Windows and in other locales
 - **What changed:** `_basic_test()` reads the cached file inside a block, so the `QFile` closes before `_cleanup()`.
 - **Why:** Windows cannot delete an open file, so the cleanup left the cached data file of tag 0 behind, and
   `_lru_test()` and `_multi_test()` then found that entry half there (data without meta) and failed.

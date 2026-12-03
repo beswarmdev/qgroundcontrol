@@ -453,10 +453,13 @@ uv run --frozen --project tools --group test pytest -q `
 
 ### UI tests, on screen
 
-The UI tests do not run under ctest on Windows: they exit with `0xc0000409` there. Run each one on screen, with the
-display awake (a sleeping display makes them time out waiting for the first connection). The fleet UI tests are
-`FleetMissionUITest`, `FleetMultiVehicleUITest`, `FleetSbcColorsUITest`, `FleetToolsUITest`, `FleetViewUITest` and
-`FlyViewFleetPanelUITest`; also run the upstream UI tests of the views the merge touched.
+The UI tests do not run under ctest on Windows: there they use the offscreen platform and the software Quick backend,
+where Qt's debug build stops on the assertion `value < maximalPlusOne` (`qnumeric.h`, a floating-point value too large
+for an integer) and the test exits with `0xc0000409`; Qt ends the process with `__fastfail`, which no signal handler
+catches, so the code that passes that value is still unknown. Run each one on screen, with the display awake (a sleeping
+display makes them time out waiting for the first connection). The fleet UI tests are `FleetMissionUITest`,
+`FleetMultiVehicleUITest`, `FleetSbcColorsUITest`, `FleetToolsUITest`, `FleetViewUITest` and `FlyViewFleetPanelUITest`;
+also run the upstream UI tests of the views the merge touched.
 
 ```powershell
 $env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'
@@ -470,34 +473,33 @@ $p.ExitCode   # 0 passed, -N means N failures; the cases are in $env:TEMP\ui-Fle
 
 ### Full suite and the known failures
 
+The GStreamer tests need the environment that Windows CI gives them: the plugins staged in
+`build\Windows-debug\test-gstreamer-plugins`, the plugin scanner, and the SDK's `bin` and `lib\libproxy` on the
+`PATH`. Without it `giolibproxy.dll` does not load, and the RTSP tests fail on that warning. In the shell of "Build on
+Windows", from the repository root, `verify_executable.py` writes that environment to two files, which the next lines
+load:
+
 ```powershell
+$env:GITHUB_ENV = "$env:TEMP\qgc-gst-env.txt"; $env:GITHUB_PATH = "$env:TEMP\qgc-gst-path.txt"
+Remove-Item $env:GITHUB_ENV, $env:GITHUB_PATH -ErrorAction SilentlyContinue
+tools\.venv\Scripts\python.exe tools\ci\packaging\verify_executable.py --build-dir build\Windows-debug `
+    --export-gstreamer-env
+Get-Content $env:GITHUB_ENV |
+    ForEach-Object { $gstName, $gstValue = $_ -split '=', 2; Set-Item "Env:$gstName" $gstValue }
+Get-Content $env:GITHUB_PATH | ForEach-Object { $env:Path = "$_;$env:Path" }
+Remove-Item Env:GITHUB_ENV, Env:GITHUB_PATH
+$env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'
 ctest --test-dir build\Windows-debug -C Debug -L 'Unit|Integration' -LE 'Flaky|Network' `
-    -E 'UITest|TopLevelViewsTest' -j 8
+    -E 'UITest|TopLevelViewsTest' -j 4
 ```
 
-On this team's Windows machine, this run (UI tests excluded) fails these tests at `00f63bcd0`, so a failure in this
-list is not caused by the merge:
-
-- `BluetoothWorkerTest`
-- `CMake.CoverageCleanWithoutGcovr`, `CMake.CoverageProjectTargets`, `CMake.CoverageReleaseRequest`
-- `CMake.MoccacheLauncherStable`, `CMake.PythonVenvStaleCache`
-- `CMake.SanitizerProjectTargets`, `CMake.SanitizerReleaseRequest`
-- `ComponentInformationCacheTest`
-- `GPSProtocolRuntimeTest`
-- `GStreamer.test_windows_installer_guard` (ctest may list it under "did not run")
-- `GeoTagControllerTest`
-- `GstSourceFactoryStreamTest`, `GstVideoReceiverPipelineTest`, `GstVideoReceiverReconnectTest`
-- `JsonResourceAuditTest`
-- `LinkManagerTest`
-- `MissionCommandTreeEditorTest`
-- `NTRIPHttpSessionTest`
-- `ParameterManagerTest.2`
-- `PlatformTest`
-- `QGCArchiveModelTest`, `QGCCompressionTest`
-- `VideoManagerTest`
-
-`ParameterManagerTest.1` fails only under parallel load (`-j 8`); it passes when run alone. Any other failure is the
-merge's until proven otherwise.
+On this team's Windows machine, this run (UI tests excluded) passes every test at `7584bab67`; ctest lists
+`GStreamer.test_windows_installer_guard` under "did not run", since it skips itself. So any failure is the merge's
+until proven otherwise. Before the Windows fixes of `3c8b50099` to `7584bab67` (the section "Windows fixes of upstream
+code and tests" of [platform-and-build.md](merge-guide/platform-and-build.md), and
+`test/Vehicle/ComponentInformation/ComponentInformationCacheTest.cc` in [vehicle.md](merge-guide/vehicle.md)), 25
+tests failed here; a merge that brings one of them back failing has lost a fix. This was measured with `-j 4`; with
+`-j 8`, `ParameterManagerTest.1` used to fail under the load.
 
 ### Packaging boot tests
 
@@ -565,7 +567,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 
 | Path | Status | Area | Commits |
 | --- | --- | --- | --- |
-| `.typos.toml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `08a30491b` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
+| `.typos.toml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `08a30491b`, `2ac1a66f6` |
 | `AGENTS.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972` |
 | `android/res/drawable-hdpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `android/res/drawable-ldpi/icon.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
@@ -582,10 +584,10 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `android/res/mipmap-xxxhdpi/ic_launcher.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `android/res/values/ic_launcher_colors.xml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `cmake/CustomOptions.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
-| `cmake/Helpers.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the launcher-scripts commit `fix(cmake): stop rewriting the Windows launcher scripts on every configure` |
+| `cmake/Helpers.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `500155cb4` |
 | `cmake/platform/Windows.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
-| `cmake/tests/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the contract-tests commit `test(cmake): make the module contract tests pass on Windows` |
-| `cmake/tests/fixtures/ModuleContracts/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the contract-tests commit `test(cmake): make the module contract tests pass on Windows` |
+| `cmake/tests/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `06feb8bfc` |
+| `cmake/tests/fixtures/ModuleContracts/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `06feb8bfc` |
 | `deploy/beswarm/README.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `90b532d7f` |
 | `deploy/beswarm/build-appimage.sh` | added | [platform-and-build](merge-guide/platform-and-build.md) | `90b532d7f` |
 | `deploy/beswarm/dist-linux.ps1` | added | [platform-and-build](merge-guide/platform-and-build.md) | `90b532d7f`, `88e5d9b65` |
@@ -616,48 +618,48 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
 | `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
-| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, the review-notes commit `docs(beswarm): settle the open notes of the documentation review` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, the review-notes commit `docs(beswarm): settle the open notes of the documentation review` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/04-painel-opcoes.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/05-painel-grupos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/06-painel-sbc.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/07-painel-motivos-armar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/08-fleet-goNoGo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/09-fleet-messages.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/10-painel-mavsysid-repetido.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/11-fleet-parameters.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/13-parametros-definir-em-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/14-fleet-parameterProfiles.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/15-config-beswarm-fleet.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/16-config-beswarm-fleet-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/17-config-fly-view.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/18-fleet-fleetSettings.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/19-fleet-restartAll.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/20-fleet-fleetMission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/21-plan-fleet-mission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/22-plan-bloqueio.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/23-fleet-fenceRally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/24-plan-fence-rally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/25-painel-confirmacao.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/26-painel-voando-cards.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/27-painel-voando-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/28-painel-720p.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/29-painel-modo-para-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/30-fleet-flightStatus.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/31-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/32-fim-de-voo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/33-fleet-flightSummary-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
-| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, the review-notes commit `docs(beswarm): settle the open notes of the documentation review` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217`, `f187e9e36` and the review-notes commit `docs(beswarm): settle the open notes of the documentation review` |
-| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, the review-notes commit `docs(beswarm): settle the open notes of the documentation review` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf` |
+| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf` |
+| `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/04-painel-opcoes.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/05-painel-grupos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/06-painel-sbc.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/07-painel-motivos-armar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/08-fleet-goNoGo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/09-fleet-messages.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/10-painel-mavsysid-repetido.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/11-fleet-parameters.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/12-parametros-comparar.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4`, `01f5c8baf` |
+| `docs/beswarm/imagens/13-parametros-definir-em-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/14-fleet-parameterProfiles.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/15-config-beswarm-fleet.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/16-config-beswarm-fleet-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/17-config-fly-view.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/18-fleet-fleetSettings.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/19-fleet-restartAll.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/20-fleet-fleetMission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/21-plan-fleet-mission.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/22-plan-bloqueio.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/23-fleet-fenceRally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/24-plan-fence-rally.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/25-painel-confirmacao.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/26-painel-voando-cards.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/27-painel-voando-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/28-painel-720p.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/29-painel-modo-para-todos.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/30-fleet-flightStatus.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/31-proximidade.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/32-fim-de-voo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/33-fleet-flightSummary-tabela.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
+| `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4`, `01f5c8baf` |
+| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `2ac1a66f6` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `2ac1a66f6`, `01f5c8baf` |
+| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217`, `f187e9e36`, `2ac1a66f6` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf` |
 | `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
 | `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
@@ -775,8 +777,8 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/Toolbar/MainStatusIndicator.qml` | modified | [views](merge-guide/views.md) | `215fe860c` |
 | `src/Toolbar/RestartAllDialog.qml` | added | [views](merge-guide/views.md) | `8edd374b5` |
 | `src/Toolbar/SelectViewDropdown.qml` | modified | [views](merge-guide/views.md) | `8edd374b5`, `c0f88575f`, `9722aef81` |
-| `src/Utilities/Compression/QGClibarchive.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
-| `src/Utilities/FileSystem/QGCFileHelper.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs` |
+| `src/Utilities/Compression/QGClibarchive.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0` |
+| `src/Utilities/FileSystem/QGCFileHelper.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3c8b50099` |
 | `src/Utilities/Platform/Platform.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `src/Utilities/QGCVersionCheck.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
 | `src/Vehicle/BeSwarmFleetSettings.cc` | added | [vehicle](merge-guide/vehicle.md) | `d825993a9`, `6caa218c1`, `d48e69f67`, `b351b5088`, `71d94241a`, `eab26d5b8`, `921689031`, `3f22ce359`, `069af61f2` |
@@ -816,19 +818,19 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/Vehicle/VehicleSetup/JoystickComponentButtons.qml` | modified | [vehicle](merge-guide/vehicle.md) | `45a054b06` |
 | `src/Vehicle/VehicleSetup/VehicleConfigView.qml` | modified | [vehicle](merge-guide/vehicle.md) | `bb03a13c7` |
 | `src/qgc_version.h.in` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
-| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the timeouts commit `test: give MSVC Debug builds the longer test timeouts` |
-| `test/Comms/Bluetooth/BluetoothWorkerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
-| `test/Comms/LinkManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
-| `test/FactSystem/ParameterManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
-| `test/GPS/Core/Protocols/GPSProtocolRuntimeTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
-| `test/GPS/NTRIP/HTTP/NTRIPHttpSessionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
+| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` |
+| `test/Comms/Bluetooth/BluetoothWorkerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
+| `test/Comms/LinkManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
+| `test/FactSystem/ParameterManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
+| `test/GPS/Core/Protocols/GPSProtocolRuntimeTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
+| `test/GPS/NTRIP/HTTP/NTRIPHttpSessionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `test/MissionManager/CMakeLists.txt` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `538b1fd80` |
 | `test/MissionManager/FleetGeoControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `cae1b8c07`, `b4a0d1b10` |
 | `test/MissionManager/FleetGeoControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `b4a0d1b10` |
 | `test/MissionManager/FleetMissionControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `dc19a45b0`, `4c4bc69d9`, `8de0f2cbc` |
 | `test/MissionManager/FleetMissionControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `4c4bc69d9`, `8de0f2cbc` |
-| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
-| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36` and the screenshots commit `docs(beswarm): take the screenshots over swisstopo maps` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36`, `01f5c8baf` |
+| `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36`, `01f5c8baf` |
 | `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |
 | `test/QmlUITests/FleetMissionUITest.cc` | added | [views](merge-guide/views.md) | `955d13b87`, `32e8bd2d4`, `292d33f26` |
 | `test/QmlUITests/FleetMissionUITest.h` | added | [views](merge-guide/views.md) | `955d13b87`, `292d33f26` |
@@ -844,16 +846,16 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
-| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the timeouts commit `test: give MSVC Debug builds the longer test timeouts` |
-| `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` and the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
-| `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
-| `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs` |
-| `test/Utilities/Logging/LoggingQmlBindingTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the logging-test commit `test(Logging): put the test entry straight into the log model` |
-| `test/Utilities/Platform/PlatformTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
+| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` |
+| `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0`, `e26b67b1b` |
+| `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0` |
+| `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3c8b50099` |
+| `test/Utilities/Logging/LoggingQmlBindingTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `7584bab67` |
+| `test/Utilities/Platform/PlatformTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b351b5088`, `eab26d5b8`, `3f22ce359`, `069af61f2` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.h` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `3f22ce359`, `069af61f2` |
 | `test/Vehicle/CMakeLists.txt` | modified | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `eff8cbe6e`, `34b07e108`, `82f2c2b60`, `eff0a268e`, `8b871a5f7`, `0d0dbc4cd`, `835dcee0f`, `6caa218c1`, `71e8e58a4`, `c3e1f9460`, `12c286e54`, `d48e69f67`, `3f22ce359`, `4beed2962c09364b`, `db273cc27` |
-| `test/Vehicle/ComponentInformation/ComponentInformationCacheTest.cc` | modified | [vehicle](merge-guide/vehicle.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
+| `test/Vehicle/ComponentInformation/ComponentInformationCacheTest.cc` | modified | [vehicle](merge-guide/vehicle.md) | `e26b67b1b` |
 | `test/Vehicle/FleetCommandControllerTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `f70d0589d`, `1957b178d`, `41f6be4bc`, `e4470ffd4`, `d8afb7ba78db041d`, `82f2c2b60`, `12c286e54`, `e15e056d8`, `3f22ce359`, `db273cc27`, `804c44f8f`, `86a444f84`, `c37ab5bdc` |
 | `test/Vehicle/FleetCommandControllerTest.h` | added | [vehicle](merge-guide/vehicle.md) | `b164b01ee`, `f70d0589d`, `1957b178d`, `41f6be4bc`, `d8afb7ba78db041d`, `82f2c2b60`, `12c286e54`, `e15e056d8`, `3f22ce359`, `db273cc27`, `804c44f8f`, `86a444f84`, `c37ab5bdc` |
 | `test/Vehicle/FleetDuplicateIdDetectorTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b0344d915` |
@@ -888,7 +890,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/Vehicle/VehiclePrearmReasonsTest.h` | added | [vehicle](merge-guide/vehicle.md) | `82f2c2b60` |
 | `test/Vehicle/VehicleSbcTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `835dcee0f` |
 | `test/Vehicle/VehicleSbcTest.h` | added | [vehicle](merge-guide/vehicle.md) | `835dcee0f` |
-| `test/VideoManager/VideoManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
+| `test/VideoManager/VideoManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `tools/tests/test_beswarm_sbc_logs.py` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
 | `tools/tests/test_beswarm_sbc_status.py` | added | [platform-and-build](merge-guide/platform-and-build.md) | `02ac8e616` |
 | `translations/qgc_json_pt_PT.ts` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `23727fef2` |
