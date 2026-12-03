@@ -766,6 +766,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/QmlControls/ParameterEditor.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `6f665d56b`, `54c1b80ce`, `22940799c` |
 | `src/QmlControls/ParameterEditorController.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `fb938f343` |
 | `src/QmlControls/ParameterEditorDialog.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7` |
+| `src/QmlControls/QGCFlickableScrollIndicator.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content` |
 | `src/QmlControls/QGroundControlQmlGlobal.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `506def6a2` |
 | `src/Settings/FlyView.SettingsGroup.json` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `98716ff22`, `b21825a10` |
 | `src/Settings/FlyViewSettings.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `98716ff22`, `b21825a10` |
@@ -829,6 +830,9 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/MissionManager/FleetGeoControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `b4a0d1b10` |
 | `test/MissionManager/FleetMissionControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `dc19a45b0`, `4c4bc69d9`, `8de0f2cbc` |
 | `test/MissionManager/FleetMissionControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `4c4bc69d9`, `8de0f2cbc` |
+| `test/QmlControls/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content` |
+| `test/QmlControls/QGCFlickableScrollIndicatorTest.cc` | added | [platform-and-build](merge-guide/platform-and-build.md) | the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content` |
+| `test/QmlControls/QGCFlickableScrollIndicatorTest.h` | added | [platform-and-build](merge-guide/platform-and-build.md) | the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content` |
 | `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36`, `01f5c8baf` |
 | `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36`, `01f5c8baf` |
 | `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |

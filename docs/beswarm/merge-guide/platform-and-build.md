@@ -5,7 +5,7 @@ path matches none of the patterns of the other three areas ([vehicle.md](vehicle
 [planning-and-tools.md](planning-and-tools.md)): the build files, the application's display name, the fleet hooks in
 upstream classes outside those folders, the branding images, the Portuguese catalogues, the packaging and onboard
 computer (SBC) scripts, the repository's root files, the documentation and the Windows fixes of upstream code and tests.
-That is 155 files: 88 upstream files the fork modified and 67 files it added. Similar files share one entry that names
+That is 158 files: 89 upstream files the fork modified and 69 files it added. Similar files share one entry that names
 each path (the icons, the screenshots, the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
@@ -858,6 +858,9 @@ Upstream's Linux CI runs the whole `Unit|Integration` suite; its Windows CI runs
 GStreamer ones. Run on Windows (section 8 of the main guide), the full suite found upstream bugs that only Windows shows
 and upstream tests that assumed Linux, an English locale or a fast build. The fork fixes them in place. Each fix could
 go upstream as a pull request; once upstream has its own fix, the merge keeps upstream's version and drops the fork's.
+The UI tests under ctest found one more bug, in an upstream QML control that Qt's debug build stops on: the entry of
+`src/QmlControls/QGCFlickableScrollIndicator.qml` is in [planning-and-tools.md](planning-and-tools.md), its test is
+here.
 
 ### `src/Utilities/FileSystem/QGCFileHelper.cc`
 
@@ -1077,6 +1080,34 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 - **Re-apply on conflict:** upstream rewrote this test after the baseline: it steps a manual scheduler and waits for
   each `PARAM_REQUEST_LIST` itself. Take upstream's version and drop the fork's change.
 - **Tests:** itself (shard `ParameterManagerTest.2`).
+
+### `test/QmlControls/QGCFlickableScrollIndicatorTest.h` and `test/QmlControls/QGCFlickableScrollIndicatorTest.cc`
+
+- **Status:** added by the fork
+- **Commits:** the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content`
+- **Purpose:** tests `src/QmlControls/QGCFlickableScrollIndicator.qml` (see
+  [planning-and-tools.md](planning-and-tools.md)) in a `QGCListView` of 200 × 100 whose rows are 50 high.
+  `_emptyListKeepsFiniteGeometry_test()`: with no rows, both indicators have a finite position and size and stay
+  hidden. `_verticalThumbScalesWithContent_test()`: with four rows, the vertical indicator shows, 50 high, at the top.
+- **Why:** the first test fails without the fix on every system, not only with Qt's debug build; the second keeps the
+  normal case as it was.
+- **Registered in / depends on:** `target_sources` and `add_qgc_test(QGCFlickableScrollIndicatorTest LABELS Unit)` in
+  `test/QmlControls/CMakeLists.txt`, and `UT_REGISTER_TEST(..., TestLabel::Unit)`. Like `QGCCheckBoxSliderTest`, it
+  loads `QGroundControl.Controls` from `qrc:/qml`. It creates the `ScreenTools` singleton before the list, as the app
+  does: created inside the size binding of an indicator, `ScreenTools` changes the font size that binding reads, and
+  Qt reports a binding loop.
+- **Tests:** itself.
+
+### `test/QmlControls/CMakeLists.txt`
+
+- **Status:** modified upstream file
+- **Commits:** the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content`
+- **What changed:** `QGCFlickableScrollIndicatorTest.cc` and `QGCFlickableScrollIndicatorTest.h` in `target_sources`
+  after `QGCCheckBoxSliderTest.h`, and `add_qgc_test(QGCFlickableScrollIndicatorTest LABELS Unit)` after the line of
+  `QGCCheckBoxSliderTest`.
+- **Why:** builds and registers the test above.
+- **Re-apply on conflict:** add the three lines back next to those of `QGCCheckBoxSliderTest`.
+- **Tests:** `ctest --test-dir build\Windows-debug -C Debug -N -R QGCFlickableScrollIndicatorTest` lists the test.
 
 ## Repository files
 

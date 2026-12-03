@@ -17,6 +17,8 @@ target_sources(
         PreFlightCheckModelTest.h
         QGCCheckBoxSliderTest.cc
         QGCCheckBoxSliderTest.h
+        QGCFlickableScrollIndicatorTest.cc
+        QGCFlickableScrollIndicatorTest.h
         QmlObjectListModelTest.cc
         QmlObjectListModelTest.h
         QmlObjectTreeModelTest.cc
@@ -38,6 +40,7 @@ add_qgc_test(ObjectItemModelBaseTest LABELS Unit)
 add_qgc_test(ObjectListModelBaseTest LABELS Unit)
 add_qgc_test(PreFlightCheckModelTest LABELS Unit)
 add_qgc_test(QGCCheckBoxSliderTest LABELS Unit)
+add_qgc_test(QGCFlickableScrollIndicatorTest LABELS Unit)
 add_qgc_test(QmlObjectListModelTest LABELS Unit)
 add_qgc_test(QmlObjectTreeModelTest LABELS Unit)
 add_qgc_test(QmlUnitsConversionTest LABELS Unit)

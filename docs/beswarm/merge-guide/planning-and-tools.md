@@ -50,6 +50,8 @@ This area holds the fleet tools that live outside the Fly view, the settings the
 - **Branding.** User-facing text that named the application now uses the display name: `applicationDisplayName()` in
   C++, `QGroundControl.appName` in QML (which `QGroundControlQmlGlobal::appName()` now returns), and the literal
   "BeSwarm Vehicle GS" in the settings JSON descriptions. See section 7 of [the merge guide](../MERGE-GUIDE.md).
+- **A fix of an upstream control.** `QGCFlickableScrollIndicator.qml` no longer divides by a content size of 0, which
+  gave its indicators an infinite size that Qt's debug build stops on. It is not a fork feature and could go upstream.
 - **Registration.** The C++ classes declare `QML_ELEMENT`, `QML_SINGLETON` or `QML_UNCREATABLE` and are compiled
   into the application target through the `target_sources` lists of their folders; QML reaches them with
   `import QGroundControl`. The QML files are in the `QML_FILES` of `QGroundControl.PlanView`,
@@ -737,6 +739,25 @@ This area holds the fleet tools that live outside the Fly view, the settings the
   already includes `QtGui/QGuiApplication`). The display name itself is set in `src/QGCApplication.cc` from
   `QGC_APP_DISPLAY_NAME` (platform-and-build area).
 - **Tests:** none
+
+## `src/QmlControls`: fix of an upstream control
+
+### `src/QmlControls/QGCFlickableScrollIndicator.qml`
+
+- **Status:** modified upstream file
+- **Commits:** the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content`
+- **What changed:** the `PropertyChanges` of the two states give 0 instead of dividing by a content size that is not
+  above 0: `y` and `height` of the "vertical" state when `_flickable.contentHeight` is 0, `x` and `width` of the
+  "horizontal" state when `_flickable.contentWidth` is 0.
+- **Why:** with no content, `_flickable.height / _flickable.contentHeight` is infinite, and so was the height of the
+  hidden indicator (the width, for the horizontal one). The software scene graph renderer, which the UI tests use
+  offscreen under ctest, converts the rectangle of every node to integers, and Qt's debug build stops there on the
+  assertion `value < maximalPlusOne` (`qnumeric.h`): on Windows the UI tests exited with `0xc0000409` while the main
+  window drew its first frame. Release builds of Qt skip that check.
+- **Re-apply on conflict:** keep upstream's file and guard the four divisions again. Drop the guards once upstream's
+  version avoids the division itself (it then passes `QGCFlickableScrollIndicatorTest`).
+- **Tests:** `QGCFlickableScrollIndicatorTest` (in `test/QmlControls`, see [platform-and-build.md](platform-and-build.md));
+  the UI tests under ctest on Windows (section 8 of the main guide).
 
 ## `src/AnalyzeView`: fleet log download
 
