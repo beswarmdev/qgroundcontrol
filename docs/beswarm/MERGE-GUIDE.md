@@ -848,6 +848,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` and the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
 | `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs` |
+| `test/Utilities/Logging/LoggingQmlBindingTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the logging-test commit `test(Logging): put the test entry straight into the log model` |
 | `test/Utilities/Platform/PlatformTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.cc` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `b351b5088`, `eab26d5b8`, `3f22ce359`, `069af61f2` |
 | `test/Vehicle/BeSwarmFleetSettingsTest.h` | added | [vehicle](merge-guide/vehicle.md) | `6caa218c1`, `3f22ce359`, `069af61f2` |

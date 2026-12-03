@@ -5,7 +5,7 @@ path matches none of the patterns of the other three areas ([vehicle.md](vehicle
 [planning-and-tools.md](planning-and-tools.md)): the build files, the application's display name, the fleet hooks in
 upstream classes outside those folders, the branding images, the Portuguese catalogues, the packaging and onboard
 computer (SBC) scripts, the repository's root files, the documentation and the Windows fixes of upstream code and tests.
-That is 154 files: 87 upstream files the fork modified and 67 files it added. Similar files share one entry that names
+That is 155 files: 88 upstream files the fork modified and 67 files it added. Similar files share one entry that names
 each path (the icons, the screenshots, the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
@@ -977,6 +977,20 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 - **Re-apply on conflict:** add the `OR (MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")` condition and the comment to
   upstream's block, and the two README phrases. A build folder keeps its cached timeouts until it reconfigures.
 - **Tests:** the full suite of section 8 of the main guide on a Windows Debug build.
+
+### `test/Utilities/Logging/LoggingQmlBindingTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the logging-test commit `test(Logging): put the test entry straight into the log model`
+- **What changed:** the file is upstream's version at `19e4246b2` (2026-11-12, after the baseline):
+  `_modelReceivesEntries()` enqueues an entry made with `LogTestHelpers::makeEntry()` into the model instead of logging
+  a warning, and waits `TestTimeout::shortMs()` instead of 500 ms; the file includes `LogTestHelpers.h` instead of
+  `QGCLoggingCategory.h` and no longer defines `LoggingQmlBindingTestLog`.
+- **Why:** QTest replaces LogManager's message handler while a test runs, so the warning never reached the model. The
+  old test passed only when a log entry from the application's startup reached the model after it read the count; in
+  the full suite on Windows it found that entry already there and failed (5 of 20 runs under load).
+- **Re-apply on conflict:** take upstream's file; it is the same.
+- **Tests:** itself.
 
 ### `test/Comms/LinkManagerTest.cc`
 
