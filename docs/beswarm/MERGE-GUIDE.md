@@ -451,15 +451,20 @@ uv run --frozen --project tools --group test pytest -q `
     tools/tests/test_beswarm_sbc_logs.py tools/tests/test_beswarm_sbc_status.py
 ```
 
-### UI tests, on screen
+### UI tests
 
-The UI tests do not run under ctest on Windows: there they use the offscreen platform and the software Quick backend,
-where Qt's debug build stops on the assertion `value < maximalPlusOne` (`qnumeric.h`, a floating-point value too large
-for an integer) and the test exits with `0xc0000409`; Qt ends the process with `__fastfail`, which no signal handler
-catches, so the code that passes that value is still unknown. Run each one on screen, with the display awake (a sleeping
-display makes them time out waiting for the first connection). The fleet UI tests are `FleetMissionUITest`,
-`FleetMultiVehicleUITest`, `FleetSbcColorsUITest`, `FleetToolsUITest`, `FleetViewUITest` and `FlyViewFleetPanelUITest`;
-also run the upstream UI tests of the views the merge touched.
+Under ctest the UI tests use the offscreen platform and the software Quick backend. On Windows, Qt's debug build
+stopped them there on the assertion `value < maximalPlusOne` (`qnumeric.h`) until `ff42af5ff` kept the scroll
+indicators of empty lists finite; `TopLevelViewsTest` now passes under ctest and runs in the full suite below. At
+`7e76ccde3`, before `8fd2df775` tripled their timeouts, `ctest -R 'UITest|TopLevelViewsTest' -j 3` passed 29 of its 45
+runs. `PX4SensorsCalibrationUITest`, `AppCloseWarningUITest.1`, `FlyViewFleetPanelUITest`, `FlyViewGeoUITest`,
+`PlanViewUITest` and `PlanPanelUITest` timed out; `PX4VehicleConfigUITest`, `APMVehicleConfigUITest`,
+`PlanViewLayerUITest`, `AppCloseWarningUITest.2`, `FleetMultiVehicleUITest`, `FleetToolsUITest`, `FleetViewUITest`,
+`Viewer3DUITest` and `FlyViewOccluderUITest` failed; `FlyViewProximityRadarUITest` stopped on another Qt debug
+assertion (`0xc0000409`). Their causes are not known yet, so run the UI tests on screen as before, one at a time, with
+the display awake (a sleeping display makes them time out waiting for the first connection). The fleet UI tests are
+`FleetMissionUITest`, `FleetMultiVehicleUITest`, `FleetSbcColorsUITest`, `FleetToolsUITest`, `FleetViewUITest` and
+`FlyViewFleetPanelUITest`; also run the upstream UI tests of the views the merge touched.
 
 ```powershell
 $env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'
@@ -490,10 +495,11 @@ Get-Content $env:GITHUB_PATH | ForEach-Object { $env:Path = "$_;$env:Path" }
 Remove-Item Env:GITHUB_ENV, Env:GITHUB_PATH
 $env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'
 ctest --test-dir build\Windows-debug -C Debug -L 'Unit|Integration' -LE 'Flaky|Network' `
-    -E 'UITest|TopLevelViewsTest' -j 4
+    -E 'UITest' -j 4
 ```
 
-On this team's Windows machine, this run (UI tests excluded) passes every test at `7584bab67`; ctest lists
+On this team's Windows machine, this run (the UI tests excluded, except `TopLevelViewsTest`) passes all 505 tests at
+`8fd2df775`, `TopLevelViewsTest` in 128 s of its 360 s; ctest lists
 `GStreamer.test_windows_installer_guard` under "did not run", since it skips itself. So any failure is the merge's
 until proven otherwise. Before the Windows fixes of `3c8b50099` to `7584bab67` (the section "Windows fixes of upstream
 code and tests" of [platform-and-build.md](merge-guide/platform-and-build.md), and
@@ -585,7 +591,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `android/res/values/ic_launcher_colors.xml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `cmake/CustomOptions.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `cmake/Helpers.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `500155cb4` |
-| `cmake/QGCTest.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the timeout-scale commit `test: scale the explicit test timeouts in MSVC Debug builds` |
+| `cmake/QGCTest.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `8fd2df775` |
 | `cmake/platform/Windows.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `cmake/tests/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `06feb8bfc` |
 | `cmake/tests/fixtures/ModuleContracts/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `06feb8bfc` |
@@ -619,8 +625,8 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
 | `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
-| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf` |
-| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `7e76ccde3`, `8fd2df775` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
+| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
 | `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
@@ -657,10 +663,10 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4`, `01f5c8baf` |
-| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `2ac1a66f6` |
-| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `2ac1a66f6`, `01f5c8baf` |
-| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217`, `f187e9e36`, `2ac1a66f6` |
-| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf` |
+| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `2ac1a66f6`, `ff42af5ff` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `8fd2df775` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
+| `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217`, `f187e9e36`, `2ac1a66f6`, `e26b67b1b`, `df537a830` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `df537a830`, `7e76ccde3` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
 | `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
 | `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
@@ -767,7 +773,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/QmlControls/ParameterEditor.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7`, `6f665d56b`, `54c1b80ce`, `22940799c` |
 | `src/QmlControls/ParameterEditorController.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `fb938f343` |
 | `src/QmlControls/ParameterEditorDialog.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `bb03a13c7` |
-| `src/QmlControls/QGCFlickableScrollIndicator.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content` |
+| `src/QmlControls/QGCFlickableScrollIndicator.qml` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `ff42af5ff` |
 | `src/QmlControls/QGroundControlQmlGlobal.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `506def6a2` |
 | `src/Settings/FlyView.SettingsGroup.json` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `98716ff22`, `b21825a10` |
 | `src/Settings/FlyViewSettings.cc` | modified | [planning-and-tools](merge-guide/planning-and-tools.md) | `98716ff22`, `b21825a10` |
@@ -820,7 +826,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/Vehicle/VehicleSetup/JoystickComponentButtons.qml` | modified | [vehicle](merge-guide/vehicle.md) | `45a054b06` |
 | `src/Vehicle/VehicleSetup/VehicleConfigView.qml` | modified | [vehicle](merge-guide/vehicle.md) | `bb03a13c7` |
 | `src/qgc_version.h.in` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
-| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` and the timeout-scale commit `test: scale the explicit test timeouts in MSVC Debug builds` |
+| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec`, `8fd2df775` |
 | `test/Comms/Bluetooth/BluetoothWorkerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `test/Comms/LinkManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `test/FactSystem/ParameterManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
@@ -831,9 +837,9 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/MissionManager/FleetGeoControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `4e6b4bc13`, `b4a0d1b10` |
 | `test/MissionManager/FleetMissionControllerTest.cc` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `dc19a45b0`, `4c4bc69d9`, `8de0f2cbc` |
 | `test/MissionManager/FleetMissionControllerTest.h` | added | [planning-and-tools](merge-guide/planning-and-tools.md) | `538b1fd80`, `4c4bc69d9`, `8de0f2cbc` |
-| `test/QmlControls/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content` |
-| `test/QmlControls/QGCFlickableScrollIndicatorTest.cc` | added | [platform-and-build](merge-guide/platform-and-build.md) | the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content` |
-| `test/QmlControls/QGCFlickableScrollIndicatorTest.h` | added | [platform-and-build](merge-guide/platform-and-build.md) | the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content` |
+| `test/QmlControls/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `ff42af5ff` |
+| `test/QmlControls/QGCFlickableScrollIndicatorTest.cc` | added | [platform-and-build](merge-guide/platform-and-build.md) | `ff42af5ff` |
+| `test/QmlControls/QGCFlickableScrollIndicatorTest.h` | added | [platform-and-build](merge-guide/platform-and-build.md) | `ff42af5ff` |
 | `test/QmlUITests/BeSwarmDocsTourUITest.cc` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36`, `01f5c8baf` |
 | `test/QmlUITests/BeSwarmDocsTourUITest.h` | added | [views](merge-guide/views.md) | `346a41b8e`, `f187e9e36`, `01f5c8baf` |
 | `test/QmlUITests/CMakeLists.txt` | modified | [views](merge-guide/views.md) | `aac6eb3ac`, `3f0b8eaf0`, `05d285be3`, `2a0417e05`, `b2a874a44`, `955d13b87`, `346a41b8e` |
@@ -851,8 +857,8 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
-| `test/QmlUITests/TopLevelViewsTest.cc` | modified | [views](merge-guide/views.md) | the section-scroll commit `test(QmlUITests): scroll the Video sections into view before clicking` |
-| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` and the timeout-scale commit `test: scale the explicit test timeouts in MSVC Debug builds` |
+| `test/QmlUITests/TopLevelViewsTest.cc` | modified | [views](merge-guide/views.md) | `7e76ccde3` |
+| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec`, `8fd2df775` |
 | `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0`, `e26b67b1b` |
 | `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0` |
 | `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3c8b50099` |

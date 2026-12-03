@@ -745,7 +745,7 @@ This area holds the fleet tools that live outside the Fly view, the settings the
 ### `src/QmlControls/QGCFlickableScrollIndicator.qml`
 
 - **Status:** modified upstream file
-- **Commits:** the scroll-indicator commit `fix(QmlControls): keep scroll indicators finite with empty content`
+- **Commits:** `ff42af5ff` fix(QmlControls): keep scroll indicators finite with empty content
 - **What changed:** the `PropertyChanges` of the two states give 0 instead of dividing by a content size that is not
   above 0: `y` and `height` of the "vertical" state when `_flickable.contentHeight` is 0, `x` and `width` of the
   "horizontal" state when `_flickable.contentWidth` is 0.

@@ -985,7 +985,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/TopLevelViewsTest.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the section-scroll commit `test(QmlUITests): scroll the Video sections into view before clicking`
+- **Commits:** `7e76ccde3` test(QmlUITests): scroll the Video sections into view before clicking
 - **What changed:** `_testSettingsSectionVisibility()` and `_testSettingsSectionCollapseToSingle()` call
   `scrollIntoView(<section button>, "settings_buttonList")` before `_clickItemAt()` on the "Settings" and "Video
   Source" section buttons of the Video page, as `_clickSettingsButton()` already does for the page buttons.

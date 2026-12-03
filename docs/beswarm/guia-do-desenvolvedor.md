@@ -770,9 +770,10 @@ caso falhou: acrescente `--unittest-output <arquivo>.xml` e leia o JUnit XML gra
 #### Testes de tela
 
 Os testes de tela da frota são `FleetMissionUITest`, `FleetMultiVehicleUITest`, `FleetSbcColorsUITest`,
-`FleetToolsUITest`, `FleetViewUITest` e `FlyViewFleetPanelUITest`. No Windows esses testes não rodam pelo ctest
-(terminam com `0xc0000409`): rode cada um na tela, com o monitor ligado. Com o monitor dormindo, o tempo se esgota na
-espera da primeira conexão.
+`FleetToolsUITest`, `FleetViewUITest` e `FlyViewFleetPanelUITest`. No Windows, pelo ctest (sem tela), só
+`FleetMissionUITest` e `FleetSbcColorsUITest` passam por enquanto; os outros, e vários testes de tela do upstream, ainda
+falham ou estouram o tempo ali (seção 8 do [`MERGE-GUIDE.md`](MERGE-GUIDE.md)). Rode cada um na tela, com o monitor
+ligado. Com o monitor dormindo, o tempo se esgota na espera da primeira conexão.
 
 ```powershell
 $env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'
@@ -782,13 +783,12 @@ $p = Start-Process -Wait -PassThru -NoNewWindow -FilePath build\Windows-debug\De
 $p.ExitCode   # 0 passou; -N quer dizer N falhas, listadas em $env:TEMP\ui-FleetViewUITest.xml
 ```
 
-#### Suíte completa e falhas conhecidas
+#### Suíte completa
 
-Na máquina Windows da equipe alguns testes do QGC já falham sem relação com o fork. A forma de rodar a suíte completa
-(sem os testes de tela) e a lista dessas falhas conhecidas estão na seção 8 do [`MERGE-GUIDE.md`](MERGE-GUIDE.md), em
-"Full suite and the known failures"; uma falha fora da lista deve ser investigada. A mesma seção mostra como rodar os
-testes em Python dos serviços do SBC (`tools/tests/test_beswarm_sbc_logs.py` e
-`tools/tests/test_beswarm_sbc_status.py`).
+A forma de rodar a suíte completa (sem os testes de tela, exceto o `TopLevelViewsTest`) está na seção 8 do
+[`MERGE-GUIDE.md`](MERGE-GUIDE.md), em "Full suite and the known failures". Na máquina Windows da equipe ela passa
+inteira, então qualquer falha deve ser investigada. A mesma seção mostra como rodar os testes em Python dos serviços do
+SBC (`tools/tests/test_beswarm_sbc_logs.py` e `tools/tests/test_beswarm_sbc_status.py`).
 
 ### Gerar os pacotes e os serviços do SBC
 
