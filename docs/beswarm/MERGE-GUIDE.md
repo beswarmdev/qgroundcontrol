@@ -850,6 +850,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
+| `test/QmlUITests/TopLevelViewsTest.cc` | modified | [views](merge-guide/views.md) | the section-scroll commit `test(QmlUITests): scroll the Video sections into view before clicking` |
 | `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` |
 | `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0`, `e26b67b1b` |
 | `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0` |

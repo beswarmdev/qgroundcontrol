@@ -1,7 +1,7 @@
 # BeSwarm merge guide: views area
 
 This file is part of the [BeSwarm upstream merge guide](../MERGE-GUIDE.md). It has one entry for each fork file whose
-path matches `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`: 47 files, of which 15 are
+path matches `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`: 48 files, of which 16 are
 upstream files the fork modified and 32 are files the fork added. The entry format, the merge procedure and the
 verification steps are in the main guide. Each **Commits** line lists the fork's commits on the file newest first, as
 `git log --format='%h %s' 6eb58f084..master -- <path>` prints them. `test/QmlUITests/BeSwarmDocsTourUITest.h`,
@@ -979,6 +979,22 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
   `FleetMissionUITest`, `FleetToolsUITest`, `FleetViewUITest` and `BeSwarmDocsTourUITest` call it. If upstream adds an
   equivalent, switch those callers to it and drop the fork's function.
 - **Tests:** those five tests, and every upstream UI test that calls `scrollIntoView()`.
+
+## `test/QmlUITests`: an upstream UI test
+
+### `test/QmlUITests/TopLevelViewsTest.cc`
+
+- **Status:** modified upstream file
+- **Commits:** the section-scroll commit `test(QmlUITests): scroll the Video sections into view before clicking`
+- **What changed:** `_testSettingsSectionVisibility()` and `_testSettingsSectionCollapseToSingle()` call
+  `scrollIntoView(<section button>, "settings_buttonList")` before `_clickItemAt()` on the "Settings" and "Video
+  Source" section buttons of the Video page, as `_clickSettingsButton()` already does for the page buttons.
+- **Why:** the fork's "BeSwarm Fleet" page (`src/AppSettings/pages/SettingsPages.json`) puts one more button above
+  "Video" in the settings sidebar. In the 800 × 590 offscreen window of ctest, the "Settings" section below "Video"
+  then hung past the bottom edge (click point at y 628), and the click failed.
+- **Re-apply on conflict:** keep upstream's file and add the two `scrollIntoView()` calls back; drop them if upstream
+  scrolls those buttons itself.
+- **Tests:** itself, under ctest (offscreen).
 
 ## `test/QmlUITests`: fleet UI tests
 
