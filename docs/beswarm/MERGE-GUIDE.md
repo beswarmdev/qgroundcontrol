@@ -456,15 +456,25 @@ uv run --frozen --project tools --group test pytest -q `
 Under ctest the UI tests use the offscreen platform and the software Quick backend. On Windows, Qt's debug build
 stopped them there on the assertion `value < maximalPlusOne` (`qnumeric.h`) until `ff42af5ff` kept the scroll
 indicators of empty lists finite; `TopLevelViewsTest` now passes under ctest and runs in the full suite below. At
-`7e76ccde3`, before `8fd2df775` tripled their timeouts, `ctest -R 'UITest|TopLevelViewsTest' -j 3` passed 29 of its 45
-runs. `PX4SensorsCalibrationUITest`, `AppCloseWarningUITest.1`, `FlyViewFleetPanelUITest`, `FlyViewGeoUITest`,
-`PlanViewUITest` and `PlanPanelUITest` timed out; `PX4VehicleConfigUITest`, `APMVehicleConfigUITest`,
-`PlanViewLayerUITest`, `AppCloseWarningUITest.2`, `FleetMultiVehicleUITest`, `FleetToolsUITest`, `FleetViewUITest`,
-`Viewer3DUITest` and `FlyViewOccluderUITest` failed; `FlyViewProximityRadarUITest` stopped on another Qt debug
-assertion (`0xc0000409`). Their causes are not known yet, so run the UI tests on screen as before, one at a time, with
-the display awake (a sleeping display makes them time out waiting for the first connection). The fleet UI tests are
-`FleetMissionUITest`, `FleetMultiVehicleUITest`, `FleetSbcColorsUITest`, `FleetToolsUITest`, `FleetViewUITest` and
-`FlyViewFleetPanelUITest`; also run the upstream UI tests of the views the merge touched.
+`2dfa2e06e`, `ctest -R 'UITest|TopLevelViewsTest' -j 3` passes 36 of its 45 runs, after `26bff8824` (NaN in the
+proximity radar), `79e919347` (fleet windows placed past the main window) and `2dfa2e06e` (three warnings of offscreen
+runs). The other nine:
+
+- `PlanPanelUITest` timed out at 540 s; it passes in about 690 s with one other test beside it.
+- `PX4VehicleConfigUITest`, `PX4SensorsCalibrationUITest` and `APMSensorsCalibrationUITest` failed under that load;
+  each one has passed in another run. Alone, `APMSensorsCalibrationUITest` once failed on a parameter write that ran
+  out of tries (unit tests wait 50 ms per try).
+- `FleetViewUITest` (the proximity banner covers the Flight status summary in the 1280 px window, by 23 px),
+  `FlyViewFleetPanelUITest` (a mute button never settles in `fleetVehicleList`), `FlyViewGeoUITest` (the loiter radius
+  edit and the overlapping marker picker), `FlyViewOccluderUITest` (the QtLocation map recentres) and
+  `Viewer3DUITest` (a zoom gesture) fail offscreen for causes not yet known. On Linux CMake gives the map and 3D tests an
+  RHI OpenGL backend; here D3D11 and the null RHI backend did not change `Viewer3DUITest`, and the Windows font
+  folder (`QT_QPA_FONTDIR`) did not change the two fleet tests.
+
+So run the UI tests on screen as before, one at a time, with the display awake (a sleeping display makes them time out
+waiting for the first connection). The fleet UI tests are `FleetMissionUITest`, `FleetMultiVehicleUITest`,
+`FleetSbcColorsUITest`, `FleetToolsUITest`, `FleetViewUITest` and `FlyViewFleetPanelUITest`; also run the upstream UI
+tests of the views the merge touched.
 
 ```powershell
 $env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'
@@ -499,9 +509,10 @@ ctest --test-dir build\Windows-debug -C Debug -L 'Unit|Integration' -LE 'Flaky|N
 ```
 
 On this team's Windows machine, this run (the UI tests excluded, except `TopLevelViewsTest`) passes all 505 tests at
-`8fd2df775`, `TopLevelViewsTest` in 128 s of its 360 s; ctest lists
-`GStreamer.test_windows_installer_guard` under "did not run", since it skips itself. So any failure is the merge's
-until proven otherwise. Before the Windows fixes of `3c8b50099` to `7584bab67` (the section "Windows fixes of upstream
+`9e7a026b2` in 14 minutes, `TopLevelViewsTest` in 121 s of its 360 s and `JsonResourceAuditTest` in 166 s of its
+300 s; ctest lists `GStreamer.test_windows_installer_guard` under "did not run", since it skips itself. So any failure
+is the merge's until proven otherwise. Keep the computer awake meanwhile: a run during which it slept failed
+`ParameterManagerTest`, `RallyPointTest`, `UdpForwarderTest` and `VehicleAudioMuteTest` on their clocks. Before the Windows fixes of `3c8b50099` to `7584bab67` (the section "Windows fixes of upstream
 code and tests" of [platform-and-build.md](merge-guide/platform-and-build.md), and
 `test/Vehicle/ComponentInformation/ComponentInformationCacheTest.cc` in [vehicle.md](merge-guide/vehicle.md)), 25
 tests failed here; a merge that brings one of them back failing has lost a fix. This was measured with `-j 4`; with
@@ -625,8 +636,8 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
 | `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
-| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `7e76ccde3`, `8fd2df775` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
-| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `7e76ccde3`, `8fd2df775`, `7103b503d`, `26bff8824`, `79e919347`, `2dfa2e06e`, `9e7a026b2` and the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest` |
+| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `7103b503d` and the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest` |
 | `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
@@ -663,10 +674,10 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `docs/beswarm/imagens/34-fleet-flightSummary-linha-do-tempo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4`, `01f5c8baf` |
-| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `2ac1a66f6`, `ff42af5ff` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
-| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `8fd2df775` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
+| `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `2ac1a66f6`, `ff42af5ff`, `7103b503d` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `8fd2df775`, `7103b503d`, `9e7a026b2` and the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest` |
 | `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217`, `f187e9e36`, `2ac1a66f6`, `e26b67b1b`, `df537a830` |
-| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `df537a830`, `7e76ccde3` and the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `df537a830`, `7e76ccde3`, `7103b503d`, `26bff8824`, `79e919347`, `2dfa2e06e` and the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest` |
 | `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
 | `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
@@ -726,11 +737,11 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/FlyView/FleetArmReasonPopup.qml` | added | [views](merge-guide/views.md) | `cddd6f0ae` |
 | `src/FlyView/FleetConfirmOverlay.qml` | added | [views](merge-guide/views.md) | `6a7b8d70c`, `cddd6f0ae`, `cdf1b5adb`, `ff2dc0014`, `579b2e170`, `7bd7b02e5`, `86a444f84`, `c37ab5bdc` |
 | `src/FlyView/FleetFlightEndedNotice.qml` | added | [views](merge-guide/views.md) | `579b2e170`, `a5d18eaa2`, `610e15823` |
-| `src/FlyView/FleetGoNoGoWindow.qml` | added | [views](merge-guide/views.md) | `0feb070c1`, `0175853ff` and the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window` |
+| `src/FlyView/FleetGoNoGoWindow.qml` | added | [views](merge-guide/views.md) | `0feb070c1`, `0175853ff`, `79e919347` |
 | `src/FlyView/FleetGroupsDialog.qml` | added | [views](merge-guide/views.md) | `338560c05` |
-| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f`, `122505dc4`, `60a2ec94c` and the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window` |
-| `src/FlyView/FleetMessagesWindow.qml` | added | [views](merge-guide/views.md) | `215fe860c` and the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window` |
-| `src/FlyView/FleetOperatorLogWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f` and the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window` |
+| `src/FlyView/FleetLogsWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f`, `122505dc4`, `60a2ec94c`, `79e919347` |
+| `src/FlyView/FleetMessagesWindow.qml` | added | [views](merge-guide/views.md) | `215fe860c`, `79e919347` |
+| `src/FlyView/FleetOperatorLogWindow.qml` | added | [views](merge-guide/views.md) | `c0f88575f`, `79e919347` |
 | `src/FlyView/FleetProximityBanner.qml` | added | [views](merge-guide/views.md) | `0ce6fa090`, `bf73f4825` |
 | `src/FlyView/FleetSbcPopup.qml` | added | [views](merge-guide/views.md) | `54ddaa4bc` |
 | `src/FlyView/FleetTelemetryTable.qml` | added | [views](merge-guide/views.md) | `ff2dc0014`, `7bd7b02e5`, `72914f619`, `bdc441885`, `8dc471cd9`, `d47505760`, `292d33f26`, `34231b3dc` |
@@ -740,7 +751,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/FlyView/FlyViewOccluders.qml` | modified | [views](merge-guide/views.md) | `7a11df075` |
 | `src/FlyView/FlyViewWidgetLayer.qml` | modified | [views](merge-guide/views.md) | `7a11df075`, `ae05a5dea`, `83120084e`, `84141be4a`, `54ddaa4bc`, `9722aef81`, `bdc441885`, `bd9fb93bd` |
 | `src/FlyView/PreFlightSoundCheck.qml` | modified | [views](merge-guide/views.md) | `45a054b06` |
-| `src/FlyView/ProximityRadarVideoView.qml` | modified | [views](merge-guide/views.md) | the radar commit `fix(FlyView): keep the proximity radar transforms finite` |
+| `src/FlyView/ProximityRadarVideoView.qml` | modified | [views](merge-guide/views.md) | `26bff8824` |
 | `src/GPS/Qml/GPSReceiverSettings.qml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `45a054b06` |
 | `src/GPS/Receiver/GPSReceiverMessages.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
 | `src/MainWindow/MainWindow.qml` | modified | [views](merge-guide/views.md) | `215fe860c`, `8edd374b5`, `0feb070c1`, `c0f88575f`, `9722aef81`, `0ce6fa090`, `579b2e170`, `aece924c9`, `8dc471cd9`, `3f2a50341`, `bf73f4825` |
@@ -827,7 +838,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/Vehicle/VehicleSetup/JoystickComponentButtons.qml` | modified | [vehicle](merge-guide/vehicle.md) | `45a054b06` |
 | `src/Vehicle/VehicleSetup/VehicleConfigView.qml` | modified | [vehicle](merge-guide/vehicle.md) | `bb03a13c7` |
 | `src/qgc_version.h.in` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
-| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec`, `8fd2df775` and the Unit-timeout commit `test: give Unit tests 300 s in MSVC Debug builds` |
+| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec`, `8fd2df775`, `9e7a026b2` |
 | `test/Comms/Bluetooth/BluetoothWorkerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `test/Comms/LinkManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `test/FactSystem/ParameterManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
@@ -856,10 +867,10 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/FleetViewUITest.h` | added | [views](merge-guide/views.md) | `b2a874a44`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
 | `test/QmlUITests/FlyViewFleetPanelUITest.cc` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `e4470ffd4`, `4b52cd37e`, `c2bbb77a2`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
-| `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` and the UI-test-warnings commit `test(QmlUITests): ignore the benign warnings of offscreen UI tests` |
+| `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4`, `2dfa2e06e` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/TopLevelViewsTest.cc` | modified | [views](merge-guide/views.md) | `7e76ccde3` |
-| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec`, `8fd2df775` and the Unit-timeout commit `test: give Unit tests 300 s in MSVC Debug builds` |
+| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec`, `8fd2df775`, `9e7a026b2` |
 | `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0`, `e26b67b1b` |
 | `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0` |
 | `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3c8b50099` |

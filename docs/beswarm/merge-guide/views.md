@@ -99,8 +99,10 @@ wider or taller than `hostWindow` starts at its left or top edge instead of past
 `test/QmlUITests` holds six fleet UI tests, registered with `UT_REGISTER_TEST(..., TestLabel::Integration)` and an
 `add_qgc_test(... LABELS Integration NoSanitizer ...)` line, plus `BeSwarmDocsTourUITest`, registered standalone so that
 ctest and CI never run it. `FleetMissionUITest`, `FleetToolsUITest`, `FleetViewUITest`, `FlyViewFleetPanelUITest` and
-the tour use the fork's `QmlUITestBase::scrollIntoAncestorFlickable()`. On Windows run them on screen, one at a time
-(section 8 of the main guide).
+the tour use the fork's `QmlUITestBase::scrollIntoAncestorFlickable()`. Under ctest on Windows (offscreen)
+`FleetMissionUITest`, `FleetMultiVehicleUITest`, `FleetSbcColorsUITest` and `FleetToolsUITest` pass, while
+`FleetViewUITest` and `FlyViewFleetPanelUITest` still fail there (section 8 of the main guide), so run them on screen,
+one at a time.
 
 | Test | What it covers in this area (and elsewhere) |
 | --- | --- |
@@ -334,7 +336,7 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/ProximityRadarVideoView.qml`
 
 - **Status:** modified upstream file
-- **Commits:** the radar commit `fix(FlyView): keep the proximity radar transforms finite`
+- **Commits:** `26bff8824` fix(FlyView): keep the proximity radar transforms finite
 - **What changed:** the `Scale` of the label layer gives `xScale` and `yScale` 1 while `_minlength` is 0, and the
   `Translate` of each sector label moves it by a `_distance` that is 0 for a sector without a reading (NaN in
   `proximityValues.rgRotationValues`).
@@ -614,8 +616,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetMessagesWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window`;
-  `215fe860c` feat(flyview): show the messages of every vehicle in a window of their own
+- **Commits:** `79e919347` fix(fleet): open fleet windows no further left or up than the main window; `215fe860c`
+  feat(flyview): show the messages of every vehicle in a window of their own
 - **Purpose:** a `Window` of its own (objectName `fleetMessagesWindow`, title "Vehicle Messages - <appName>") with the
   messages of every vehicle. `showForVehicle(vehicleId)`: an id of 0 or more selects the first tab and shows only that
   vehicle, -1 leaves the filters. Severity buttons `fleetMessagesSeverityAll` (7), `fleetMessagesSeverityWarnings` (5)
@@ -647,9 +649,9 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetGoNoGoWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window`;
-  `0175853ff` fix(params): keep profiles in memory and stop rebuilding the compare table; `0feb070c1` feat(flyview): add
-  the fleet go/no-go board
+- **Commits:** `79e919347` fix(fleet): open fleet windows no further left or up than the main window; `0175853ff`
+  fix(params): keep profiles in memory and stop rebuilding the compare table; `0feb070c1` feat(flyview): add the fleet
+  go/no-go board
 - **Purpose:** a `Window` (objectName `fleetGoNoGoWindow`, title "Go / No-Go - <appName>") with the pre-flight checks
   of every vehicle. `showBoard()` restores the geometry, calls `board.refresh()`, records the opening with
   `FleetOperatorLog.recordFromQml("Go/No-Go", noGoIds, result)` (untranslated GO, NO-GO, IN FLIGHT or CHECK, read from
@@ -678,10 +680,9 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetLogsWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window`;
-  `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep
-  compare titles and drone names in their columns; `c0f88575f` feat(flyview): add the fleet logs and operator log
-  windows
+- **Commits:** `79e919347` fix(fleet): open fleet windows no further left or up than the main window; `60a2ec94c`
+  fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare
+  titles and drone names in their columns; `c0f88575f` feat(flyview): add the fleet logs and operator log windows
 - **Purpose:** a `Window` (objectName `fleetLogsWindow`, title "Fleet logs - <appName>") that downloads the latest
   flight of every vehicle through `FleetLogDownloader { id: downloader }`. Buttons `fleetLogsDownloadButton`
   (`downloadLatestFlight()`, off while `busy`), `fleetLogsCancelButton` (`cancel()`) and `fleetLogsOpenFolderButton`
@@ -704,8 +705,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `src/FlyView/FleetOperatorLogWindow.qml`
 
 - **Status:** added by the fork
-- **Commits:** the window-placement commit `fix(fleet): open fleet windows no further left or up than the main window`;
-  `c0f88575f` feat(flyview): add the fleet logs and operator log windows
+- **Commits:** `79e919347` fix(fleet): open fleet windows no further left or up than the main window; `c0f88575f`
+  feat(flyview): add the fleet logs and operator log windows
 - **Purpose:** a `Window` (objectName `fleetOperatorLogWindow`, title "Operator log - <appName>") with what the
   operator did to the fleet, newest at the bottom: the list `fleetOperatorLogList` with `model: FleetOperatorLog` (roles
   `time`, `action`, `vehicles`, `result`), scrolled to the end by `showLog()` and on `FleetOperatorLog.countChanged`;
@@ -985,8 +986,8 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/QmlUITestBase.cc`
 
 - **Status:** modified upstream file
-- **Commits:** the UI-test-warnings commit `test(QmlUITests): ignore the benign warnings of offscreen UI tests`;
-  `32e8bd2d4` test(fleet): scroll fleet items into unnamed Flickables until they settle
+- **Commits:** `2dfa2e06e` test(QmlUITests): ignore the benign warnings of offscreen UI tests; `32e8bd2d4` test(fleet):
+  scroll fleet items into unnamed Flickables until they settle
 - **What changed:** `scrollIntoView(item, flickableObjectName)` now finds the Flickable by name and returns
   `_scrollIntoFlickable(item, flickable, flickableObjectName)`; the rest of its old body (scroll until the item's
   centre stays inside the clickable region, else `QTest::qFail("scrollIntoView: item never settled inside flickable

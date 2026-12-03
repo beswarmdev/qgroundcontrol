@@ -770,10 +770,11 @@ caso falhou: acrescente `--unittest-output <arquivo>.xml` e leia o JUnit XML gra
 #### Testes de tela
 
 Os testes de tela da frota são `FleetMissionUITest`, `FleetMultiVehicleUITest`, `FleetSbcColorsUITest`,
-`FleetToolsUITest`, `FleetViewUITest` e `FlyViewFleetPanelUITest`. No Windows, pelo ctest (sem tela), só
-`FleetMissionUITest` e `FleetSbcColorsUITest` passam por enquanto; os outros, e vários testes de tela do upstream, ainda
-falham ou estouram o tempo ali (seção 8 do [`MERGE-GUIDE.md`](MERGE-GUIDE.md)). Rode cada um na tela, com o monitor
-ligado. Com o monitor dormindo, o tempo se esgota na espera da primeira conexão.
+`FleetToolsUITest`, `FleetViewUITest` e `FlyViewFleetPanelUITest`. No Windows, pelo ctest (sem tela),
+`FleetMissionUITest`, `FleetMultiVehicleUITest`, `FleetSbcColorsUITest` e `FleetToolsUITest` passam; `FleetViewUITest`,
+`FlyViewFleetPanelUITest` e alguns testes de tela do upstream ainda falham ali (seção 8 do
+[`MERGE-GUIDE.md`](MERGE-GUIDE.md)). Rode cada um na tela, com o monitor ligado. Com o monitor dormindo, o tempo se
+esgota na espera da primeira conexão.
 
 ```powershell
 $env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'

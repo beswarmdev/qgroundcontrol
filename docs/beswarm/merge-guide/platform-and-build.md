@@ -858,9 +858,9 @@ Upstream's Linux CI runs the whole `Unit|Integration` suite; its Windows CI runs
 GStreamer ones. Run on Windows (section 8 of the main guide), the full suite found upstream bugs that only Windows shows
 and upstream tests that assumed Linux, an English locale or a fast build. The fork fixes them in place. Each fix could
 go upstream as a pull request; once upstream has its own fix, the merge keeps upstream's version and drops the fork's.
-The UI tests under ctest found one more bug, in an upstream QML control that Qt's debug build stops on: the entry of
-`src/QmlControls/QGCFlickableScrollIndicator.qml` is in [planning-and-tools.md](planning-and-tools.md), its test is
-here.
+The UI tests under ctest found two more bugs in upstream QML that Qt's debug build stops on: the entry of
+`src/QmlControls/QGCFlickableScrollIndicator.qml` is in [planning-and-tools.md](planning-and-tools.md), with its test
+here, and that of `src/FlyView/ProximityRadarVideoView.qml` in [views.md](views.md).
 
 ### `src/Utilities/FileSystem/QGCFileHelper.cc`
 
@@ -987,8 +987,8 @@ here.
 ### `test/CMakeLists.txt` and `test/README.md`
 
 - **Status:** modified upstream file
-- **Commits:** the Unit-timeout commit `test: give Unit tests 300 s in MSVC Debug builds`; `8fd2df775` test: scale the
-  explicit test timeouts in MSVC Debug builds; `1f528e8ec` test: give MSVC Debug builds the longer test timeouts
+- **Commits:** `9e7a026b2` test: give Unit tests 300 s in MSVC Debug builds; `8fd2df775` test: scale the explicit test
+  timeouts in MSVC Debug builds; `1f528e8ec` test: give MSVC Debug builds the longer test timeouts
 - **What changed:** the block that raises the CTest timeouts for sanitizer builds (to at least 180/360/540/270 s, and
   `QGC_TEST_TIMEOUT_EXTENDED` to 360 s) also applies when `MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug"`, and its comment
   names the MSVC debug runtime. After it, an MSVC Debug build sets `QGC_TEST_TIMEOUT_SCALE` to 3, which
@@ -1169,20 +1169,23 @@ them current.
 ### `docs/beswarm/MERGE-GUIDE.md`
 
 - **Status:** added by the fork
-- **Commits:** the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide`; `8fd2df775`
-  test: scale the explicit test timeouts in MSVC Debug builds; `7e76ccde3` test(QmlUITests): scroll the Video sections
-  into view before clicking; `ff42af5ff` fix(QmlControls): keep scroll indicators finite with empty content; `df537a830`
-  docs(beswarm): refresh the Windows test run of the merge guide; `7584bab67` test(Logging): put the test entry straight
-  into the log model; `1f528e8ec` test: give MSVC Debug builds the longer test timeouts; `06feb8bfc` test(cmake): make
-  the module contract tests pass on Windows; `e26b67b1b` test: make upstream tests pass on Windows and in other locales;
-  `500155cb4` fix(cmake): stop rewriting the Windows launcher scripts on every configure; `2723fb5e0` fix(Compression):
-  give libarchive wide paths on Windows; `3c8b50099` fix(Utilities): read Windows drive paths as paths, not URLs;
-  `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps; `2ac1a66f6` docs(beswarm): settle the open notes
-  of the documentation review; `bd9fb93bd` fix(flyview): give the fleet panel the right column when the multi-vehicle
-  panel is off; `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles; `122505dc4`
-  fix(fleet): keep compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what the final review
-  found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `fd1755972` docs(beswarm): add the merge
-  guide entry point and the AGENTS.md rule
+- **Commits:** the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest`; `9e7a026b2` test:
+  give Unit tests 300 s in MSVC Debug builds; `2dfa2e06e` test(QmlUITests): ignore the benign warnings of offscreen UI
+  tests; `79e919347` fix(fleet): open fleet windows no further left or up than the main window; `26bff8824`
+  fix(FlyView): keep the proximity radar transforms finite; `7103b503d` docs(beswarm): record the UI tests under ctest
+  in the merge guide; `8fd2df775` test: scale the explicit test timeouts in MSVC Debug builds; `7e76ccde3`
+  test(QmlUITests): scroll the Video sections into view before clicking; `ff42af5ff` fix(QmlControls): keep scroll
+  indicators finite with empty content; `df537a830` docs(beswarm): refresh the Windows test run of the merge guide;
+  `7584bab67` test(Logging): put the test entry straight into the log model; `1f528e8ec` test: give MSVC Debug builds
+  the longer test timeouts; `06feb8bfc` test(cmake): make the module contract tests pass on Windows; `e26b67b1b` test:
+  make upstream tests pass on Windows and in other locales; `500155cb4` fix(cmake): stop rewriting the Windows launcher
+  scripts on every configure; `2723fb5e0` fix(Compression): give libarchive wide paths on Windows; `3c8b50099`
+  fix(Utilities): read Windows drive paths as paths, not URLs; `01f5c8baf` docs(beswarm): take the screenshots over
+  swisstopo maps; `2ac1a66f6` docs(beswarm): settle the open notes of the documentation review; `bd9fb93bd`
+  fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet): show
+  the whole compare title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names
+  in their columns; `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm): index every
+  fork file in the merge guide; `fd1755972` docs(beswarm): add the merge guide entry point and the AGENTS.md rule
 - **Purpose:** the entry point of the merge guide: the fork and its baseline (`6eb58f084`), the remotes, the four area
   files and their path patterns, the entry format, the merge procedure, the conflict hotspots, the registration points,
   the branding checklist, the verification after a merge, the upkeep with the coverage check, and the file index.
@@ -1203,28 +1206,31 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
     upstream tests pass on Windows and in other locales; `2ac1a66f6` docs(beswarm): settle the open notes of the
     documentation review; `f187e9e36` docs(beswarm): fix what the final review found; `c5abdf217` docs(beswarm):
     document the vehicle files for upstream merges
-  - `views.md`: the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide`;
-    `7e76ccde3` test(QmlUITests): scroll the Video sections into view before clicking; `df537a830` docs(beswarm):
-    refresh the Windows test run of the merge guide; `01f5c8baf` docs(beswarm): take the screenshots over swisstopo
-    maps; `2ac1a66f6` docs(beswarm): settle the open notes of the documentation review; `bd9fb93bd` fix(flyview): give
-    the fleet panel the right column when the multi-vehicle panel is off; `60a2ec94c` fix(fleet): show the whole compare
-    title and line up the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names in their
-    columns; `f187e9e36` docs(beswarm): fix what the final review found; `66d9ffdb5` docs(beswarm): index every fork
-    file in the merge guide; `a7c4f82ed` docs(beswarm): document the view files for upstream merges
-  - `planning-and-tools.md`: the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge
-    guide`; `ff42af5ff` fix(QmlControls): keep scroll indicators finite with empty content; `2ac1a66f6` docs(beswarm):
-    settle the open notes of the documentation review; `60a2ec94c` fix(fleet): show the whole compare title and line up
-    the Fleet logs titles; `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36`
-    docs(beswarm): fix what the final review found; `262a9b99c` docs(beswarm): document the planning and tool files for
-    upstream merges
-  - `platform-and-build.md`: the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge
-    guide`; `8fd2df775` test: scale the explicit test timeouts in MSVC Debug builds; `ff42af5ff` fix(QmlControls): keep
-    scroll indicators finite with empty content; `df537a830` docs(beswarm): refresh the Windows test run of the merge
-    guide; `7584bab67` test(Logging): put the test entry straight into the log model; `1f528e8ec` test: give MSVC Debug
-    builds the longer test timeouts; `06feb8bfc` test(cmake): make the module contract tests pass on Windows;
-    `e26b67b1b` test: make upstream tests pass on Windows and in other locales; `500155cb4` fix(cmake): stop rewriting
-    the Windows launcher scripts on every configure; `2723fb5e0` fix(Compression): give libarchive wide paths on
-    Windows; `3c8b50099` fix(Utilities): read Windows drive paths as paths, not URLs; `01f5c8baf` docs(beswarm): take
+  - `views.md`: the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest`; `2dfa2e06e`
+    test(QmlUITests): ignore the benign warnings of offscreen UI tests; `79e919347` fix(fleet): open fleet windows no
+    further left or up than the main window; `26bff8824` fix(FlyView): keep the proximity radar transforms finite;
+    `7103b503d` docs(beswarm): record the UI tests under ctest in the merge guide; `7e76ccde3` test(QmlUITests): scroll
+    the Video sections into view before clicking; `df537a830` docs(beswarm): refresh the Windows test run of the merge
+    guide; `01f5c8baf` docs(beswarm): take the screenshots over swisstopo maps; `2ac1a66f6` docs(beswarm): settle the
+    open notes of the documentation review; `bd9fb93bd` fix(flyview): give the fleet panel the right column when the
+    multi-vehicle panel is off; `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles;
+    `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what
+    the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `a7c4f82ed`
+    docs(beswarm): document the view files for upstream merges
+  - `planning-and-tools.md`: `7103b503d` docs(beswarm): record the UI tests under ctest in the merge guide; `ff42af5ff`
+    fix(QmlControls): keep scroll indicators finite with empty content; `2ac1a66f6` docs(beswarm): settle the open notes
+    of the documentation review; `60a2ec94c` fix(fleet): show the whole compare title and line up the Fleet logs titles;
+    `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what
+    the final review found; `262a9b99c` docs(beswarm): document the planning and tool files for upstream merges
+  - `platform-and-build.md`: the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest`;
+    `9e7a026b2` test: give Unit tests 300 s in MSVC Debug builds; `7103b503d` docs(beswarm): record the UI tests under
+    ctest in the merge guide; `8fd2df775` test: scale the explicit test timeouts in MSVC Debug builds; `ff42af5ff`
+    fix(QmlControls): keep scroll indicators finite with empty content; `df537a830` docs(beswarm): refresh the Windows
+    test run of the merge guide; `7584bab67` test(Logging): put the test entry straight into the log model; `1f528e8ec`
+    test: give MSVC Debug builds the longer test timeouts; `06feb8bfc` test(cmake): make the module contract tests pass
+    on Windows; `e26b67b1b` test: make upstream tests pass on Windows and in other locales; `500155cb4` fix(cmake): stop
+    rewriting the Windows launcher scripts on every configure; `2723fb5e0` fix(Compression): give libarchive wide paths
+    on Windows; `3c8b50099` fix(Utilities): read Windows drive paths as paths, not URLs; `01f5c8baf` docs(beswarm): take
     the screenshots over swisstopo maps; `2ac1a66f6` docs(beswarm): settle the open notes of the documentation review;
     `122505dc4` fix(fleet): keep compare titles and drone names in their columns; `f187e9e36` docs(beswarm): fix what
     the final review found; `66d9ffdb5` docs(beswarm): index every fork file in the merge guide; `85d0585b3`
@@ -1242,11 +1248,11 @@ Files: `docs/beswarm/merge-guide/vehicle.md`, `docs/beswarm/merge-guide/views.md
 ### `docs/beswarm/guia-do-desenvolvedor.md`
 
 - **Status:** added by the fork
-- **Commits:** the UI-tests docs commit `docs(beswarm): record the UI tests under ctest in the merge guide`; `01f5c8baf`
-  docs(beswarm): take the screenshots over swisstopo maps; `2ac1a66f6` docs(beswarm): settle the open notes of the
-  documentation review; `bd9fb93bd` fix(flyview): give the fleet panel the right column when the multi-vehicle panel is
-  off; `f187e9e36` docs(beswarm): fix what the final review found; `e649b1550` docs(beswarm): add the developer guide
-  with screenshots
+- **Commits:** the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest`; `7103b503d`
+  docs(beswarm): record the UI tests under ctest in the merge guide; `01f5c8baf` docs(beswarm): take the screenshots
+  over swisstopo maps; `2ac1a66f6` docs(beswarm): settle the open notes of the documentation review; `bd9fb93bd`
+  fix(flyview): give the fleet panel the right column when the multi-vehicle panel is off; `f187e9e36` docs(beswarm):
+  fix what the final review found; `e649b1550` docs(beswarm): add the developer guide with screenshots
 - **Purpose:** the developer guide, in Portuguese, for the team that flies and tests the fleet and also changes the code
   and builds the packages: what the fork is, each screen and feature it adds with its screenshots and where it lives in
   the code, and how to build, test with MockLink vehicles, package and take the screenshots again.
