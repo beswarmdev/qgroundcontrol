@@ -62,16 +62,17 @@ Item {
                 visible:                !isNaN(proximityValues.rgRotationValues[index])
 
                 transform: Translate {
-                    x: Math.cos(-Math.PI/2 + Math.PI/4 * index) * (proximityValues.rgRotationValues[index] * _ratio)
-                    y: Math.sin(-Math.PI/2 + Math.PI/4 * index) * (proximityValues.rgRotationValues[index] * _ratio)
+                    property real _distance: isNaN(proximityValues.rgRotationValues[index]) ? 0 : proximityValues.rgRotationValues[index] * _ratio
+                    x: Math.cos(-Math.PI/2 + Math.PI/4 * index) * _distance
+                    y: Math.sin(-Math.PI/2 + Math.PI/4 * index) * _distance
                 }
             }
         }
         transform: Scale {
             origin.x:       _sectorViewEllipsoid.width / 2
             origin.y:       _sectorViewEllipsoid.height / 2
-            xScale:         _root.width  / _minlength
-            yScale:         _root.height / _minlength
+            xScale:         _minlength > 0 ? _root.width  / _minlength : 1
+            yScale:         _minlength > 0 ? _root.height / _minlength : 1
         }
     }
 

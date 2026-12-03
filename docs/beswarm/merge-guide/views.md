@@ -1,7 +1,7 @@
 # BeSwarm merge guide: views area
 
 This file is part of the [BeSwarm upstream merge guide](../MERGE-GUIDE.md). It has one entry for each fork file whose
-path matches `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`: 48 files, of which 16 are
+path matches `^src/(FlyView|FleetView|FlightMap|Toolbar|MainWindow)/|^test/QmlUITests/`: 49 files, of which 17 are
 upstream files the fork modified and 32 are files the fork added. The entry format, the merge procedure and the
 verification steps are in the main guide. Each **Commits** line lists the fork's commits on the file newest first, as
 `git log --format='%h %s' 6eb58f084..master -- <path>` prints them. `test/QmlUITests/BeSwarmDocsTourUITest.h`,
@@ -329,6 +329,22 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 - **Re-apply on conflict:** take upstream's file and put the `%1` with `.arg(QGroundControl.appName)` back into both
   texts.
 - **Tests:** none.
+
+### `src/FlyView/ProximityRadarVideoView.qml`
+
+- **Status:** modified upstream file
+- **Commits:** the radar commit `fix(FlyView): keep the proximity radar transforms finite`
+- **What changed:** the `Scale` of the label layer gives `xScale` and `yScale` 1 while `_minlength` is 0, and the
+  `Translate` of each sector label moves it by a `_distance` that is 0 for a sector without a reading (NaN in
+  `proximityValues.rgRotationValues`).
+- **Why:** the radar fills the video view of the Fly view, which is 0 × 0 while the video is hidden, so the scale was
+  0 / 0, and a sector without a reading moved its hidden label by NaN. Qt's debug build stops on those NaN transforms
+  (assertion `!std::isnan(value)` in `qnumeric.h`) once proximity data arrives; release builds draw nothing wrong,
+  since the radar and those labels are hidden then.
+- **Re-apply on conflict:** keep upstream's file and guard the two scales and the two translations again; drop the
+  guards once upstream's version avoids the NaN itself.
+- **Tests:** `FlyViewProximityRadarUITest` under ctest on Windows (`_testRadarVisibleWithProximity` exited with
+  `0xc0000409` before).
 
 ## `src/FlyView`: the fleet panel
 

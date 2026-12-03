@@ -740,6 +740,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/FlyView/FlyViewOccluders.qml` | modified | [views](merge-guide/views.md) | `7a11df075` |
 | `src/FlyView/FlyViewWidgetLayer.qml` | modified | [views](merge-guide/views.md) | `7a11df075`, `ae05a5dea`, `83120084e`, `84141be4a`, `54ddaa4bc`, `9722aef81`, `bdc441885`, `bd9fb93bd` |
 | `src/FlyView/PreFlightSoundCheck.qml` | modified | [views](merge-guide/views.md) | `45a054b06` |
+| `src/FlyView/ProximityRadarVideoView.qml` | modified | [views](merge-guide/views.md) | the radar commit `fix(FlyView): keep the proximity radar transforms finite` |
 | `src/GPS/Qml/GPSReceiverSettings.qml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `45a054b06` |
 | `src/GPS/Receiver/GPSReceiverMessages.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `fb938f343` |
 | `src/MainWindow/MainWindow.qml` | modified | [views](merge-guide/views.md) | `215fe860c`, `8edd374b5`, `0feb070c1`, `c0f88575f`, `9722aef81`, `0ce6fa090`, `579b2e170`, `aece924c9`, `8dc471cd9`, `3f2a50341`, `bf73f4825` |
