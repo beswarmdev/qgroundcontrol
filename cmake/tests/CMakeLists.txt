@@ -18,9 +18,12 @@ qgc_add_cmake_contract_test(CompilerWarningsWerrorOn compiler-warnings-on)
 qgc_add_cmake_contract_test(CompilerWarningsWerrorOff compiler-warnings-off)
 qgc_add_cmake_contract_test(CompilerWarningsProjectTargets compiler-warnings-project-targets)
 qgc_add_cmake_contract_test(UnityProjectTargets unity-project-targets)
-qgc_add_cmake_contract_test(CoverageProjectTargets coverage-project-targets)
-qgc_add_cmake_contract_test(CoverageCleanWithoutGcovr coverage-clean-without-gcovr)
-qgc_add_cmake_contract_test(SanitizerProjectTargets sanitizer-project-targets)
+# The coverage and sanitizer modules instrument only GCC and Clang builds
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    qgc_add_cmake_contract_test(CoverageProjectTargets coverage-project-targets)
+    qgc_add_cmake_contract_test(CoverageCleanWithoutGcovr coverage-clean-without-gcovr)
+    qgc_add_cmake_contract_test(SanitizerProjectTargets sanitizer-project-targets)
+endif()
 qgc_add_cmake_contract_test(CoverageClean coverage-clean)
 qgc_add_cmake_contract_test(HelpersCpmAdded helpers-cpm-added)
 qgc_add_cmake_contract_test(HelpersBigResources helpers-big-resources)
@@ -72,8 +75,6 @@ set(_qgc_expected_failure_cases
     "QGCTestInvalidShards|qgc-test-invalid-shards|SHARDS must be an integer greater than 1"
     "QGCTestInvalidParallelLevel|qgc-test-invalid-parallel-level|QGC_TEST_PARALLEL_LEVEL must be a positive integer"
     "CoverageInvalidThreshold|coverage-invalid-threshold|must be an integer from 0 through 100"
-    "CoverageReleaseRequest|coverage-release-request|Code coverage requires a Debug build"
-    "SanitizerReleaseRequest|sanitizer-release-request|Sanitizers require Debug or RelWithDebInfo builds"
     "DownloadTimeoutZero|download-timeout-zero|TIMEOUT must be a positive integer"
     "HelpersCpmMissing|helpers-cpm-missing|required dependency"
     "HelpersCpmInvalidName|helpers-cpm-invalid-name|exactly one valid CPM package name is required"
@@ -94,6 +95,32 @@ foreach(qgc_failure_case IN LISTS _qgc_expected_failure_cases)
              "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DTEST_CASE=${_qgc_test_case}"
     )
 endforeach()
+
+# Both modules check the build type only under single-config generators, so the fixture uses this build's
+# generator instead of the platform default (Visual Studio on Windows).
+get_property(_qgc_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT _qgc_multi_config)
+    qgc_add_expected_failure_test(
+        NAME CMake.CoverageReleaseRequest
+        EXPECTED_REGEX "Code coverage requires a Debug build"
+        LABELS CMake Unit
+        ARGS "-DSOURCE_DIR=${_qgc_cmake_fixture_source}"
+             "-DBINARY_DIR=${_qgc_cmake_fixture_root}/CoverageReleaseRequest"
+             "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake"
+             "-DTEST_CASE=coverage-release-request"
+             "-DCONFIGURE_ARGUMENT=-G${CMAKE_GENERATOR}"
+    )
+    qgc_add_expected_failure_test(
+        NAME CMake.SanitizerReleaseRequest
+        EXPECTED_REGEX "Sanitizers require Debug or RelWithDebInfo builds"
+        LABELS CMake Unit
+        ARGS "-DSOURCE_DIR=${_qgc_cmake_fixture_source}"
+             "-DBINARY_DIR=${_qgc_cmake_fixture_root}/SanitizerReleaseRequest"
+             "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake"
+             "-DTEST_CASE=sanitizer-release-request"
+             "-DCONFIGURE_ARGUMENT=-G${CMAKE_GENERATOR}"
+    )
+endif()
 
 add_test(
     NAME CMake.QGCTestMultiConfig

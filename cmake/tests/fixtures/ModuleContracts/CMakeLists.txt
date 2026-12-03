@@ -591,6 +591,8 @@ if(TEST_CASE STREQUAL "python-venv-stale-cache")
         "${CMAKE_CURRENT_BINARY_DIR}/missing/python"
         CACHE FILEPATH "" FORCE
     )
+    # A venv named by the caller's environment would pin the interpreter again
+    unset(ENV{QGC_PYTHON_ENV})
     include("${QGC_MODULE_DIR}/modules/PythonVenv.cmake")
     if(DEFINED CACHE{Python3_EXECUTABLE} OR DEFINED CACHE{Python_EXECUTABLE})
         message(FATAL_ERROR "Stale Python interpreter cache entries were not cleared")

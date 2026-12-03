@@ -5,7 +5,7 @@ path matches none of the patterns of the other three areas ([vehicle.md](vehicle
 [planning-and-tools.md](planning-and-tools.md)): the build files, the application's display name, the fleet hooks in
 upstream classes outside those folders, the branding images, the Portuguese catalogues, the packaging and onboard
 computer (SBC) scripts, the repository's root files, the documentation and the Windows fixes of upstream code and tests.
-That is 150 files: 83 upstream files the fork modified and 67 files it added. Similar files share one entry that names
+That is 152 files: 85 upstream files the fork modified and 67 files it added. Similar files share one entry that names
 each path (the icons, the screenshots, the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
@@ -934,6 +934,36 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
   `string(APPEND _wrapper ...)` lines of the Windows branches with `\n`; upstream may have added lines of its own with
   `\r\n`.
 - **Tests:** `CMake.MoccacheLauncherStable` (configures a fixture twice and compares the scripts' mtimes).
+
+### `cmake/tests/CMakeLists.txt`
+
+- **Status:** modified upstream file
+- **Commits:** the contract-tests commit `test(cmake): make the module contract tests pass on Windows`
+- **What changed:** `CMake.CoverageProjectTargets`, `CMake.CoverageCleanWithoutGcovr` and
+  `CMake.SanitizerProjectTargets` are registered only when `CMAKE_CXX_COMPILER_ID` matches `GNU|Clang`.
+  `CMake.CoverageReleaseRequest` and `CMake.SanitizerReleaseRequest` left the `_qgc_expected_failure_cases` list: two
+  `qgc_add_expected_failure_test()` calls after its loop register them only when the build's generator is single-config
+  (`GENERATOR_IS_MULTI_CONFIG`), and pass `-DCONFIGURE_ARGUMENT=-G${CMAKE_GENERATOR}` so the fixture uses that generator.
+- **Why:** `Coverage.cmake` and `Sanitizers.cmake` instrument only GCC and Clang (on MSVC the first returns before it
+  defines `qgc_apply_coverage_to_target()` and `coverage-clean`, the second stops with an error), and they check the
+  build type only under single-config generators, while the fixture was configured with the platform's default
+  generator, Visual Studio on Windows. All five failed on a Windows MSVC build.
+- **Re-apply on conflict:** upstream added `AutogenProjectTargets*` tests next to the gated lines and
+  `PythonVenvMissingUv` to the list: keep those, wrap the three registrations in the same `if()`, remove the two
+  release-request rows from the list and add the two calls after the loop.
+- **Tests:** itself; `ctest -L CMake` passes on a Windows Ninja build (88 tests, one skipped).
+
+### `cmake/tests/fixtures/ModuleContracts/CMakeLists.txt`
+
+- **Status:** modified upstream file
+- **Commits:** the contract-tests commit `test(cmake): make the module contract tests pass on Windows`
+- **What changed:** the `python-venv-stale-cache` case unsets `ENV{QGC_PYTHON_ENV}` before it includes
+  `PythonVenv.cmake`.
+- **Why:** with that variable naming an existing venv (as the Windows guide and upstream's Vagrant setup do), the
+  module pinned the interpreter again after clearing the stale entries, and `CMake.PythonVenvStaleCache` failed.
+- **Re-apply on conflict:** add the `unset()` before the `include()` of that case; upstream rewrote `PythonVenv.cmake`
+  but kept the case.
+- **Tests:** `CMake.PythonVenvStaleCache`.
 
 ### `test/Comms/LinkManagerTest.cc`
 
