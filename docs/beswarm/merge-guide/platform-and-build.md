@@ -987,17 +987,18 @@ here.
 ### `test/CMakeLists.txt` and `test/README.md`
 
 - **Status:** modified upstream file
-- **Commits:** `8fd2df775` test: scale the explicit test timeouts in MSVC Debug builds; `1f528e8ec` test: give MSVC
-  Debug builds the longer test timeouts
+- **Commits:** the Unit-timeout commit `test: give Unit tests 300 s in MSVC Debug builds`; `8fd2df775` test: scale the
+  explicit test timeouts in MSVC Debug builds; `1f528e8ec` test: give MSVC Debug builds the longer test timeouts
 - **What changed:** the block that raises the CTest timeouts for sanitizer builds (to at least 180/360/540/270 s, and
   `QGC_TEST_TIMEOUT_EXTENDED` to 360 s) also applies when `MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug"`, and its comment
   names the MSVC debug runtime. After it, an MSVC Debug build sets `QGC_TEST_TIMEOUT_SCALE` to 3, which
-  `add_qgc_test()` applies to every explicit `TIMEOUT`, and puts `QGC_TEST_TIMEOUT_EXTENDED` back to 180 s, which that
-  factor makes 540 s. `test/README.md` says both in "CTest Labels & Timeouts".
+  `add_qgc_test()` applies to every explicit `TIMEOUT`, puts `QGC_TEST_TIMEOUT_EXTENDED` back to 180 s, which that
+  factor makes 540 s, and raises the `Unit` tier to 300 s. `test/README.md` says so in "CTest Labels & Timeouts".
 - **Why:** with the MSVC debug runtime (checked iterators, debug heap) and Qt's debug DLLs, `JsonResourceAuditTest` took
   158 s alone against its 60 s `Unit` timeout and `MissionCommandTreeEditorTest` 185 s against 180 s. The UI tests set
   their own `TIMEOUT`, which the tiers do not reach: `TopLevelViewsTest` took 118 s of its 120 s under ctest with
-  `-j 3`. The factor 3 is the one by which the tiers grow (60 to 180 s for `Unit`).
+  `-j 3`. The factor 3 is the one by which the tiers grow (60 to 180 s for `Unit`). `JsonResourceAuditTest` then
+  timed out at 180 s in the full suite with `-j 4`, hence the 300 s for `Unit`.
 - **Re-apply on conflict:** add the `OR (MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")` condition and the comment to
   upstream's block, the `if(MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")` block after it, and the README phrases. A build
   folder keeps its cached timeouts until it reconfigures.
