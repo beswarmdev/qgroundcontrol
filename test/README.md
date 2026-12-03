@@ -176,9 +176,9 @@ category that combines with one of them (or falls back to the 90s default).
 | `Slow`                | 180s    | `LABELS` includes `Slow` (overrides `Unit`/`Integration`) |
 | *(none of the above)* | 90s     | Default fallback (`QGC_TEST_TIMEOUT_DEFAULT`)             |
 
-Sanitizer builds (`QGC_ENABLE_ASAN`/`UBSAN`/`TSAN`/`MSAN`) raise these to at least 180/360/540/270s
-(`test/CMakeLists.txt`) to absorb instrumentation overhead. `TIMEOUT <seconds>` on `add_qgc_test()`
-always wins; `${QGC_TEST_TIMEOUT_EXTENDED}` (180s, 360s with sanitizers) is the usual value for long tests.
+Sanitizer builds (`QGC_ENABLE_ASAN`/`UBSAN`/`TSAN`/`MSAN`) and MSVC Debug builds raise these to at least
+180/360/540/270s (`test/CMakeLists.txt`) to absorb instrumentation or debug runtime overhead. `TIMEOUT <seconds>` on `add_qgc_test()`
+always wins; `${QGC_TEST_TIMEOUT_EXTENDED}` (180s, 360s with sanitizers or MSVC Debug) is the usual value for long tests.
 
 **Category labels** (filtering only, no timeout of their own):
 

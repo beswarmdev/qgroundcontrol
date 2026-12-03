@@ -56,8 +56,10 @@ if(QGC_ENABLE_ASAN
    OR QGC_ENABLE_UBSAN
    OR QGC_ENABLE_TSAN
    OR QGC_ENABLE_MSAN
+   OR (MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")
 )
-    # Preserve longer user timeouts while allowing for sanitizer overhead.
+    # Preserve longer user timeouts while allowing for sanitizer overhead, or for the MSVC debug runtime's (checked
+    # iterators, debug heap), which slows JSON and QML heavy tests down several times.
     macro(_qgc_raise_test_timeout variable minimum description)
         if(${variable} LESS ${minimum})
             set(${variable}

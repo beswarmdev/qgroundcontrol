@@ -816,6 +816,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/Vehicle/VehicleSetup/JoystickComponentButtons.qml` | modified | [vehicle](merge-guide/vehicle.md) | `45a054b06` |
 | `src/Vehicle/VehicleSetup/VehicleConfigView.qml` | modified | [vehicle](merge-guide/vehicle.md) | `bb03a13c7` |
 | `src/qgc_version.h.in` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
+| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the timeouts commit `test: give MSVC Debug builds the longer test timeouts` |
 | `test/Comms/Bluetooth/BluetoothWorkerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/Comms/LinkManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/FactSystem/ParameterManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
@@ -843,6 +844,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
+| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the timeouts commit `test: give MSVC Debug builds the longer test timeouts` |
 | `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` and the Windows-tests commit `test: make upstream tests pass on Windows and in other locales` |
 | `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the wide-paths commit `fix(Compression): give libarchive wide paths on Windows` |
 | `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the drive-paths commit `fix(Utilities): read Windows drive paths as paths, not URLs` |

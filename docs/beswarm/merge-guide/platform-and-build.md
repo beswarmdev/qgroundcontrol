@@ -5,7 +5,7 @@ path matches none of the patterns of the other three areas ([vehicle.md](vehicle
 [planning-and-tools.md](planning-and-tools.md)): the build files, the application's display name, the fleet hooks in
 upstream classes outside those folders, the branding images, the Portuguese catalogues, the packaging and onboard
 computer (SBC) scripts, the repository's root files, the documentation and the Windows fixes of upstream code and tests.
-That is 152 files: 85 upstream files the fork modified and 67 files it added. Similar files share one entry that names
+That is 154 files: 87 upstream files the fork modified and 67 files it added. Similar files share one entry that names
 each path (the icons, the screenshots, the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
@@ -964,6 +964,19 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
 - **Re-apply on conflict:** add the `unset()` before the `include()` of that case; upstream rewrote `PythonVenv.cmake`
   but kept the case.
 - **Tests:** `CMake.PythonVenvStaleCache`.
+
+### `test/CMakeLists.txt` and `test/README.md`
+
+- **Status:** modified upstream file
+- **Commits:** the timeouts commit `test: give MSVC Debug builds the longer test timeouts`
+- **What changed:** the block that raises the CTest timeouts for sanitizer builds (to at least 180/360/540/270 s, and
+  `QGC_TEST_TIMEOUT_EXTENDED` to 360 s) also applies when `MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug"`, and its comment
+  names the MSVC debug runtime. `test/README.md` says so in "CTest Labels & Timeouts".
+- **Why:** with the MSVC debug runtime (checked iterators, debug heap) and Qt's debug DLLs, `JsonResourceAuditTest` took
+  158 s alone against its 60 s `Unit` timeout and `MissionCommandTreeEditorTest` 185 s against 180 s.
+- **Re-apply on conflict:** add the `OR (MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")` condition and the comment to
+  upstream's block, and the two README phrases. A build folder keeps its cached timeouts until it reconfigures.
+- **Tests:** the full suite of section 8 of the main guide on a Windows Debug build.
 
 ### `test/Comms/LinkManagerTest.cc`
 
