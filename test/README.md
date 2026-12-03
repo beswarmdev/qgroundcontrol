@@ -178,7 +178,8 @@ category that combines with one of them (or falls back to the 90s default).
 
 Sanitizer builds (`QGC_ENABLE_ASAN`/`UBSAN`/`TSAN`/`MSAN`) and MSVC Debug builds raise these to at least
 180/360/540/270s (`test/CMakeLists.txt`) to absorb instrumentation or debug runtime overhead. `TIMEOUT <seconds>` on `add_qgc_test()`
-always wins; `${QGC_TEST_TIMEOUT_EXTENDED}` (180s, 360s with sanitizers or MSVC Debug) is the usual value for long tests.
+always wins, and MSVC Debug builds multiply it by 3 (`QGC_TEST_TIMEOUT_SCALE`). `${QGC_TEST_TIMEOUT_EXTENDED}` (180s, 360s
+with sanitizers, 540s after that factor in MSVC Debug) is the usual value for long tests.
 
 **Category labels** (filtering only, no timeout of their own):
 

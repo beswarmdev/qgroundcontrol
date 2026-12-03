@@ -585,6 +585,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `android/res/values/ic_launcher_colors.xml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `cmake/CustomOptions.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `cmake/Helpers.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `500155cb4` |
+| `cmake/QGCTest.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the timeout-scale commit `test: scale the explicit test timeouts in MSVC Debug builds` |
 | `cmake/platform/Windows.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `cmake/tests/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `06feb8bfc` |
 | `cmake/tests/fixtures/ModuleContracts/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `06feb8bfc` |
@@ -819,7 +820,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `src/Vehicle/VehicleSetup/JoystickComponentButtons.qml` | modified | [vehicle](merge-guide/vehicle.md) | `45a054b06` |
 | `src/Vehicle/VehicleSetup/VehicleConfigView.qml` | modified | [vehicle](merge-guide/vehicle.md) | `bb03a13c7` |
 | `src/qgc_version.h.in` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
-| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` |
+| `test/CMakeLists.txt` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` and the timeout-scale commit `test: scale the explicit test timeouts in MSVC Debug builds` |
 | `test/Comms/Bluetooth/BluetoothWorkerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `test/Comms/LinkManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
 | `test/FactSystem/ParameterManagerTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `e26b67b1b` |
@@ -851,7 +852,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/TopLevelViewsTest.cc` | modified | [views](merge-guide/views.md) | the section-scroll commit `test(QmlUITests): scroll the Video sections into view before clicking` |
-| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` |
+| `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec` and the timeout-scale commit `test: scale the explicit test timeouts in MSVC Debug builds` |
 | `test/Utilities/Compression/QGCCompressionTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0`, `e26b67b1b` |
 | `test/Utilities/Compression/QGCCompressionTest.h` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `2723fb5e0` |
 | `test/Utilities/FileSystem/QGCFileHelperTest.cc` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3c8b50099` |

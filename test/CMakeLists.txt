@@ -77,6 +77,14 @@ else()
     set(QGC_TEST_TIMEOUT_EXTENDED 180)
 endif()
 
+# The explicit TIMEOUT of add_qgc_test() assumes a release runtime. With the MSVC debug runtime and Qt's debug DLLs the
+# UI tests come close to it (TopLevelViewsTest took 118 s of its 120 s under load), so it grows by the same factor as
+# the tier timeouts above. The extended timeout is an explicit one, so it keeps its base value and the factor applies.
+if(MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(QGC_TEST_TIMEOUT_SCALE 3)
+    set(QGC_TEST_TIMEOUT_EXTENDED 180)
+endif()
+
 # ============================================================================
 # Test Subdirectories
 # ============================================================================
