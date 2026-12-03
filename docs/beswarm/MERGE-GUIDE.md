@@ -582,6 +582,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `android/res/mipmap-xxxhdpi/ic_launcher.png` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `android/res/values/ic_launcher_colors.xml` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `cmake/CustomOptions.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
+| `cmake/Helpers.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | the launcher-scripts commit `fix(cmake): stop rewriting the Windows launcher scripts on every configure` |
 | `cmake/platform/Windows.cmake` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `506def6a2` |
 | `deploy/beswarm/README.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `90b532d7f` |
 | `deploy/beswarm/build-appimage.sh` | added | [platform-and-build](merge-guide/platform-and-build.md) | `90b532d7f` |

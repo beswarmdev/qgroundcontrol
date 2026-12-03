@@ -5,7 +5,7 @@ path matches none of the patterns of the other three areas ([vehicle.md](vehicle
 [planning-and-tools.md](planning-and-tools.md)): the build files, the application's display name, the fleet hooks in
 upstream classes outside those folders, the branding images, the Portuguese catalogues, the packaging and onboard
 computer (SBC) scripts, the repository's root files, the documentation and the Windows fixes of upstream code and tests.
-That is 142 files: 75 upstream files the fork modified and 67 files it added. Similar files share one entry that names each path (the icons, the screenshots,
+That is 143 files: 76 upstream files the fork modified and 67 files it added. Similar files share one entry that names each path (the icons, the screenshots,
 the plans and designs).
 
 Each **Commits** line lists the fork's commits on the file newest first, as `git log --format='%h %s' 6eb58f084..master
@@ -914,6 +914,22 @@ go upstream as a pull request; once upstream has its own fix, the merge keeps up
   by a file name that the ANSI code page cannot hold.
 - **Re-apply on conflict:** add the slot and its function after `_testUnicodePaths()`.
 - **Tests:** itself.
+
+### `cmake/Helpers.cmake`
+
+- **Status:** modified upstream file
+- **Commits:** the launcher-scripts commit `fix(cmake): stop rewriting the Windows launcher scripts on every configure`
+- **What changed:** the Windows bodies of `moccache-stats.cmd` (`_qgc_write_moccache_stats_script()`),
+  `moccache-launcher.cmd` (`qgc_config_moccache()`) and `rcc-launcher.cmd` (`qgc_config_rcc_launcher()`) end their lines
+  with `\n` instead of `\r\n`, and the comment above `_qgc_write_if_changed()` says why.
+- **Why:** on Windows `file(WRITE)` writes each LF as CRLF and `file(READ)` reads CRLF back as LF, so content with
+  `\r\n` was written as CR CR LF, never compared equal and was rewritten on every configure, which made AUTOMOC re-moc
+  every target (`CMake.MoccacheLauncherStable` failed on Windows). Existing build folders keep their CR CR LF scripts,
+  which now compare equal.
+- **Re-apply on conflict:** keep upstream's file and replace every `\r\n` in the `string(APPEND _body ...)` and
+  `string(APPEND _wrapper ...)` lines of the Windows branches with `\n`; upstream may have added lines of its own with
+  `\r\n`.
+- **Tests:** `CMake.MoccacheLauncherStable` (configures a fixture twice and compares the scripts' mtimes).
 
 ## Repository files
 
