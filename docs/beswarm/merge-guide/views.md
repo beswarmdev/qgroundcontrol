@@ -986,8 +986,9 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
 ### `test/QmlUITests/QmlUITestBase.cc`
 
 - **Status:** modified upstream file
-- **Commits:** `2dfa2e06e` test(QmlUITests): ignore the benign warnings of offscreen UI tests; `32e8bd2d4` test(fleet):
-  scroll fleet items into unnamed Flickables until they settle
+- **Commits:** the QPainterPath commit `test(QmlUITests): ignore the QPainterPath NaN warning on screen too`;
+  `2dfa2e06e` test(QmlUITests): ignore the benign warnings of offscreen UI tests; `32e8bd2d4` test(fleet): scroll fleet
+  items into unnamed Flickables until they settle
 - **What changed:** `scrollIntoView(item, flickableObjectName)` now finds the Flickable by name and returns
   `_scrollIntoFlickable(item, flickable, flickableObjectName)`; the rest of its old body (scroll until the item's
   centre stays inside the clickable region, else `QTest::qFail("scrollIntoView: item never settled inside flickable
@@ -995,17 +996,19 @@ Nothing runs the proximity circles of the maps in ctest; only the docs tour chec
   `scrollIntoAncestorFlickable(item)` walks `parentItem()` up to the first `QQuickFlickable`, returns true when none
   holds the item, and names an unnamed Flickable "holding <item objectName>". The two deleted lines join the `qFail`
   message into one line.
-  `startUI()` also ignores three warnings: "This plugin does not support raise()" next to upstream's
-  `propagateSizeHints` one; the `Utilities.QGCStateMachine` warning `Timeout ".*WaitForParamResponseState"`; and,
-  after the window is exposed, only when its renderer interface is not RHI based, "QPainterPath::moveTo: Adding point
-  with invalid coordinates".
+  `startUI()` also ignores three warnings, next to upstream's `propagateSizeHints` one: "This plugin does not support
+  raise()"; the `Utilities.QGCStateMachine` warning `Timeout ".*WaitForParamResponseState"`; and "QPainterPath::moveTo:
+  Adding point with invalid coordinates".
 - **Why:** most fleet items sit in Flickables without an `objectName` (the Fleet view pages, the panel's lower rows,
   the Plan view fleet panels), which `scrollIntoView()` cannot find. The three warnings failed the strict mode of UI
-  tests run under ctest on Windows, where they use the offscreen platform and the software renderer: the offscreen
-  platform cannot raise the fleet windows; unit tests wait 50 ms for a parameter response, which a debug build drawing
-  the UI in software misses, so the parameter manager asks again (`ParameterManagerTest` ignores the same warning);
-  and the software renderer paints the QtGraphs line series with `QPainterPath`, which warns about the NaN points that
-  `TerrainProfile` puts between two segments to break the line, where the RHI renderers skip them silently.
+  tests on Windows: the offscreen platform of ctest cannot raise the fleet windows; unit tests wait 50 ms for a
+  parameter response, which a debug build drawing the UI in software misses, so the parameter manager asks again
+  (`ParameterManagerTest` ignores the same warning); and QtGraphs draws a line series through `QPainterPath`, which
+  warns about each NaN point, such as those `TerrainProfile` puts between two segments to break the line. That last
+  warning comes with the software renderer and with RHI alike: `2dfa2e06e` ignored it only for the software renderer,
+  on the wrong belief that RHI skipped those points silently, so `PlanPanelUITest`, `PX4VehicleConfigUITest` and four
+  cases of `FlyViewGeoUITest` still failed on it on screen until the QPainterPath commit `test(QmlUITests): ignore the
+  QPainterPath NaN warning on screen too` ignored it everywhere.
 - **Re-apply on conflict:** if upstream rewrites `scrollIntoView()`, keep a helper that scrolls an item into a given
   Flickable until it settles, and rebuild `scrollIntoAncestorFlickable()` on it; `FlyViewFleetPanelUITest`,
   `FleetMissionUITest`, `FleetToolsUITest`, `FleetViewUITest` and `BeSwarmDocsTourUITest` call it. If upstream adds an

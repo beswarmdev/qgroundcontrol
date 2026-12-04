@@ -476,6 +476,18 @@ waiting for the first connection). The fleet UI tests are `FleetMissionUITest`, 
 `FleetSbcColorsUITest`, `FleetToolsUITest`, `FleetViewUITest` and `FlyViewFleetPanelUITest`; also run the upstream UI
 tests of the views the merge touched.
 
+Run on screen, one at a time, on this team's machine, four of those nine pass: `FlyViewOccluderUITest`,
+`FleetViewUITest`, `FlyViewFleetPanelUITest` and `APMSensorsCalibrationUITest`. The other five fail there too:
+
+- `Viewer3DUITest` on the same zoom gesture, and `FlyViewGeoUITest` on the same loiter radius edit.
+- `FlyViewGeoUITest` (`_testResizeKeepsSharedZoom`) and `PlanPanelUITest` (`_testPanelHeightSelectsLayout`) on the
+  warning "QWindowsWindow::setGeometry: Unable to set geometry", when they make the main window smaller than Windows
+  allows on that monitor.
+- `PlanPanelUITest` also on a binding loop of `zoomLevel` in the `FlyViewMap` of `FlyView.qml`, and
+  `PX4VehicleConfigUITest` on "Pending resource cleanup queue not empty, but no RCI or window to clean it up!".
+- `PX4SensorsCalibrationUITest` on calibration sides that never go in progress, and on Qt Quick warnings about that
+  cleanup queue and about updates scheduled off the GUI thread.
+
 ```powershell
 $env:QSG_RHI_PREFER_SOFTWARE_RENDERER = '1'
 $uiArgs = '--unittest:FleetViewUITest', '--onscreen', '--allow-multiple', '--unittest-output', "$env:TEMP\ui.xml"
@@ -636,8 +648,8 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `deploy/macos/qgroundcontrol.icns` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
 | `deploy/windows/WindowsQGC.ico` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `11ceb243f` |
 | `deploy/windows/installheader.bmp` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `3189e38ab` |
-| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `7e76ccde3`, `8fd2df775`, `7103b503d`, `26bff8824`, `79e919347`, `2dfa2e06e`, `9e7a026b2` and the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest` |
-| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `7103b503d` and the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest` |
+| `docs/beswarm/MERGE-GUIDE.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `fd1755972`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `7e76ccde3`, `8fd2df775`, `7103b503d`, `26bff8824`, `79e919347`, `2dfa2e06e`, `9e7a026b2`, `b03d034a2` and the QPainterPath commit `test(QmlUITests): ignore the QPainterPath NaN warning on screen too` |
+| `docs/beswarm/guia-do-desenvolvedor.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `e649b1550`, `f187e9e36`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `7103b503d`, `b03d034a2` |
 | `docs/beswarm/imagens/01-menu-principal.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/02-painel-solo.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/03-mapa-cores.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
@@ -675,9 +687,9 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `docs/beswarm/imagens/35-fleet-operatorLog.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `01f5c8baf` |
 | `docs/beswarm/imagens/36-fleet-fleetLogs.png` | added | [platform-and-build](merge-guide/platform-and-build.md) | `346a41b8e`, `122505dc4`, `01f5c8baf` |
 | `docs/beswarm/merge-guide/planning-and-tools.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `262a9b99c`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `2ac1a66f6`, `ff42af5ff`, `7103b503d` |
-| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `8fd2df775`, `7103b503d`, `9e7a026b2` and the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest` |
+| `docs/beswarm/merge-guide/platform-and-build.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `85d0585b3`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `2ac1a66f6`, `01f5c8baf`, `3c8b50099`, `2723fb5e0`, `500155cb4`, `e26b67b1b`, `06feb8bfc`, `1f528e8ec`, `7584bab67`, `df537a830`, `ff42af5ff`, `8fd2df775`, `7103b503d`, `9e7a026b2`, `b03d034a2` and the QPainterPath commit `test(QmlUITests): ignore the QPainterPath NaN warning on screen too` |
 | `docs/beswarm/merge-guide/vehicle.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `c5abdf217`, `f187e9e36`, `2ac1a66f6`, `e26b67b1b`, `df537a830` |
-| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `df537a830`, `7e76ccde3`, `7103b503d`, `26bff8824`, `79e919347`, `2dfa2e06e` and the UI-results docs commit `docs(beswarm): record which UI tests pass under ctest` |
+| `docs/beswarm/merge-guide/views.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `a7c4f82ed`, `66d9ffdb5`, `f187e9e36`, `122505dc4`, `60a2ec94c`, `bd9fb93bd`, `2ac1a66f6`, `01f5c8baf`, `df537a830`, `7e76ccde3`, `7103b503d`, `26bff8824`, `79e919347`, `2dfa2e06e`, `b03d034a2` and the QPainterPath commit `test(QmlUITests): ignore the QPainterPath NaN warning on screen too` |
 | `docs/superpowers/guides/windows-build-e-migracao.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
 | `docs/superpowers/plans/2026-11-09-beswarm-branding.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `d134eab1d` |
 | `docs/superpowers/plans/2026-11-09-windows-rebuild.md` | added | [platform-and-build](merge-guide/platform-and-build.md) | `db1bed872` |
@@ -867,7 +879,7 @@ the hash (section 9). Section 9's coverage check confirms that every fork file h
 | `test/QmlUITests/FleetViewUITest.h` | added | [views](merge-guide/views.md) | `b2a874a44`, `292d33f26`, `59c59809c`, `bf73f4825`, `610e15823` |
 | `test/QmlUITests/FlyViewFleetPanelUITest.cc` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `e4470ffd4`, `4b52cd37e`, `c2bbb77a2`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
 | `test/QmlUITests/FlyViewFleetPanelUITest.h` | added | [views](merge-guide/views.md) | `aac6eb3ac`, `ae05a5dea`, `9f2bd7879`, `4b52cd37e`, `62a4f418c`, `292d33f26`, `59c59809c`, `bd9fb93bd` |
-| `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4`, `2dfa2e06e` |
+| `test/QmlUITests/QmlUITestBase.cc` | modified | [views](merge-guide/views.md) | `32e8bd2d4`, `2dfa2e06e` and the QPainterPath commit `test(QmlUITests): ignore the QPainterPath NaN warning on screen too` |
 | `test/QmlUITests/QmlUITestBase.h` | modified | [views](merge-guide/views.md) | `32e8bd2d4` |
 | `test/QmlUITests/TopLevelViewsTest.cc` | modified | [views](merge-guide/views.md) | `7e76ccde3` |
 | `test/README.md` | modified | [platform-and-build](merge-guide/platform-and-build.md) | `1f528e8ec`, `8fd2df775`, `9e7a026b2` |

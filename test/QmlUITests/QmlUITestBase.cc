@@ -194,6 +194,10 @@ void QmlUITestBase::startUI()
     // parameter manager then asks again, as ParameterManagerTest also allows
     ignoreLogMessage("Utilities.QGCStateMachine", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Timeout \".*WaitForParamResponseState\"")));
+    // QtGraphs draws a line series through QPainterPath, which warns about each NaN point, such as those TerrainProfile
+    // puts between two segments to break the line; it does so with the software renderer and with RHI alike
+    ignoreLogMessage("default", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("QPainterPath::moveTo: Adding point with invalid coordinates")));
     // Async QML incubation rides QQuickWindow's render-loop controller, which never pumps in
     // offscreen mode, so a component still incubating at engine teardown logs this.
     ignoreLogMessage("default", QtInfoMsg,
@@ -237,15 +241,6 @@ void QmlUITestBase::startUI()
     QVERIFY(_window);
 
     QVERIFY(QTest::qWaitForWindowExposed(_window));
-
-    // The software renderer paints the QtGraphs line series with QPainterPath, which warns about each NaN point of a
-    // series, such as those TerrainProfile puts between two segments to break the line; the RHI renderers skip them
-    const QSGRendererInterface* const rendererInterface = _window->rendererInterface();
-    if (rendererInterface && !QSGRendererInterface::isApiRhiBased(rendererInterface->graphicsApi())) {
-        ignoreLogMessage(
-            "default", QtWarningMsg,
-            QRegularExpression(QStringLiteral("QPainterPath::moveTo: Adding point with invalid coordinates")));
-    }
 
     _viewDelay = (qApp->platformName() != QLatin1String("offscreen")) ? 700 : 0;
     _pageDelay = (qApp->platformName() != QLatin1String("offscreen")) ? 400 : 0;
